@@ -28,6 +28,7 @@
         <form id="authForm">
           <label>Логин<input name="username" autocomplete="username" minlength="3" maxlength="24" placeholder="Твой логин" required autofocus></label>
           <label>Пароль<input name="password" type="password" autocomplete="current-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required></label>
+          <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Запомнить меня</span></label>
           <button class="primary wide" id="authSubmit" type="submit">Войти <span>→</span></button>
           <div id="authError" class="error" role="alert"></div>
         </form>
