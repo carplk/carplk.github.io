@@ -4,6 +4,20 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
 const apiUrl = path => `${API_BASE}${path}`;
 
+function getStoredApiToken() {
+  return localStorage.getItem('ai2000.apiToken') || sessionStorage.getItem('ai2000.apiToken');
+}
+function saveApiToken(token, rememberMe) {
+  localStorage.removeItem('ai2000.apiToken');
+  sessionStorage.removeItem('ai2000.apiToken');
+  if (!API_BASE || !token) return;
+  (rememberMe ? localStorage : sessionStorage).setItem('ai2000.apiToken', token);
+}
+function clearApiToken() {
+  localStorage.removeItem('ai2000.apiToken');
+  sessionStorage.removeItem('ai2000.apiToken');
+}
+
 const providers = {
   deepseek: { name: 'DeepSeek', model: 'deepseek-flash', hint: 'sk-…', url: 'https://platform.deepseek.com/' },
   openai: { name: 'ChatGPT / OpenAI', model: 'gpt-6-luna', hint: 'sk-…', url: 'https://platform.openai.com/api-keys' },
@@ -26,7 +40,7 @@ async function api(url, options = {}) {
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(API_BASE && sessionStorage.getItem('ai2000.apiToken') ? { Authorization: `Bearer ${sessionStorage.getItem('ai2000.apiToken')}` } : {}),
+      ...(API_BASE && getStoredApiToken() ? { Authorization: `Bearer ${getStoredApiToken()}` } : {}),
       ...(options.headers || {})
     }
   });
@@ -102,10 +116,10 @@ $('#authForm').addEventListener('submit', async event => {
   try {
     const result = await api(`/api/${authMode}`, {
       method: 'POST',
-      body: JSON.stringify({ username: form.get('username'), password: form.get('password') })
+      body: JSON.stringify({ username: form.get('username'), password: form.get('password'), rememberMe: $('#rememberMe').checked })
     });
     currentUser = result.user;
-    if (API_BASE && result.token) sessionStorage.setItem('ai2000.apiToken', result.token);
+    saveApiToken(result.token, $('#rememberMe').checked);
     addLog('success', `${authMode === 'login' ? 'Вход' : 'Регистрация'}: ${currentUser.username}`);
     $('#currentUser').textContent = currentUser.username;
     $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
@@ -729,6 +743,7 @@ $('#logoutButton').addEventListener('click', async () => {
   if (!accepted) return;
   try {
     await api('/api/logout', { method: 'POST' });
+    clearApiToken();
     addLog('info', 'Пользователь завершил сессию');
     location.reload();
   } catch (error) { addLog('error', `Ошибка выхода: ${error.message}`); showToast(error.message, 'error'); }
@@ -751,7 +766,6 @@ setInterval(tickClock, 15000);
   try {
     const result = await api('/api/me', {}, { silent: true });
     currentUser = result.user;
-    if (API_BASE && result.token) sessionStorage.setItem('ai2000.apiToken', result.token);
     addLog('success', `Восстановлена сессия: ${currentUser.username}`);
     $('#currentUser').textContent = currentUser.username;
     $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
