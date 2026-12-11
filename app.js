@@ -38,6 +38,7 @@ function addLog() {}
 
 async function api(url, options = {}) {
   const response = await fetch(apiUrl(url), {
+    cache: 'no-store',
     credentials: API_BASE ? 'omit' : 'same-origin',
     ...options,
     headers: {
@@ -180,7 +181,6 @@ function openWindow(type, data = {}) {
     people: 'Чаты с людьми',
     appearance: 'Темы и обои',
     about: 'О программе',
-    browser: 'Браузер'
   };
   const win = document.createElement('section');
   win.className = 'window';
@@ -190,7 +190,7 @@ function openWindow(type, data = {}) {
   win.style.zIndex = String(++zTop);
   win.style.left = `calc(50% + ${windowOffset}px)`;
   win.style.top = `calc(47% + ${windowOffset}px)`;
-  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', appearance: '✺', about: 'ⓘ', browser: '◎' };
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -228,7 +228,6 @@ function openWindow(type, data = {}) {
   if (type === 'people') renderPeople(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
-  if (type === 'browser') renderBrowser(win, data);
   addLog('info', `Открыто окно: ${titles[type] || type}`);
   focusWindow(win);
   return win;
@@ -405,16 +404,23 @@ function renderChatWindow(win, initial = {}) {
 
   async function loadChat() {
     try {
-      const result = await api(`/api/chats/${chatId}`);
+      const result = await api(`/api/chats/${encodeURIComponent(chatId)}`);
+      if (!result.chat || result.chat.id !== chatId) throw new Error('Сервер не вернул выбранный диалог.');
       currentProvider = result.chat.provider;
       currentModel = result.chat.model;
       providerSelect.value = currentProvider;
       modelInput.value = currentModel;
       messages.replaceChildren();
-      result.chat.messages.forEach(item => createMessage(messages, item.role, item.content, currentProvider));
-      $('.window-title', win).textContent = result.chat.title;
-      status.textContent = 'История загружена.';
-      addLog('success', `Загружен диалог: ${result.chat.title}`);
+      const savedMessages = Array.isArray(result.chat.messages) ? result.chat.messages : [];
+      for (const item of savedMessages) {
+        if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+        createMessage(messages, item.role, item.content, currentProvider);
+      }
+      $('.window-title', win).textContent = result.chat.title || 'Сохранённый диалог';
+      status.textContent = savedMessages.length
+        ? `История загружена: ${savedMessages.length} сообщ.`
+        : 'В этом диалоге пока нет сохранённых сообщений.';
+      addLog('success', `Загружен диалог: ${result.chat.title} (${savedMessages.length} сообщений)`);
       renderTaskItems();
     } catch (error) {
       status.textContent = error.message;
@@ -780,34 +786,6 @@ function renderPeople(win) {
   search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
 }
 
-
-function renderBrowser(win, initial = {}) {
-  const body = $('.window-body', win);
-  body.classList.add('browser-body');
-  body.innerHTML = `
-    <div class="browser-app">
-      <form class="browser-toolbar">
-        <button class="secondary browser-back" type="button" title="Назад" aria-label="Назад">←</button>
-        <button class="secondary browser-forward" type="button" title="Вперёд" aria-label="Вперёд">→</button>
-        <button class="secondary browser-reload" type="button" title="Обновить" aria-label="Обновить">↻</button>
-        <input class="browser-address" type="text" value="${escapeHTML(initial.url || 'https://example.com')}" placeholder="Введите адрес сайта" aria-label="Адрес сайта">
-        <button class="primary browser-go" type="submit">Перейти</button>
-        <button class="secondary browser-external" type="button" title="Открыть отдельно" aria-label="Открыть отдельно">↗</button>
-      </form>
-      <div class="browser-hint">Некоторые сайты запрещают открытие во встроенном окне. В таком случае нажми ↗.</div>
-      <iframe class="browser-frame" title="Веб-страница" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
-    </div>`;
-  const form=$('.browser-toolbar',body), address=$('.browser-address',body), frame=$('.browser-frame',body);
-  const normalize=value=>{let v=value.trim();if(!v)return '';if(!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(v))v=/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(v)?`http://${v}`:`https://${v}`;try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))return '';return u.href;}catch{return `https://www.google.com/search?q=${encodeURIComponent(v)}`;}};
-  const navigate=value=>{const url=normalize(value);if(!url){showToast('Введи корректный HTTP или HTTPS адрес.','warning');return;}address.value=url;frame.src=url;};
-  form.addEventListener('submit',e=>{e.preventDefault();navigate(address.value);});
-  $('.browser-reload',body).addEventListener('click',()=>{try{frame.contentWindow.location.reload();}catch{frame.src=frame.src;}});
-  $('.browser-back',body).addEventListener('click',()=>{try{frame.contentWindow.history.back();}catch{showToast('История недоступна для этого сайта.','warning');}});
-  $('.browser-forward',body).addEventListener('click',()=>{try{frame.contentWindow.history.forward();}catch{showToast('История недоступна для этого сайта.','warning');}});
-  $('.browser-external',body).addEventListener('click',()=>{const url=normalize(address.value);if(url)window.open(url,'_blank','noopener,noreferrer');});
-  frame.addEventListener('load',()=>{$('.browser-hint',body).textContent='Если страница не загрузилась, сайт может запрещать встраивание. Открой его отдельно кнопкой ↗.';});
-  navigate(initial.url || 'https://example.com');
-}
 
 function renderAbout(win) {
   $('.window-body', win).innerHTML = `
