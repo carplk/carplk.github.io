@@ -18,98 +18,21 @@ let chats = [];
 let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
-let logEntries = [];
-let lastServerLogId = 0;
-let logPollTimer = null;
-let consoleWindow = null;
+function addLog() {}
 
-function addLog(level, message, source = 'APP', timestamp = Date.now()) {
-  const safeMessage = String(message).replace(/[\r\n]+/g, ' ').slice(0, 500);
-  logEntries.push({ level, message: safeMessage, source, timestamp });
-  if (logEntries.length > 250) logEntries.splice(0, logEntries.length - 250);
-  if (consoleWindow?.isConnected) renderConsoleEntries();
-}
-
-function formatLogTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString('ru-RU', { hour12: false });
-}
-
-function renderConsoleEntries() {
-  if (!consoleWindow?.isConnected) return;
-  const screen = $('.console-screen', consoleWindow);
-  if (!screen) return;
-  const wasNearBottom = screen.scrollHeight - screen.scrollTop - screen.clientHeight < 48;
-  screen.replaceChildren();
-  if (!logEntries.length) {
-    const empty = document.createElement('div');
-    empty.className = 'console-empty';
-    empty.textContent = 'Логи пока пусты. События приложения появятся здесь.';
-    screen.append(empty);
-    return;
-  }
-  for (const entry of logEntries) {
-    const line = document.createElement('div');
-    line.className = 'console-line';
-    line.dataset.level = entry.level;
-    line.dataset.source = entry.source;
-    const time = document.createElement('span');
-    time.className = 'console-time';
-    time.textContent = formatLogTime(entry.timestamp);
-    const level = document.createElement('span');
-    level.className = 'console-level';
-    level.textContent = entry.level;
-    const text = document.createElement('span');
-    text.className = 'console-source';
-    text.textContent = `[${entry.source}] ${entry.message}`;
-    line.append(time, level, text);
-    screen.append(line);
-  }
-  if (wasNearBottom) screen.scrollTop = screen.scrollHeight;
-}
-
-async function pollServerLogs() {
-  if (!consoleWindow?.isConnected) return;
-  try {
-    const result = await api(`/api/logs?after=${lastServerLogId}`, {}, { silent: true });
-    for (const entry of result.logs || []) {
-      lastServerLogId = Math.max(lastServerLogId, entry.id);
-      addLog(entry.level, entry.message, 'SERVER', entry.timestamp);
+async function api(url, options = {}) {
+  const response = await fetch(apiUrl(url), {
+    credentials: API_BASE ? 'omit' : 'same-origin',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(API_BASE && sessionStorage.getItem('ai2000.apiToken') ? { Authorization: `Bearer ${sessionStorage.getItem('ai2000.apiToken')}` } : {}),
+      ...(options.headers || {})
     }
-  } catch (error) {
-    // Do not recursively report polling failures into the same console.
-  }
-}
-
-async function api(url, options = {}, config = {}) {
-  const method = (options.method || 'GET').toUpperCase();
-  const shouldLog = !config.silent && url !== '/api/logs';
-  const started = performance.now();
-  try {
-    const response = await fetch(apiUrl(url), {
-      credentials: API_BASE ? 'omit' : 'same-origin',
-      ...options,
-      headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(API_BASE && sessionStorage.getItem('ai2000.apiToken') ? { Authorization: `Bearer ${sessionStorage.getItem('ai2000.apiToken')}` } : {}),
-        ...(options.headers || {})
-      }
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(data.error || `Ошибка сервера (${response.status})`);
-      if (shouldLog) { addLog('error', `${method} ${url} → ${response.status}: ${error.message}`); error.logged = true; }
-      throw error;
-    }
-    if (shouldLog && method !== 'GET') {
-      addLog('success', `${method} ${url} выполнен за ${Math.round(performance.now() - started)} мс`);
-    }
-    return data;
-  } catch (error) {
-    if (shouldLog && !error.logged) {
-      addLog('error', `${method} ${url}: ${error.message}`);
-    }
-    throw error;
-  }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Ошибка сервера (${response.status})`);
+  return data;
 }
 
 function showToast(message, type = 'info') {
@@ -225,7 +148,7 @@ async function refreshChats() {
 function openWindow(type, data = {}) {
   const selector = type === 'chat' && data.id
     ? `.window[data-type="chat"][data-chat-id="${CSS.escape(data.id)}"]`
-    : type === 'console' ? '.window[data-type="console"]' : null;
+    : null;
   const existing = selector ? $(selector) : null;
   if (existing) {
     focusWindow(existing);
@@ -239,7 +162,7 @@ function openWindow(type, data = {}) {
     people: 'Чаты с людьми',
     appearance: 'Темы и обои',
     about: 'О программе',
-    console: 'Системная консоль'
+    browser: 'Браузер'
   };
   const win = document.createElement('section');
   win.className = 'window';
@@ -249,7 +172,7 @@ function openWindow(type, data = {}) {
   win.style.zIndex = String(++zTop);
   win.style.left = `calc(50% + ${windowOffset}px)`;
   win.style.top = `calc(47% + ${windowOffset}px)`;
-  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', appearance: '✺', about: 'ⓘ', console: '›_' };
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', appearance: '✺', about: 'ⓘ', browser: '◎' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -266,7 +189,7 @@ function openWindow(type, data = {}) {
     cleanupDrag();
     win._cleanup?.();
     win.classList.add('is-closing');
-    setTimeout(() => { win.remove(); if (consoleWindow === win) { consoleWindow = null; clearInterval(logPollTimer); logPollTimer = null; } renderTaskItems(); }, 180);
+    setTimeout(() => { win.remove(); renderTaskItems(); }, 180);
     addLog('info', `Окно закрыто: ${titles[type] || type}`);
   });
   $('[data-min]', win).addEventListener('click', () => {
@@ -287,7 +210,7 @@ function openWindow(type, data = {}) {
   if (type === 'people') renderPeople(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
-  if (type === 'console') renderConsole(win);
+  if (type === 'browser') renderBrowser(win, data);
   addLog('info', `Открыто окно: ${titles[type] || type}`);
   focusWindow(win);
   return win;
@@ -746,28 +669,33 @@ function renderPeople(win) {
   search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
 }
 
-function renderConsole(win) {
-  consoleWindow = win;
+
+function renderBrowser(win, initial = {}) {
   const body = $('.window-body', win);
+  body.classList.add('browser-body');
   body.innerHTML = `
-    <div class="console-layout">
-      <div class="console-toolbar">
-        <div class="console-toolbar-copy"><strong>Системные события</strong><small>Логи интерфейса и локального Node.js-сервера · API-ключи и содержимое сообщений не записываются</small></div>
-        <div class="console-actions"><button class="secondary console-refresh" type="button">Обновить</button><button class="secondary console-clear" type="button">Очистить экран</button></div>
-      </div>
-      <div class="console-screen" role="log" aria-live="polite"></div>
-      <div class="console-prompt"><span>●</span><span>monitoring</span><span>· системная консоль только для чтения</span></div>
+    <div class="browser-app">
+      <form class="browser-toolbar">
+        <button class="secondary browser-back" type="button" title="Назад" aria-label="Назад">←</button>
+        <button class="secondary browser-forward" type="button" title="Вперёд" aria-label="Вперёд">→</button>
+        <button class="secondary browser-reload" type="button" title="Обновить" aria-label="Обновить">↻</button>
+        <input class="browser-address" type="text" value="${escapeHTML(initial.url || 'https://example.com')}" placeholder="Введите адрес сайта" aria-label="Адрес сайта">
+        <button class="primary browser-go" type="submit">Перейти</button>
+        <button class="secondary browser-external" type="button" title="Открыть отдельно" aria-label="Открыть отдельно">↗</button>
+      </form>
+      <div class="browser-hint">Некоторые сайты запрещают открытие во встроенном окне. В таком случае нажми ↗.</div>
+      <iframe class="browser-frame" title="Веб-страница" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>
     </div>`;
-  $('.console-clear', body).addEventListener('click', () => {
-    logEntries = [];
-    renderConsoleEntries();
-    addLog('info', 'Экран консоли очищен. История сервера в памяти не изменена.');
-  });
-  $('.console-refresh', body).addEventListener('click', pollServerLogs);
-  renderConsoleEntries();
-  pollServerLogs();
-  clearInterval(logPollTimer);
-  logPollTimer = setInterval(pollServerLogs, 2200);
+  const form=$('.browser-toolbar',body), address=$('.browser-address',body), frame=$('.browser-frame',body);
+  const normalize=value=>{let v=value.trim();if(!v)return '';if(!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(v))v=/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(v)?`http://${v}`:`https://${v}`;try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))return '';return u.href;}catch{return `https://www.google.com/search?q=${encodeURIComponent(v)}`;}};
+  const navigate=value=>{const url=normalize(value);if(!url){showToast('Введи корректный HTTP или HTTPS адрес.','warning');return;}address.value=url;frame.src=url;};
+  form.addEventListener('submit',e=>{e.preventDefault();navigate(address.value);});
+  $('.browser-reload',body).addEventListener('click',()=>{try{frame.contentWindow.location.reload();}catch{frame.src=frame.src;}});
+  $('.browser-back',body).addEventListener('click',()=>{try{frame.contentWindow.history.back();}catch{showToast('История недоступна для этого сайта.','warning');}});
+  $('.browser-forward',body).addEventListener('click',()=>{try{frame.contentWindow.history.forward();}catch{showToast('История недоступна для этого сайта.','warning');}});
+  $('.browser-external',body).addEventListener('click',()=>{const url=normalize(address.value);if(url)window.open(url,'_blank','noopener,noreferrer');});
+  frame.addEventListener('load',()=>{$('.browser-hint',body).textContent='Если страница не загрузилась, сайт может запрещать встраивание. Открой его отдельно кнопкой ↗.';});
+  navigate(initial.url || 'https://example.com');
 }
 
 function renderAbout(win) {
