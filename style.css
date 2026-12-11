@@ -670,3 +670,17 @@ html[data-theme="light"] .start-menu button:hover { color: var(--md-on-surface);
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Universal OpenAI-compatible API settings */
+.custom-api-card { margin-top: 14px; }
+.custom-api-description { margin: 9px 0 13px; color: var(--md-on-surface-variant, var(--muted)); font-size: 12px; line-height: 1.55; }
+.custom-api-description code { padding: 2px 5px; border-radius: 6px; background: var(--md-surface-3, rgba(255,255,255,.08)); }
+.custom-api-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.custom-api-fields > label, .custom-auth-fields > label { display: grid; gap: 6px; min-width: 0; color: var(--md-on-surface-variant, var(--muted)); font-size: 11px; }
+.custom-api-fields input { width: 100%; min-width: 0; margin: 0; }
+.custom-auth-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.custom-api-fields > label:last-child { grid-column: 1 / -1; }
+.custom-api-actions { margin-top: 12px; }
+.custom-api-card .custom-key-status { margin-bottom: 12px; }
+@media (max-width: 620px) { .custom-api-fields { grid-template-columns: 1fr; } .custom-auth-fields { grid-template-columns: 1fr 1fr; } .custom-api-fields > label:last-child { grid-column: auto; } }
