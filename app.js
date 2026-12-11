@@ -22,12 +22,14 @@ const providers = {
   deepseek: { name: 'DeepSeek', model: 'deepseek-flash', hint: 'sk-…', url: 'https://platform.deepseek.com/' },
   openai: { name: 'ChatGPT / OpenAI', model: 'gpt-6-luna', hint: 'sk-…', url: 'https://platform.openai.com/api-keys' },
   grok: { name: 'Grok / xAI', model: 'grok-4.7', hint: 'xai-…', url: 'https://console.x.ai/' },
-  gemini: { name: 'Gemini', model: 'gemini-3.8-flash', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' }
+  gemini: { name: 'Gemini', model: 'gemini-3.8-flash', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' },
+  custom: { name: 'Универсальный API', model: 'gpt-4o-mini', hint: 'API-ключ', url: '' }
 };
 
 let authMode = 'login';
 let currentUser = null;
 let keyStatus = {};
+let customApiConfig = null;
 let chats = [];
 let zTop = 20;
 let toastTimer;
@@ -153,7 +155,9 @@ async function showDesktop() {
 }
 
 async function refreshKeys() {
-  keyStatus = (await api('/api/keys')).keys;
+  const data = await api('/api/keys');
+  keyStatus = data.keys;
+  customApiConfig = data.custom || null;
 }
 async function refreshChats() {
   chats = (await api('/api/chats')).chats;
@@ -368,7 +372,7 @@ function renderChatWindow(win, initial = {}) {
   const sendButton = $('.send', body);
   let chatId = initial.id || null;
   let currentProvider = initial.provider || 'deepseek';
-  let currentModel = initial.model || providers[currentProvider].model;
+  let currentModel = initial.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
   let busy = false;
   providerSelect.value = currentProvider;
   modelInput.value = currentModel;
@@ -376,7 +380,7 @@ function renderChatWindow(win, initial = {}) {
   async function saveChatConfig() {
     const nextProvider = providerSelect.value;
     const nextModel = modelInput.value.trim();
-    if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(nextModel)) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(nextModel)) {
       status.textContent = 'Укажи корректный ID модели (латиница, цифры, точка, дефис или двоеточие).';
       return false;
     }
@@ -461,7 +465,7 @@ function renderChatWindow(win, initial = {}) {
   }
 
   providerSelect.addEventListener('change', () => {
-    modelInput.value = providers[providerSelect.value].model;
+    modelInput.value = providerSelect.value === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[providerSelect.value].model;
     saveChatConfig().then(ok => {
       if (ok) status.textContent = keyStatus[providerSelect.value]
         ? 'Провайдер изменён. Модель можно поменять вручную.'
@@ -489,12 +493,13 @@ function renderChatWindow(win, initial = {}) {
 
 function renderSettings(win) {
   const body = $('.window-body', win);
+  const custom = customApiConfig || {};
   body.innerHTML = `
     <div class="settings-intro">
       <h2>Подключение ИИ-провайдеров</h2>
-      <p>Ключи шифруются на этом ПК и привязываются к аккаунту. После сохранения сайт не показывает полный ключ повторно.</p>
+      <p>Ключи шифруются на сервере и привязываются к аккаунту. После сохранения сайт не показывает полный ключ повторно.</p>
     </div>
-    <div class="settings-grid">${Object.entries(providers).map(([id, info]) => `
+    <div class="settings-grid">${Object.entries(providers).filter(([id]) => id !== 'custom').map(([id, info]) => `
       <section class="provider-card" data-provider="${id}">
         <div class="provider-heading"><h3>${escapeHTML(info.name)}</h3><span class="provider-mark">${providerStatusMark(id)}</span></div>
         <div class="key-status">${keyStatus[id] ? '● Ключ сохранён' : '○ Ключ не добавлен'}</div>
@@ -507,9 +512,39 @@ function renderSettings(win) {
         <a class="key-help" href="${info.url}" target="_blank" rel="noopener noreferrer">Где получить ключ ↗</a>
         <div class="provider-result" role="status"></div>
       </section>`).join('')}</div>
-    <div class="settings-note">Не вставляй API-ключи в сообщения и не публикуй файл <code>.env</code> или <code>data/ai-desktop.sqlite</code>.</div>`;
+    <section class="provider-card custom-api-card" data-provider="custom">
+      <div class="provider-heading"><h3>Универсальный API</h3><span class="provider-mark">${providerStatusMark('custom')}</span></div>
+      <p class="custom-api-description">Подключай любой сервис с OpenAI-совместимым API: например, OpenRouter, Groq, Together AI или другой endpoint с методом <code>/chat/completions</code>.</p>
+      <div class="key-status custom-key-status">${keyStatus.custom ? '● Подключение сохранено' : '○ Подключение не настроено'}</div>
+      <div class="custom-api-fields">
+        <label>Base URL API
+          <input class="custom-base-url" type="url" inputmode="url" maxlength="1000" placeholder="https://api.example.com/v1" value="${escapeHTML(custom.baseUrl || '')}">
+        </label>
+        <label>ID модели
+          <input class="custom-model" type="text" maxlength="120" spellcheck="false" placeholder="например, openai/gpt-4o-mini" value="${escapeHTML(custom.model || '')}">
+        </label>
+        <div class="custom-auth-fields">
+          <label>HTTP-заголовок ключа
+            <input class="custom-auth-header" type="text" maxlength="80" value="${escapeHTML(custom.authHeader || 'Authorization')}" placeholder="Authorization">
+          </label>
+          <label>Префикс
+            <input class="custom-auth-prefix" type="text" maxlength="30" value="${escapeHTML(custom.authPrefix ?? 'Bearer')}" placeholder="Bearer">
+          </label>
+        </div>
+        <label>API-ключ
+          <input class="custom-key-input" type="password" autocomplete="new-password" placeholder="${keyStatus.custom ? 'Оставь пустым, чтобы не менять ключ' : 'Вставь API-ключ'}">
+        </label>
+      </div>
+      <div class="provider-actions custom-api-actions">
+        <button class="primary custom-save" type="button">Сохранить подключение</button>
+        <button class="secondary custom-test" type="button" ${keyStatus.custom ? '' : 'disabled'}>Проверить</button>
+        <button class="secondary custom-delete" type="button" ${keyStatus.custom ? '' : 'disabled'}>Удалить</button>
+      </div>
+      <div class="provider-result custom-result" role="status"></div>
+    </section>
+    <div class="settings-note">Универсальный режим поддерживает OpenAI-совместимый REST API: POST на <code>/chat/completions</code> с полями <code>model</code> и <code>messages</code>. Используй публичный HTTPS-адрес. API-ключ хранится зашифрованным на сервере и не отправляется браузером напрямую.</div>`;
 
-  $$('.provider-card', body).forEach(card => {
+  $$('.provider-card[data-provider]:not([data-provider="custom"])', body).forEach(card => {
     const provider = card.dataset.provider;
     const keyInput = $('.key-input', card);
     const keyStatusNode = $('.key-status', card);
@@ -558,7 +593,7 @@ function renderSettings(win) {
     });
 
     deleteButton.addEventListener('click', async () => {
-      const accepted = await confirmDialog({ title: 'Удалить API-ключ?', message: `Ключ ${providers[provider].name} будет удалён из локального хранилища. Это действие нельзя отменить.`, confirmText: 'Удалить' });
+      const accepted = await confirmDialog({ title: 'Удалить API-ключ?', message: `Ключ ${providers[provider].name} будет удалён из хранилища. Это действие нельзя отменить.`, confirmText: 'Удалить' });
       if (!accepted) return;
       try {
         await api(`/api/keys/${provider}`, { method: 'DELETE' });
@@ -573,6 +608,68 @@ function renderSettings(win) {
         result.textContent = error.message;
       }
     });
+  });
+
+  const customCard = $('.custom-api-card', body);
+  const customResult = $('.custom-result', customCard);
+  const customSave = $('.custom-save', customCard);
+  const customTest = $('.custom-test', customCard);
+  const customDelete = $('.custom-delete', customCard);
+  customSave.addEventListener('click', async () => {
+    const payload = {
+      baseUrl: $('.custom-base-url', customCard).value.trim(),
+      model: $('.custom-model', customCard).value.trim(),
+      authHeader: $('.custom-auth-header', customCard).value.trim() || 'Authorization',
+      authPrefix: $('.custom-auth-prefix', customCard).value.trim(),
+      key: $('.custom-key-input', customCard).value.trim()
+    };
+    if (!payload.baseUrl || !payload.model) { customResult.textContent = 'Укажи Base URL и ID модели.'; return; }
+    customSave.disabled = true;
+    customResult.textContent = 'Сохраняю настройки…';
+    try {
+      await api('/api/keys/custom', { method: 'PUT', body: JSON.stringify(payload) });
+      $('.custom-key-input', customCard).value = '';
+      await refreshKeys();
+      $('.custom-key-status', customCard).textContent = '● Подключение сохранено';
+      customResult.textContent = 'Сохранено. Теперь проверь подключение.';
+      customTest.disabled = false;
+      customDelete.disabled = false;
+      showToast('Универсальный API сохранён.', 'success');
+    } catch (error) {
+      customResult.textContent = error.message;
+    } finally {
+      customSave.disabled = false;
+    }
+  });
+  customTest.addEventListener('click', async () => {
+    customTest.disabled = true;
+    customResult.textContent = 'Отправляю тестовый запрос…';
+    try {
+      const response = await api('/api/keys/custom/test', { method: 'POST' });
+      customResult.textContent = `✓ ${response.message}`;
+      customResult.classList.add('success');
+    } catch (error) {
+      customResult.textContent = `Ошибка: ${error.message}`;
+      customResult.classList.remove('success');
+    } finally {
+      customTest.disabled = false;
+    }
+  });
+  customDelete.addEventListener('click', async () => {
+    const accepted = await confirmDialog({ title: 'Удалить универсальный API?', message: 'Настройки endpoint и зашифрованный API-ключ будут удалены. Сохранённые диалоги останутся в истории.', confirmText: 'Удалить' });
+    if (!accepted) return;
+    try {
+      await api('/api/keys/custom', { method: 'DELETE' });
+      keyStatus.custom = false;
+      customApiConfig = null;
+      $('.custom-key-status', customCard).textContent = '○ Подключение не настроено';
+      customResult.textContent = 'Подключение удалено.';
+      customTest.disabled = true;
+      customDelete.disabled = true;
+      showToast('Универсальный API удалён.');
+    } catch (error) {
+      customResult.textContent = error.message;
+    }
   });
 }
 
@@ -717,11 +814,11 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>1.4 — Shared Backend</span></div>
+        <div><strong>Версия</strong><span>1.7.0 — Universal API</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
-        <div><strong>Провайдеры</strong><span>DeepSeek · OpenAI · xAI · Gemini</span></div>
+        <div><strong>Провайдеры</strong><span>DeepSeek · OpenAI · xAI · Gemini · Универсальный API</span></div>
       </div>
     </div>`;
 }
