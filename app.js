@@ -1,0 +1,834 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
+const apiUrl = path => `${API_BASE}${path}`;
+
+const providers = {
+  deepseek: { name: 'DeepSeek', model: 'deepseek-flash', hint: 'sk-…', url: 'https://platform.deepseek.com/' },
+  openai: { name: 'ChatGPT / OpenAI', model: 'gpt-6-luna', hint: 'sk-…', url: 'https://platform.openai.com/api-keys' },
+  grok: { name: 'Grok / xAI', model: 'grok-4.7', hint: 'xai-…', url: 'https://console.x.ai/' },
+  gemini: { name: 'Gemini', model: 'gemini-3.8-flash', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' }
+};
+
+let authMode = 'login';
+let currentUser = null;
+let keyStatus = {};
+let chats = [];
+let zTop = 20;
+let toastTimer;
+let windowOffset = 0;
+let logEntries = [];
+let lastServerLogId = 0;
+let logPollTimer = null;
+let consoleWindow = null;
+
+function addLog(level, message, source = 'APP', timestamp = Date.now()) {
+  const safeMessage = String(message).replace(/[\r\n]+/g, ' ').slice(0, 500);
+  logEntries.push({ level, message: safeMessage, source, timestamp });
+  if (logEntries.length > 250) logEntries.splice(0, logEntries.length - 250);
+  if (consoleWindow?.isConnected) renderConsoleEntries();
+}
+
+function formatLogTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString('ru-RU', { hour12: false });
+}
+
+function renderConsoleEntries() {
+  if (!consoleWindow?.isConnected) return;
+  const screen = $('.console-screen', consoleWindow);
+  if (!screen) return;
+  const wasNearBottom = screen.scrollHeight - screen.scrollTop - screen.clientHeight < 48;
+  screen.replaceChildren();
+  if (!logEntries.length) {
+    const empty = document.createElement('div');
+    empty.className = 'console-empty';
+    empty.textContent = 'Логи пока пусты. События приложения появятся здесь.';
+    screen.append(empty);
+    return;
+  }
+  for (const entry of logEntries) {
+    const line = document.createElement('div');
+    line.className = 'console-line';
+    line.dataset.level = entry.level;
+    line.dataset.source = entry.source;
+    const time = document.createElement('span');
+    time.className = 'console-time';
+    time.textContent = formatLogTime(entry.timestamp);
+    const level = document.createElement('span');
+    level.className = 'console-level';
+    level.textContent = entry.level;
+    const text = document.createElement('span');
+    text.className = 'console-source';
+    text.textContent = `[${entry.source}] ${entry.message}`;
+    line.append(time, level, text);
+    screen.append(line);
+  }
+  if (wasNearBottom) screen.scrollTop = screen.scrollHeight;
+}
+
+async function pollServerLogs() {
+  if (!consoleWindow?.isConnected) return;
+  try {
+    const result = await api(`/api/logs?after=${lastServerLogId}`, {}, { silent: true });
+    for (const entry of result.logs || []) {
+      lastServerLogId = Math.max(lastServerLogId, entry.id);
+      addLog(entry.level, entry.message, 'SERVER', entry.timestamp);
+    }
+  } catch (error) {
+    // Do not recursively report polling failures into the same console.
+  }
+}
+
+async function api(url, options = {}, config = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const shouldLog = !config.silent && url !== '/api/logs';
+  const started = performance.now();
+  try {
+    const response = await fetch(apiUrl(url), {
+      credentials: API_BASE ? 'omit' : 'same-origin',
+      ...options,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(API_BASE && sessionStorage.getItem('ai2000.apiToken') ? { Authorization: `Bearer ${sessionStorage.getItem('ai2000.apiToken')}` } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || `Ошибка сервера (${response.status})`);
+      if (shouldLog) { addLog('error', `${method} ${url} → ${response.status}: ${error.message}`); error.logged = true; }
+      throw error;
+    }
+    if (shouldLog && method !== 'GET') {
+      addLog('success', `${method} ${url} выполнен за ${Math.round(performance.now() - started)} мс`);
+    }
+    return data;
+  } catch (error) {
+    if (shouldLog && !error.logged) {
+      addLog('error', `${method} ${url}: ${error.message}`);
+    }
+    throw error;
+  }
+}
+
+function showToast(message, type = 'info') {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.dataset.type = type;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+}
+
+function confirmDialog({ title = 'Подтверждение', message = 'Продолжить?', confirmText = 'Подтвердить', danger = true } = {}) {
+  const layer = $('#dialogLayer');
+  $('#dialogTitle').textContent = title;
+  $('#dialogMessage').textContent = message;
+  $('#dialogConfirm').textContent = confirmText;
+  $('#dialogIcon').textContent = danger ? '!' : '?';
+  $('#dialogConfirm').classList.toggle('danger-button', danger);
+  layer.classList.remove('hidden');
+  const cancelButton = $('#dialogCancel');
+  const confirmButton = $('#dialogConfirm');
+  cancelButton.focus();
+
+  return new Promise(resolve => {
+    const finish = value => {
+      layer.classList.add('hidden');
+      cancelButton.removeEventListener('click', onCancel);
+      confirmButton.removeEventListener('click', onConfirm);
+      layer.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+      resolve(value);
+    };
+    const onCancel = () => finish(false);
+    const onConfirm = () => finish(true);
+    const onBackdrop = event => { if (event.target === layer) finish(false); };
+    const onKeydown = event => {
+      if (event.key === 'Escape') finish(false);
+    };
+    cancelButton.addEventListener('click', onCancel);
+    confirmButton.addEventListener('click', onConfirm);
+    layer.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+  });
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  $$('.tab').forEach(button => button.classList.toggle('active', button.dataset.mode === mode));
+  $('#authSubmit').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+  $('#authForm [name="password"]').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('#authError').textContent = mode === 'register'
+    ? 'Новый аккаунт будет храниться только в этой локальной базе данных.'
+    : '';
+}
+
+$$('.tab').forEach(button => button.addEventListener('click', () => setAuthMode(button.dataset.mode)));
+$('#authForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (API_BASE.includes('YOUR-BACKEND-DOMAIN')) {
+    $('#authError').textContent = 'Сначала укажи настоящий HTTPS-адрес backend в github-pages/config.js.';
+    return;
+  }
+  const form = new FormData(event.currentTarget);
+  const submit = $('#authSubmit');
+  submit.disabled = true;
+  $('#authError').textContent = 'Проверка данных…';
+  try {
+    const result = await api(`/api/${authMode}`, {
+      method: 'POST',
+      body: JSON.stringify({ username: form.get('username'), password: form.get('password') })
+    });
+    currentUser = result.user;
+    if (API_BASE && result.token) sessionStorage.setItem('ai2000.apiToken', result.token);
+    addLog('success', `${authMode === 'login' ? 'Вход' : 'Регистрация'}: ${currentUser.username}`);
+    $('#currentUser').textContent = currentUser.username;
+    $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
+    await showDesktop();
+  } catch (error) {
+    addLog('error', `Авторизация: ${error.message}`);
+    $('#authError').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+async function showDesktop() {
+  $('#authScreen').classList.add('hidden');
+  $('#desktop').classList.remove('hidden');
+  applyAppearance();
+  try {
+    await Promise.all([refreshKeys(), refreshChats()]);
+    addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
+    openWindow('chat');
+    tickClock();
+    if (!Object.values(keyStatus).some(Boolean)) {
+      setTimeout(() => showToast('Сначала добавь API-ключ в окне «Настройки API».', 'warning'), 400);
+    }
+  } catch (error) {
+    addLog('error', `Не удалось загрузить рабочий стол: ${error.message}`);
+    $('#desktop').classList.add('hidden');
+    $('#authScreen').classList.remove('hidden');
+    $('#authError').textContent = error.message;
+  }
+}
+
+async function refreshKeys() {
+  keyStatus = (await api('/api/keys')).keys;
+}
+async function refreshChats() {
+  chats = (await api('/api/chats')).chats;
+}
+
+function openWindow(type, data = {}) {
+  const selector = type === 'chat' && data.id
+    ? `.window[data-type="chat"][data-chat-id="${CSS.escape(data.id)}"]`
+    : type === 'console' ? '.window[data-type="console"]' : null;
+  const existing = selector ? $(selector) : null;
+  if (existing) {
+    focusWindow(existing);
+    return existing;
+  }
+
+  const titles = {
+    chat: data.id ? 'AI Chat — Диалог' : 'AI Chat — Новый диалог',
+    settings: 'Настройки API',
+    history: 'Мои чаты',
+    people: 'Чаты с людьми',
+    appearance: 'Темы и обои',
+    about: 'О программе',
+    console: 'Системная консоль'
+  };
+  const win = document.createElement('section');
+  win.className = 'window';
+  win.dataset.type = type;
+  if (data.id) win.dataset.chatId = data.id;
+  windowOffset = (windowOffset + 28) % 140;
+  win.style.zIndex = String(++zTop);
+  win.style.left = `calc(50% + ${windowOffset}px)`;
+  win.style.top = `calc(47% + ${windowOffset}px)`;
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', appearance: '✺', about: 'ⓘ', console: '›_' };
+  win.innerHTML = `
+    <div class="window-header">
+      <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
+      <div class="window-controls">
+        <button type="button" data-min title="Свернуть" aria-label="Свернуть">−</button>
+        <button type="button" data-max title="Развернуть" aria-label="Развернуть">□</button>
+        <button type="button" data-close title="Закрыть" aria-label="Закрыть">×</button>
+      </div>
+    </div>
+    <div class="window-body"></div>`;
+  $('#windows').append(win);
+
+  $('[data-close]', win).addEventListener('click', () => {
+    cleanupDrag();
+    win._cleanup?.();
+    win.classList.add('is-closing');
+    setTimeout(() => { win.remove(); if (consoleWindow === win) { consoleWindow = null; clearInterval(logPollTimer); logPollTimer = null; } renderTaskItems(); }, 180);
+    addLog('info', `Окно закрыто: ${titles[type] || type}`);
+  });
+  $('[data-min]', win).addEventListener('click', () => {
+    win.classList.add('minimized');
+    addLog('info', `Окно свёрнуто: ${$('.window-title', win).textContent}`);
+    renderTaskItems();
+  });
+  $('[data-max]', win).addEventListener('click', () => {
+    win.classList.toggle('maximized');
+    focusWindow(win);
+  });
+  win.addEventListener('pointerdown', () => focusWindow(win));
+  const cleanupDrag = makeDraggable(win);
+
+  if (type === 'chat') renderChatWindow(win, data);
+  if (type === 'settings') renderSettings(win);
+  if (type === 'history') renderHistory(win);
+  if (type === 'people') renderPeople(win);
+  if (type === 'appearance') renderAppearance(win);
+  if (type === 'about') renderAbout(win);
+  if (type === 'console') renderConsole(win);
+  addLog('info', `Открыто окно: ${titles[type] || type}`);
+  focusWindow(win);
+  return win;
+}
+
+function focusWindow(win) {
+  if (!win?.isConnected) return;
+  win.classList.remove('minimized');
+  win.style.zIndex = String(++zTop);
+  renderTaskItems();
+}
+
+function makeDraggable(win) {
+  const header = $('.window-header', win);
+  let drag = null;
+
+  header.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
+    if (win.classList.contains('maximized')) return;
+    event.preventDefault();
+    focusWindow(win);
+
+    const parent = win.offsetParent || $('#desktop');
+    const parentRect = parent.getBoundingClientRect();
+    const rect = win.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startLeft: rect.left - parentRect.left,
+      startTop: rect.top - parentRect.top,
+      parent,
+      moved: false
+    };
+    win.classList.add('is-dragging');
+  });
+
+  const move = event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+
+    const parentWidth = drag.parent.clientWidth;
+    const parentHeight = drag.parent.clientHeight;
+    const maxX = Math.max(0, parentWidth - Math.min(win.offsetWidth, parentWidth));
+    // Keep the title bar on screen so the window can always be recovered.
+    const maxY = Math.max(0, parentHeight - Math.min(58, win.offsetHeight));
+    const x = Math.min(maxX, Math.max(0, drag.startLeft + dx));
+    const y = Math.min(maxY, Math.max(0, drag.startTop + dy));
+
+    win.style.left = `${x}px`;
+    win.style.top = `${y}px`;
+    win.style.transform = 'none';
+  };
+
+  const stop = event => {
+    if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+    drag = null;
+    win.classList.remove('is-dragging');
+  };
+
+  // Listen on window instead of the title bar: dragging remains reliable even
+  // when the pointer moves quickly or leaves the original header element.
+  const onBlur = () => stop();
+  window.addEventListener('pointermove', move, { passive: false });
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+  window.addEventListener('blur', onBlur);
+  return () => {
+    stop();
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    window.removeEventListener('blur', onBlur);
+  };
+}
+
+function renderTaskItems() {
+  const area = $('#taskItems');
+  area.replaceChildren();
+  $$('.window').forEach(win => {
+    const button = document.createElement('button');
+    button.className = `task-item${!win.classList.contains('minimized') ? ' active' : ''}`;
+    button.type = 'button';
+    button.textContent = $('.window-title', win).textContent;
+    button.title = button.textContent;
+    button.addEventListener('click', () => {
+      if (win.classList.contains('minimized')) focusWindow(win);
+      else win.classList.add('minimized');
+      renderTaskItems();
+    });
+    area.append(button);
+  });
+}
+
+function createMessage(messagesElement, role, content, providerId) {
+  const message = document.createElement('article');
+  message.className = `message ${role}`;
+  const who = document.createElement('div');
+  who.className = 'who';
+  who.textContent = role === 'user' ? 'ВЫ' : providers[providerId]?.name || 'AI';
+  const body = document.createElement('div');
+  body.className = 'content';
+  body.textContent = content;
+  message.append(who, body);
+  messagesElement.append(message);
+  messagesElement.scrollTop = messagesElement.scrollHeight;
+  return message;
+}
+
+function renderChatWindow(win, initial = {}) {
+  const body = $('.window-body', win);
+  const providerOptions = Object.entries(providers)
+    .map(([id, info]) => `<option value="${id}">${escapeHTML(info.name)}</option>`).join('');
+  body.innerHTML = `
+    <div class="chat-layout">
+      <div class="chat-top">
+        <label class="inline-label">Провайдер
+          <select class="provider-select">${providerOptions}</select>
+        </label>
+        <label class="inline-label model-label">Модель ID
+          <input class="model-input" maxlength="120" autocomplete="off" spellcheck="false">
+        </label>
+        <button class="secondary new-chat" type="button">＋ Новый</button>
+      </div>
+      <div class="messages" aria-live="polite"></div>
+      <div class="chat-status" role="status">Выбери провайдера и напиши сообщение.</div>
+      <div class="composer">
+        <textarea maxlength="12000" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+        <button class="primary send" type="button">Отправить</button>
+      </div>
+    </div>`;
+
+  const providerSelect = $('.provider-select', body);
+  const modelInput = $('.model-input', body);
+  const messages = $('.messages', body);
+  const status = $('.chat-status', body);
+  const input = $('textarea', body);
+  const sendButton = $('.send', body);
+  let chatId = initial.id || null;
+  let currentProvider = initial.provider || 'deepseek';
+  let currentModel = initial.model || providers[currentProvider].model;
+  let busy = false;
+  providerSelect.value = currentProvider;
+  modelInput.value = currentModel;
+
+  async function saveChatConfig() {
+    const nextProvider = providerSelect.value;
+    const nextModel = modelInput.value.trim();
+    if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(nextModel)) {
+      status.textContent = 'Укажи корректный ID модели (латиница, цифры, точка, дефис или двоеточие).';
+      return false;
+    }
+    if (chatId) {
+      try {
+        await api(`/api/chats/${chatId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ provider: nextProvider, model: nextModel })
+        });
+        await refreshChats();
+      } catch (error) {
+        providerSelect.value = currentProvider;
+        modelInput.value = currentModel;
+        status.textContent = error.message;
+        return false;
+      }
+    }
+    currentProvider = nextProvider;
+    currentModel = nextModel;
+    return true;
+  }
+
+  async function loadChat() {
+    try {
+      const result = await api(`/api/chats/${chatId}`);
+      currentProvider = result.chat.provider;
+      currentModel = result.chat.model;
+      providerSelect.value = currentProvider;
+      modelInput.value = currentModel;
+      messages.replaceChildren();
+      result.chat.messages.forEach(item => createMessage(messages, item.role, item.content, currentProvider));
+      $('.window-title', win).textContent = result.chat.title;
+      status.textContent = 'История загружена.';
+      addLog('success', `Загружен диалог: ${result.chat.title}`);
+      renderTaskItems();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  async function sendMessage() {
+    const content = input.value.trim();
+    if (!content || busy) return;
+    if (!await saveChatConfig()) return;
+    input.value = '';
+    busy = true;
+    input.disabled = true;
+    sendButton.disabled = true;
+    createMessage(messages, 'user', content, currentProvider);
+    status.textContent = `Ожидание ответа ${providers[currentProvider].name}…`;
+    addLog('info', `Отправка сообщения → ${providers[currentProvider].name} / ${currentModel}`);
+    try {
+      if (!chatId) {
+        const created = await api('/api/chats', {
+          method: 'POST',
+          body: JSON.stringify({ provider: currentProvider, model: currentModel })
+        });
+        chatId = created.chat.id;
+        win.dataset.chatId = chatId;
+      }
+      const result = await api(`/api/chats/${chatId}/message`, {
+        method: 'POST',
+        body: JSON.stringify({ content })
+      });
+      createMessage(messages, 'assistant', result.answer, currentProvider);
+      status.textContent = 'Ответ получен и сохранён.';
+      addLog('success', `Получен ответ от ${providers[currentProvider].name}`);
+      await refreshChats();
+      const saved = chats.find(chat => chat.id === chatId);
+      if (saved) $('.window-title', win).textContent = saved.title;
+      renderTaskItems();
+    } catch (error) {
+      addLog('error', `Ошибка запроса к ${providers[currentProvider].name}: ${error.message}`);
+      createMessage(messages, 'assistant error-message', `Не удалось получить ответ: ${error.message}`, currentProvider);
+      status.textContent = 'Произошла ошибка. Проверь API-ключ, ID модели и баланс провайдера.';
+    } finally {
+      busy = false;
+      input.disabled = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }
+
+  providerSelect.addEventListener('change', () => {
+    modelInput.value = providers[providerSelect.value].model;
+    saveChatConfig().then(ok => {
+      if (ok) status.textContent = keyStatus[providerSelect.value]
+        ? 'Провайдер изменён. Модель можно поменять вручную.'
+        : 'Для этого провайдера ещё не сохранён API-ключ.';
+    });
+  });
+  modelInput.addEventListener('change', () => saveChatConfig());
+  modelInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); modelInput.blur(); }
+  });
+  sendButton.addEventListener('click', sendMessage);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+  $('.new-chat', body).addEventListener('click', () => openWindow('chat'));
+
+  if (chatId) loadChat();
+  else status.textContent = keyStatus[currentProvider]
+    ? 'API-ключ подключён. Можно начинать.'
+    : 'Сначала добавь API-ключ в окне «Настройки API».';
+}
+
+function renderSettings(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <div class="settings-intro">
+      <h2>Подключение ИИ-провайдеров</h2>
+      <p>Ключи шифруются на этом ПК и привязываются к аккаунту. После сохранения сайт не показывает полный ключ повторно.</p>
+    </div>
+    <div class="settings-grid">${Object.entries(providers).map(([id, info]) => `
+      <section class="provider-card" data-provider="${id}">
+        <div class="provider-heading"><h3>${escapeHTML(info.name)}</h3><span class="provider-mark">${providerStatusMark(id)}</span></div>
+        <div class="key-status">${keyStatus[id] ? '● Ключ сохранён' : '○ Ключ не добавлен'}</div>
+        <input class="key-input" type="password" autocomplete="new-password" placeholder="${escapeHTML(info.hint)}" aria-label="API-ключ ${escapeHTML(info.name)}">
+        <div class="provider-actions">
+          <button class="primary save-key" type="button">Сохранить</button>
+          <button class="secondary test-key" type="button" ${keyStatus[id] ? '' : 'disabled'}>Проверить</button>
+          <button class="secondary delete-key" type="button" ${keyStatus[id] ? '' : 'disabled'}>Удалить</button>
+        </div>
+        <a class="key-help" href="${info.url}" target="_blank" rel="noopener noreferrer">Где получить ключ ↗</a>
+        <div class="provider-result" role="status"></div>
+      </section>`).join('')}</div>
+    <div class="settings-note">Не вставляй API-ключи в сообщения и не публикуй файл <code>.env</code> или <code>data/ai-desktop.sqlite</code>.</div>`;
+
+  $$('.provider-card', body).forEach(card => {
+    const provider = card.dataset.provider;
+    const keyInput = $('.key-input', card);
+    const keyStatusNode = $('.key-status', card);
+    const result = $('.provider-result', card);
+    const testButton = $('.test-key', card);
+    const deleteButton = $('.delete-key', card);
+
+    $('.save-key', card).addEventListener('click', async () => {
+      const key = keyInput.value.trim();
+      if (!key) { result.textContent = 'Сначала вставь API-ключ.'; return; }
+      const saveButton = $('.save-key', card);
+      saveButton.disabled = true;
+      result.textContent = 'Сохраняю…';
+      try {
+        await api(`/api/keys/${provider}`, { method: 'PUT', body: JSON.stringify({ key }) });
+        keyInput.value = '';
+        keyStatus[provider] = true;
+        addLog('success', `API-ключ ${providers[provider].name} сохранён (значение скрыто)`);
+        keyStatusNode.textContent = '● Ключ сохранён';
+        result.textContent = 'Сохранено. Можно проверить подключение.';
+        testButton.disabled = false;
+        deleteButton.disabled = false;
+      } catch (error) {
+        addLog('error', `Не удалось сохранить ключ ${providers[provider].name}: ${error.message}`);
+        result.textContent = error.message;
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    testButton.addEventListener('click', async () => {
+      testButton.disabled = true;
+      result.textContent = 'Проверяю API…';
+      try {
+        const response = await api(`/api/keys/${provider}/test`, { method: 'POST' });
+        result.textContent = `✓ ${response.message}`;
+        addLog('success', `Проверка API ${providers[provider].name}: ${response.message}`);
+        result.classList.add('success');
+      } catch (error) {
+        addLog('error', `Проверка API ${providers[provider].name}: ${error.message}`);
+        result.textContent = `Ошибка: ${error.message}`;
+        result.classList.remove('success');
+      } finally {
+        testButton.disabled = false;
+      }
+    });
+
+    deleteButton.addEventListener('click', async () => {
+      const accepted = await confirmDialog({ title: 'Удалить API-ключ?', message: `Ключ ${providers[provider].name} будет удалён из локального хранилища. Это действие нельзя отменить.`, confirmText: 'Удалить' });
+      if (!accepted) return;
+      try {
+        await api(`/api/keys/${provider}`, { method: 'DELETE' });
+        keyStatus[provider] = false;
+        addLog('warn', `API-ключ ${providers[provider].name} удалён`);
+        keyStatusNode.textContent = '○ Ключ не добавлен';
+        result.textContent = 'Ключ удалён.';
+        testButton.disabled = true;
+        deleteButton.disabled = true;
+      } catch (error) {
+        addLog('error', `Не удалось удалить ключ ${providers[provider].name}: ${error.message}`);
+        result.textContent = error.message;
+      }
+    });
+  });
+}
+
+function providerStatusMark(id) {
+  return keyStatus[id] ? '●' : '○';
+}
+
+async function renderHistory(win) {
+  const body = $('.window-body', win);
+  async function draw() {
+    body.innerHTML = '<div class="history-toolbar"><strong>Сохранённые диалоги</strong><button class="primary create-chat" type="button">＋ Новый чат</button></div><div class="chat-list"><p class="muted">Загружаю список…</p></div>';
+    try {
+      await refreshChats();
+      const list = $('.chat-list', body);
+      if (!chats.length) {
+        list.innerHTML = '<div class="empty-state">Здесь появятся твои сохранённые диалоги.</div>';
+      } else {
+        list.innerHTML = chats.map(chat => `
+          <div class="chat-row" data-id="${escapeHTML(chat.id)}">
+            <div class="chat-row-info"><strong>${escapeHTML(chat.title)}</strong><span>${escapeHTML(providers[chat.provider]?.name || chat.provider)} · ${escapeHTML(chat.model)}</span></div>
+            <div class="chat-row-actions"><button class="secondary open-chat" type="button">Открыть</button><button class="secondary delete-chat" type="button">Удалить</button></div>
+          </div>`).join('');
+        $$('.chat-row', list).forEach(row => {
+          $('.open-chat', row).addEventListener('click', () => openWindow('chat', { id: row.dataset.id }));
+          $('.delete-chat', row).addEventListener('click', async () => {
+            const accepted = await confirmDialog({ title: 'Удалить диалог?', message: 'Переписка и все сохранённые сообщения будут удалены без возможности восстановления.', confirmText: 'Удалить' });
+            if (!accepted) return;
+            try {
+              await api(`/api/chats/${row.dataset.id}`, { method: 'DELETE' });
+              addLog('warn', `Удалён диалог ${row.dataset.id.slice(0, 8)}`);
+              await draw();
+            } catch (error) { showToast(error.message, 'error'); }
+          });
+        });
+      }
+      $('.create-chat', body).addEventListener('click', () => openWindow('chat'));
+    } catch (error) {
+      $('.chat-list', body).textContent = error.message;
+    }
+  }
+  await draw();
+}
+
+const appearancePresets = {
+  lavender: { label: 'Lavender', accent: '#b7a6ff', accent2: '#8b9dff', bg: '#171626', glow: 'rgba(153,125,255,.34)' },
+  ocean: { label: 'Ocean', accent: '#83cfff', accent2: '#66b8c8', bg: '#101d29', glow: 'rgba(67,170,220,.34)' },
+  mint: { label: 'Mint', accent: '#8be2c1', accent2: '#65c8a8', bg: '#10221f', glow: 'rgba(76,194,154,.30)' },
+  rose: { label: 'Rose', accent: '#ffabc5', accent2: '#d994c8', bg: '#251722', glow: 'rgba(225,112,163,.30)' },
+  amber: { label: 'Amber', accent: '#ffd18a', accent2: '#e7a96a', bg: '#241d16', glow: 'rgba(225,164,87,.30)' }
+};
+function getAppearance() {
+  try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
+}
+function applyAppearance(settings = getAppearance()) {
+  const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
+  document.documentElement.dataset.theme = settings.mode || 'dark';
+  document.documentElement.style.setProperty('--accent', preset.accent);
+  document.documentElement.style.setProperty('--accent-2', preset.accent2);
+  document.documentElement.style.setProperty('--wallpaper-glow', preset.glow);
+  document.documentElement.style.setProperty('--desktop-base', preset.bg);
+  const desktop = $('#desktop');
+  if (desktop) {
+    if (settings.customWallpaper) desktop.style.setProperty('--custom-wallpaper', `url("${settings.customWallpaper}")`);
+    else desktop.style.removeProperty('--custom-wallpaper');
+    desktop.dataset.wallpaper = settings.wallpaper || 'aurora';
+  }
+}
+applyAppearance();
+
+function renderAppearance(win) {
+  const body = $('.window-body', win);
+  const settings = getAppearance();
+  const preset = settings.preset || 'lavender';
+  body.innerHTML = `
+    <div class="appearance-page">
+      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой цвета интерфейса и фон рабочего стола.</p></div><span class="appearance-preview-mark">✺</span></div>
+      <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p])=>`<button type="button" class="theme-swatch ${id===preset?'selected':''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.bg}"><span></span><b>${p.label}</b></button>`).join('')}</div></section>
+      <section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
+      <section class="appearance-section"><h3>Обои рабочего стола</h3><div class="wallpaper-options">
+        <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Северное сияние</span></button>
+        <button type="button" data-wallpaper="dusk" class="wallpaper-card wallpaper-dusk ${settings.wallpaper==='dusk'?'selected':''}"><span>Сумерки</span></button>
+        <button type="button" data-wallpaper="waves" class="wallpaper-card wallpaper-waves ${settings.wallpaper==='waves'?'selected':''}"><span>Волны</span></button>
+        <button type="button" data-wallpaper="mesh" class="wallpaper-card wallpaper-mesh ${settings.wallpaper==='mesh'?'selected':''}"><span>Мягкая сетка</span></button>
+      </div>
+      <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
+    </div>`;
+  const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); };
+  $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ save({preset:btn.dataset.preset}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
+  $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  $('.custom-wallpaper-input',body).addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showToast('Файл обоев должен быть меньше 2 МБ.','warning');return;}const reader=new FileReader();reader.onload=()=>{save({customWallpaper:reader.result});showToast('Свои обои применены.','success');};reader.readAsDataURL(file);});
+  $('.reset-wallpaper',body).addEventListener('click',()=>{save({customWallpaper:null,wallpaper:'aurora'});showToast('Обои сброшены.');});
+}
+
+function renderPeople(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<div class="people-layout"><aside class="people-sidebar"><div class="people-sidebar-head"><div><h2>Люди</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div><label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label><div class="people-search-results"></div><div class="people-divider"></div><strong class="people-list-title">Недавние диалоги</strong><div class="people-conversations"><p class="muted">Загружаю…</p></div></aside><section class="people-chat"><div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div></section></div>`;
+  const search=$('.people-search',body), results=$('.people-search-results',body), conversations=$('.people-conversations',body), chatPane=$('.people-chat',body);
+  let peer=null, lastId=0, poll=null, conversationPoll=null, searchTimer=null;
+  const stop=()=>{if(poll)clearInterval(poll);if(conversationPoll)clearInterval(conversationPoll);clearTimeout(searchTimer);poll=null;conversationPoll=null;};
+  win._cleanup=stop;
+  async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
+  async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.textContent=user.username;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
+  function appendMessage(item){const own=item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;const bubble=document.createElement('div');bubble.className='people-bubble';bubble.textContent=item.content;const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);$('.people-message-list',chatPane)?.append(row);}
+  async function loadMessages(initial=false){if(!peer)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}?after=${initial?0:lastId}`);if(initial){$('.people-message-list',chatPane).replaceChildren();lastId=0;}for(const item of data.messages){appendMessage(item);lastId=Math.max(lastId,item.id);}const list=$('.people-message-list',chatPane);if(initial||data.messages.length)list.scrollTop=list.scrollHeight;}catch(e){$('.people-chat-status',chatPane).textContent=e.message;}}
+  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}`,{method:'POST',body:JSON.stringify({content})});appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
+  search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
+}
+
+function renderConsole(win) {
+  consoleWindow = win;
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <div class="console-layout">
+      <div class="console-toolbar">
+        <div class="console-toolbar-copy"><strong>Системные события</strong><small>Логи интерфейса и локального Node.js-сервера · API-ключи и содержимое сообщений не записываются</small></div>
+        <div class="console-actions"><button class="secondary console-refresh" type="button">Обновить</button><button class="secondary console-clear" type="button">Очистить экран</button></div>
+      </div>
+      <div class="console-screen" role="log" aria-live="polite"></div>
+      <div class="console-prompt"><span>●</span><span>monitoring</span><span>· системная консоль только для чтения</span></div>
+    </div>`;
+  $('.console-clear', body).addEventListener('click', () => {
+    logEntries = [];
+    renderConsoleEntries();
+    addLog('info', 'Экран консоли очищен. История сервера в памяти не изменена.');
+  });
+  $('.console-refresh', body).addEventListener('click', pollServerLogs);
+  renderConsoleEntries();
+  pollServerLogs();
+  clearInterval(logPollTimer);
+  logPollTimer = setInterval(pollServerLogs, 2200);
+}
+
+function renderAbout(win) {
+  $('.window-body', win).innerHTML = `
+    <div class="about">
+      <h2>Чат</h2>
+      <div class="about-list">
+        <div><strong>Версия</strong><span>1.4 — Shared Backend</span></div>
+        <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
+        <div><strong>Сервер</strong><span>Node.js · Express</span></div>
+        <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
+        <div><strong>Провайдеры</strong><span>DeepSeek · OpenAI · xAI · Gemini</span></div>
+      </div>
+    </div>`;
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+$$('[data-open]').forEach(button => button.addEventListener('click', () => {
+  openWindow(button.dataset.open);
+  $('#startMenu').classList.add('hidden');
+}));
+$('#startButton').addEventListener('click', () => $('#startMenu').classList.toggle('hidden'));
+$('#logoutButton').addEventListener('click', async () => {
+  $('#startMenu').classList.add('hidden');
+  const accepted = await confirmDialog({ title: 'Выйти из аккаунта?', message: 'Текущая сессия будет завершена. Сохранённые чаты и API-ключи останутся на этом компьютере.', confirmText: 'Выйти', danger: false });
+  if (!accepted) return;
+  try {
+    await api('/api/logout', { method: 'POST' });
+    addLog('info', 'Пользователь завершил сессию');
+    location.reload();
+  } catch (error) { addLog('error', `Ошибка выхода: ${error.message}`); showToast(error.message, 'error'); }
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('#startMenu') && !event.target.closest('#startButton')) $('#startMenu').classList.add('hidden');
+});
+document.addEventListener('contextmenu', event => {
+  if ($('#desktop').classList.contains('hidden')) return;
+  if (event.target.closest('.window, .taskbar, .start-menu')) return;
+  event.preventDefault();
+  $('#startMenu').classList.remove('hidden');
+});
+function tickClock() {
+  $('#clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+setInterval(tickClock, 15000);
+
+(async function boot() {
+  try {
+    const result = await api('/api/me', {}, { silent: true });
+    currentUser = result.user;
+    if (API_BASE && result.token) sessionStorage.setItem('ai2000.apiToken', result.token);
+    addLog('success', `Восстановлена сессия: ${currentUser.username}`);
+    $('#currentUser').textContent = currentUser.username;
+    $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
+    await showDesktop();
+  } catch {
+    // Not signed in yet; show the login screen.
+  }
+})();

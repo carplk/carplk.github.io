@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131d">
+    <title>Чат</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js"></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main id="authScreen" class="auth-screen">
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+    <section class="auth-window glass-card">
+      <div class="auth-brand-row">
+        <div class="app-symbol">✳</div>
+        
+        
+      </div>
+      <div class="auth-content">
+        <div class="logo">Чат</div>
+        <div class="tabs" role="tablist" aria-label="Авторизация">
+          <button class="tab active" data-mode="login" type="button">Войти</button>
+          <button class="tab" data-mode="register" type="button">Регистрация</button>
+        </div>
+        <form id="authForm">
+          <label>Логин<input name="username" autocomplete="username" minlength="3" maxlength="24" placeholder="Твой логин" required autofocus></label>
+          <label>Пароль<input name="password" type="password" autocomplete="current-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required></label>
+          <button class="primary wide" id="authSubmit" type="submit">Войти <span>→</span></button>
+          <div id="authError" class="error" role="alert"></div>
+        </form>
+        </div>
+    </section>
+  </main>
+
+  <main id="desktop" class="desktop hidden">
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+    <header class="desktop-topline glass-panel">
+      <div class="desktop-brand"><span>Чат</span></div>
+      <div class="topline-center"><span class="online-dot"></span> Подключение к серверу</div>
+      <div class="user-chip"><span class="user-avatar" id="userAvatar">U</span><span id="currentUser">—</span></div>
+    </header>
+
+    <nav class="desktop-icons" aria-label="Приложения">
+      <button class="desktop-icon" data-open="chat" type="button"><span class="icon-tile tile-violet">✧</span><span>Новый чат</span></button>
+      <button class="desktop-icon" data-open="history" type="button"><span class="icon-tile tile-blue">◷</span><span>История</span></button>
+      <button class="desktop-icon" data-open="settings" type="button"><span class="icon-tile tile-green">⌘</span><span>API-подключения</span></button>
+      <button class="desktop-icon" data-open="people" type="button"><span class="icon-tile tile-rose">♡</span><span>Чаты с людьми</span></button>
+      <button class="desktop-icon" data-open="appearance" type="button"><span class="icon-tile tile-amber">✺</span><span>Темы и обои</span></button>
+      <button class="desktop-icon" data-open="about" type="button"><span class="icon-tile tile-slate">ⓘ</span><span>О проекте</span></button>
+    </nav>
+
+    <div class="desktop-watermark"><span>AI</span> WORKSPACE</div>
+    <div id="windows" aria-live="polite"></div>
+
+    <footer class="taskbar glass-panel">
+      <button class="start-button" id="startButton" type="button"><span class="start-symbol">✳</span><span>Меню</span></button>
+      <div id="taskItems" class="task-items"></div>
+      <div class="tray"><span class="tray-status"><i></i> Online</span><span id="clock"></span></div>
+    </footer>
+
+    <aside id="startMenu" class="start-menu glass-panel hidden">
+      <div class="start-banner"><strong>Чат</strong></div>
+      <button data-open="chat" type="button"><span>✧</span> Новый чат</button>
+      <button data-open="history" type="button"><span>◷</span> История диалогов</button>
+      <button data-open="settings" type="button"><span>⌘</span> API-подключения</button>
+      <button data-open="people" type="button"><span>♡</span> Чаты с людьми</button>
+      <button data-open="appearance" type="button"><span>✺</span> Темы и обои</button>
+      <button data-open="about" type="button"><span>ⓘ</span> О программе</button>
+      <div class="menu-divider"></div>
+      <button id="logoutButton" class="logout-menu" type="button"><span>↗</span> Выйти из аккаунта</button>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div id="dialogLayer" class="dialog-layer hidden" role="presentation">
+    <section class="dialog-card glass-card" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogMessage">
+      <div class="dialog-icon" id="dialogIcon">?</div>
+      <div class="dialog-copy">
+        <h2 id="dialogTitle">Подтверждение</h2>
+        <p id="dialogMessage">Продолжить?</p>
+      </div>
+      <div class="dialog-actions">
+        <button id="dialogCancel" class="secondary" type="button">Отмена</button>
+        <button id="dialogConfirm" class="primary danger-button" type="button">Подтвердить</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
