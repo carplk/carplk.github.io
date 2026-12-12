@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.21.0-beta-build-20261212-7';
+const FRONTEND_BUILD_ID = '1.22.0-beta-build-20261212-8';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -106,12 +106,12 @@ let authMode = 'login';
 let currentUser = null;
 
 function updateCurrentUserDisplay() {
-  const username = String(currentUser?.username || '—');
+  const username = String(currentUser?.displayName || currentUser?.username || '—');
   const name = $('#currentUser');
   const avatar = $('#userAvatar');
   const badge = $('#adminBadge');
   if (name) name.textContent = username;
-  if (avatar) avatar.textContent = username === '—' ? 'U' : username.slice(0, 1).toUpperCase();
+  if (avatar) { const src=currentUser?.avatar || ''; avatar.innerHTML=src ? `<img src="${src}" alt="">` : (username === '—' ? 'U' : escapeHTML(username.slice(0, 1).toUpperCase())); }
   if (badge) badge.classList.toggle('hidden', currentUser?.isAdmin !== true);
 }
 let keyStatus = {};
@@ -234,8 +234,12 @@ $('#authForm').addEventListener('submit', async event => {
 async function showDesktop() {
   $('#authScreen').classList.add('hidden');
   $('#desktop').classList.remove('hidden');
-  applyAppearance();
   try {
+    const profileData=await api('/api/profile');
+    currentUser={...currentUser,displayName:profileData.profile.displayName,avatar:profileData.profile.avatar};
+    localStorage.setItem('ai2000.appearance',JSON.stringify(profileData.appearance || getAppearance()));
+    applyAppearance(profileData.appearance || getAppearance());
+    updateCurrentUserDisplay();
     await Promise.all([refreshKeys(), refreshChats()]);
     addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
     // The workspace opens empty. A chat is opened only when an explicit
@@ -1094,11 +1098,18 @@ async function renderHistory(win) {
 }
 
 const appearancePresets = {
-  lavender: { label: 'Lavender', accent: '#b7a6ff', accent2: '#8b9dff', bg: '#171626', glow: 'rgba(153,125,255,.34)' },
-  ocean: { label: 'Ocean', accent: '#83cfff', accent2: '#66b8c8', bg: '#101d29', glow: 'rgba(67,170,220,.34)' },
-  mint: { label: 'Mint', accent: '#8be2c1', accent2: '#65c8a8', bg: '#10221f', glow: 'rgba(76,194,154,.30)' },
-  rose: { label: 'Rose', accent: '#ffabc5', accent2: '#d994c8', bg: '#251722', glow: 'rgba(225,112,163,.30)' },
-  amber: { label: 'Amber', accent: '#ffd18a', accent2: '#e7a96a', bg: '#241d16', glow: 'rgba(225,164,87,.30)' }
+  lavender:{label:'Lavender',accent:'#b7a6ff',accent2:'#8b9dff',bg:'#171626',glow:'rgba(153,125,255,.34)'},
+  ocean:{label:'Ocean',accent:'#83cfff',accent2:'#66b8c8',bg:'#101d29',glow:'rgba(67,170,220,.34)'},
+  mint:{label:'Mint',accent:'#8be2c1',accent2:'#65c8a8',bg:'#10221f',glow:'rgba(76,194,154,.30)'},
+  rose:{label:'Rose',accent:'#ffabc5',accent2:'#d994c8',bg:'#251722',glow:'rgba(225,112,163,.30)'},
+  amber:{label:'Amber',accent:'#ffd18a',accent2:'#e7a96a',bg:'#241d16',glow:'rgba(225,164,87,.30)'},
+  graphite:{label:'Graphite',accent:'#b8c2d2',accent2:'#8494ad',bg:'#171b22',glow:'rgba(135,155,180,.25)'},
+  crimson:{label:'Crimson',accent:'#ff8f9b',accent2:'#d96b83',bg:'#261519',glow:'rgba(220,80,100,.30)'},
+  forest:{label:'Forest',accent:'#a7d68b',accent2:'#65ad83',bg:'#142018',glow:'rgba(90,170,110,.28)'},
+  sky:{label:'Sky',accent:'#a4d8ff',accent2:'#7ab6ed',bg:'#142033',glow:'rgba(90,160,230,.30)'},
+  sunset:{label:'Sunset',accent:'#ffbd91',accent2:'#e77da4',bg:'#281a20',glow:'rgba(230,125,130,.30)'},
+  violet:{label:'Violet',accent:'#d2a5ff',accent2:'#9a83ed',bg:'#1e172b',glow:'rgba(160,100,230,.32)'},
+  sand:{label:'Sand',accent:'#e5c99b',accent2:'#c49d72',bg:'#28231c',glow:'rgba(190,150,95,.25)'}
 };
 function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
@@ -1137,7 +1148,7 @@ function renderAppearance(win) {
       <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
     </div>`;
-  const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); };
+  const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); api('/api/profile',{method:'PUT',body:JSON.stringify({appearance:next})}).catch(e=>showToast('Не удалось сохранить тему в аккаунте: '+e.message,'warning')); };
   $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ save({preset:btn.dataset.preset}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
   $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
   $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
@@ -1147,11 +1158,11 @@ function renderAppearance(win) {
 
 function renderClicker(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="clicker-app"><div class="clicker-head"><div><h2>Кликер монеток</h2><p>Нажимай на монету, собирай баланс и отправляй подарки в мессенджере.</p></div><div class="coin-balance">🪙 <b class="clicker-balance">…</b></div></div><button class="coin-tap" type="button" aria-label="Получить монетку">🪙<small>НАЖМИ</small></button><p class="clicker-status" role="status">За каждое нажатие начисляется 1 монета.</p><div class="clicker-shop"><h3>Подарки</h3><div class="clicker-gift-grid"><div>🌹 <b>Роза</b><small>25 монет за отправку</small></div><div>⭐ <b>Звезда</b><small>25 монет за отправку</small></div><div>🧸 <b>Мишка</b><small>25 монет за отправку</small></div><div>👑 <b>Корона</b><small>25 монет за отправку</small></div></div><p>Передача любого обычного подарка другому пользователю стоит 25 монет. API-подарки отправляются бесплатно.</p><button class="primary clicker-open-messenger" type="button">Открыть мессенджер</button></div></section>`;
+  body.innerHTML=`<section class="clicker-app"><div class="clicker-head"><div><h2>Кликер монеток</h2><p>Нажимай на монету, собирай баланс и отправляй подарки в мессенджере.</p></div><div class="coin-balance">🪙 <b class="clicker-balance">…</b></div></div><button class="coin-tap" type="button" aria-label="Получить монетку">🪙<small>НАЖМИ</small></button><p class="clicker-status" role="status">За каждое нажатие начисляется 0,1 монеты.</p><div class="clicker-shop"><h3>Подарки</h3><div class="clicker-gift-grid"><div>🌹 <b>Роза</b><small>10 монет</small></div><div>⭐ <b>Звезда</b><small>15 монет</small></div><div>🦆 <b>Утка</b><small>1 000 000 монет</small></div><div>🐉 <b>Дракон</b><small>5 000 монет</small></div></div><p>Каждый подарок имеет свою цену. За обычный подарок можно получить обратно 50% его стоимости. API-подарки бесплатны и не обмениваются.</p><button class="primary clicker-open-messenger" type="button">Открыть мессенджер</button></div></section>`;
   const balance=$('.clicker-balance',body), status=$('.clicker-status',body), tap=$('.coin-tap',body);
   let infinite=false, coins=0, busy=false;
-  async function refresh(){try{const d=await api('/api/profile');infinite=d.infiniteCoins;coins=d.coins||0;balance.textContent=infinite?'∞':coins.toLocaleString('ru-RU');}catch(e){status.textContent=e.message;}}
-  tap.addEventListener('click',async()=>{if(busy||infinite)return;busy=true;tap.classList.add('pressed');try{const d=await api('/api/clicker/click',{method:'POST',body:JSON.stringify({})});coins=d.coins;balance.textContent=coins.toLocaleString('ru-RU');status.textContent='+1 монета!';}catch(e){status.textContent=e.message;}finally{busy=false;setTimeout(()=>tap.classList.remove('pressed'),90);}});
+  async function refresh(){try{const d=await api('/api/profile');infinite=d.infiniteCoins;coins=d.coins||0;balance.textContent=infinite?'∞':coins.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});}catch(e){status.textContent=e.message;}}
+  tap.addEventListener('click',async()=>{if(busy||infinite)return;busy=true;tap.classList.add('pressed');try{const d=await api('/api/clicker/click',{method:'POST',body:JSON.stringify({})});coins=d.coins;balance.textContent=coins.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});status.textContent='+0,1 монеты!';}catch(e){status.textContent=e.message;}finally{busy=false;setTimeout(()=>tap.classList.remove('pressed'),90);}});
   $('.clicker-open-messenger',body).addEventListener('click',()=>openWindow('people'));
   refresh();
 }
@@ -1332,7 +1343,7 @@ function renderPeople(win) {
     if (existing) return existing;
     const own = Number(gift.sender_id) === Number(currentUser?.id);
     const catalog = {
-      rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🔑','API-подарок']
+      rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🔑','API-подарок']
     };
     const [icon, title] = catalog[gift.gift_type] || ['🎁', 'Подарок'];
     const row = document.createElement('article');
@@ -1427,6 +1438,7 @@ function renderPeople(win) {
     } finally { loadingMessages = false; }
   }
 
+  const giftCatalog=[['rose','🌹','Роза',10],['star','⭐','Звезда',15],['teddy','🧸','Мишка',80],['crown','👑','Корона',350],['tulip','🌷','Тюльпан',12],['bouquet','💐','Букет',90],['heart','💝','Сердце',45],['cake','🎂','Торт',55],['cupcake','🧁','Кекс',30],['diamond','💎','Алмаз',500],['rocket','🚀','Ракета',180],['trophy','🏆','Кубок',250],['crystal','🔮','Кристалл',420],['duck','🦆','Утка',1000000],['dog','🐶','Щенок',120],['cat','🐱','Котик',100],['coffee','☕','Кофе',8],['fire','🔥','Огонь',35],['clover','🍀','Клевер',22],['balloon','🎈','Шарик',18],['moon','🌙','Луна',650],['planet','🪐','Планета',900],['ring','💍','Кольцо',1200],['gem','🪷','Самоцвет',750],['pearl','🦪','Жемчужина',300],['phoenix','🪽','Феникс',2500],['unicorn','🦄','Единорог',1800],['dragon','🐉','Дракон',5000],['coral','🪸','Коралл',140],['lavender','🪻','Лаванда',65],['owl','🦉','Сова',220],['fox','🦊','Лиса',160],['koala','🐨','Коала',280],['whale','🐳','Кит',600],['satellite','🛰️','Спутник',1500],['castle','🏰','Замок',3200],['treasure','🧰','Сокровище',7500]];
   function openGiftPicker() {
     if (!peer) return;
     $('.gift-picker-backdrop', body)?.remove();
@@ -1438,7 +1450,7 @@ function renderPeople(win) {
       <section class="gift-picker" role="dialog" aria-modal="true" aria-labelledby="giftPickerTitle">
         <div class="gift-picker-head"><div><h3 id="giftPickerTitle">Отправить подарок</h3><p>Получатель: @${escapeHTML(peer)}</p></div><button class="gift-picker-close" type="button" aria-label="Закрыть">×</button></div>
         <div class="gift-picker-grid">
-          ${[['rose','🌹','Роза'],['star','⭐','Звезда'],['teddy','🧸','Мишка'],['crown','👑','Корона'],['tulip','🌷','Тюльпан'],['bouquet','💐','Букет'],['heart','💝','Сердце'],['cake','🎂','Торт'],['cupcake','🧁','Кекс'],['diamond','💎','Алмаз'],['rocket','🚀','Ракета'],['trophy','🏆','Кубок'],['crystal','🔮','Кристалл'],['duck','🦆','Уточка'],['dog','🐶','Щенок'],['cat','🐱','Котик'],['coffee','☕','Кофе'],['fire','🔥','Огонь'],['clover','🍀','Клевер'],['balloon','🎈','Шарик']].map(([id,icon,name])=>`<button type="button" class="gift-choice" data-gift-type="${id}"><span>${icon}</span><b>${name}</b><small>25 монет</small></button>`).join('')}
+          ${giftCatalog.map(([id,icon,name,price])=>`<button type="button" class="gift-choice" data-gift-type="${id}"><span>${icon}</span><b>${name}</b><small>${price.toLocaleString('ru-RU')} монет</small></button>`).join('')}
           <button type="button" class="gift-choice gift-choice-api" data-gift-type="api"><span>🔑</span><b>API-подарок</b><small>Бесплатно</small></button>
         </div>
         <label class="gift-caption-label">Подпись к подарку<input class="gift-caption-input" maxlength="180" placeholder="Напиши что-нибудь приятное…"></label>
@@ -1467,7 +1479,7 @@ function renderPeople(win) {
       $('.gift-models-label',backdrop).classList.toggle('hidden', !availableProviders.length || (!requiresApi && !attach.checked));
       if (!availableProviders.length && attach.checked) attach.checked = false;
       send.disabled = !selected || ((requiresApi || attach.checked) && !availableProviders.length);
-      cost.textContent = !selected ? 'Выбери подарок' : selected === 'api' ? 'Бесплатно' : '25 монет';
+      const picked=giftCatalog.find(x=>x[0]===selected); cost.textContent = !selected ? 'Выбери подарок' : selected === 'api' ? 'Бесплатно' : `${picked?.[3]?.toLocaleString('ru-RU')||0} монет`;
     };
     choiceButtons.forEach(button => button.addEventListener('click', () => {
       selected = button.dataset.giftType;
@@ -1511,11 +1523,13 @@ function renderPeople(win) {
     lastId = 0;
     setTab('chats');
     layout.classList.add('chat-open');
+    let peerProfile=null; try { peerProfile=(await api(`/api/profile/${encodeURIComponent(username)}`)).profile; } catch {}
+    const peerName=peerProfile?.displayName || username;
     chatPane.innerHTML = `
       <div class="people-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
-        <span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span>
-        <div><b>${escapeHTML(username)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>Личный диалог</small></div>
+        ${peerProfile?.avatar ? `<img class="people-avatar large" src="${peerProfile.avatar}" alt="">` : `<span class="people-avatar large">${escapeHTML(peerName[0].toUpperCase())}</span>`}
+        <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>Личный диалог</small></div>
         <button class="secondary people-profile-peer" type="button">Профиль</button>
       </div>
       <div class="people-message-list"></div>
@@ -1532,11 +1546,11 @@ function renderPeople(win) {
           <button class="secondary public-profile-back" type="button">← Назад к чату</button>
           <div class="profile-card">
             <div class="profile-avatar-wrap">${profile.avatar ? `<img class="profile-avatar-img" src="${profile.avatar}" alt="Аватар">` : `<span class="profile-avatar-fallback">${escapeHTML(profile.username[0].toUpperCase())}</span>`}</div>
-            <div><b>@${escapeHTML(profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.username)}</small>
               <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
               <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
             </div>
-          </div><section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">Сведения об API-подключении доступны только получателю.</p></section>`;
+          </div><section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">Сведения об API-подключении доступны только получателю.</p></section>`;
         chatPane.replaceChildren(panel);
         $('.public-profile-back', panel).addEventListener('click', () => openPeer(username));
       } catch (error) { showToast(error.message, 'error'); }
@@ -1624,16 +1638,16 @@ function renderPeople(win) {
           <h2>Мой профиль</h2>
           <div class="profile-card">
             <div class="profile-avatar-wrap"><img class="profile-avatar-img ${profile.avatar ? '' : 'hidden'}" alt="Аватар"><span class="profile-avatar-fallback ${profile.avatar ? 'hidden' : ''}">${escapeHTML(profile.username[0].toUpperCase())}</span></div>
-            <div><b>@${escapeHTML(profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.username)}</small>
               <p class="muted">${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
-              <p>Баланс: <b>${data.infiniteCoins ? '∞' : Number(data.coins || 0).toLocaleString('ru-RU') + ' 🪙'}</b></p>
+              <p>Баланс: <b>${data.infiniteCoins ? '∞' : Number(data.coins || 0).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1}) + ' 🪙'}</b></p>
             </div>
           </div>
-          <label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label>
+          <label class="profile-nickname-label">Отображаемый никнейм<input class="profile-display-name" maxlength="32" value="${escapeHTML(profile.displayName||profile.username)}" placeholder="Никнейм"></label><label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label>
           <label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${profile.balancePublic ? 'checked' : ''}> Показывать баланс другим пользователям</label>
           <button class="primary profile-save" type="button">Сохранить профиль</button>
           <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>
-          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
+          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500}[g.gift_type]||0)*.5*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
           ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
         </section>`;
       const image = $('.profile-avatar-img', chatPane);
@@ -1658,10 +1672,12 @@ function renderPeople(win) {
       });
       $('.profile-save', chatPane).addEventListener('click', async () => {
         try {
-          await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, balancePublic: $('.profile-public-balance', chatPane).checked }) });
+          await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, displayName: $('.profile-display-name',chatPane).value.trim(), balancePublic: $('.profile-public-balance', chatPane).checked }) });
+          currentUser.displayName=$('.profile-display-name',chatPane).value.trim(); currentUser.avatar=avatar; updateCurrentUserDisplay();
           showToast('Профиль сохранён.', 'success');
         } catch (error) { showToast(error.message, 'error'); }
       });
+      $$('.gift-exchange',chatPane).forEach(button=>button.addEventListener('click',async()=>{if(!await confirmDialog({title:'Обменять подарок?',message:'Подарок исчезнет из профиля, а на баланс поступит половина его стоимости.',confirmText:'Обменять'}))return;try{const result=await api(`/api/gifts/${button.dataset.giftId}/exchange`,{method:'POST',body:JSON.stringify({})});showToast(`Начислено ${result.coinsEarned} монет.`,'success');openProfile();}catch(e){showToast(e.message,'error');}}));
       if (profile.isAdmin) {
         $('.badge-grant', chatPane).addEventListener('click', async () => {
           try {
@@ -2074,7 +2090,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.21.0 beta — мессенджер, подарки и выполнение кода</span></div>
+        <div><strong>Версия</strong><span>v1.22.0 beta — никнеймы, монеты, обмен подарков и темы аккаунта</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

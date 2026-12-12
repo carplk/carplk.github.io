@@ -947,7 +947,7 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
   .people-composer button[type="submit"]{padding-inline:9px}
 }
 
-/* v1.21.0 beta: code workspace, API inventory, public gift gallery and messenger sections */
+/* v1.22.0 beta: account themes, nickname and gift economy, API inventory, public gift gallery and messenger sections */
 .code-tabs{display:flex;gap:6px;padding:4px;border:1px solid var(--md-outline-variant,var(--line));border-radius:15px;background:var(--md-surface-1);width:max-content;max-width:100%}
 .code-tab{border:0;border-radius:11px;padding:8px 18px;background:transparent;color:var(--md-on-surface-variant,var(--muted));font-weight:700;cursor:pointer}
 .code-tab.active{background:var(--md-primary-container);color:var(--md-on-primary-container)}
@@ -959,3 +959,23 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .profile-gifts{margin-top:18px;padding-top:15px;border-top:1px solid var(--md-outline-variant,var(--line))}.profile-gifts h3{margin:0 0 10px}.profile-gift-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.profile-gift-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:13px;background:var(--md-surface-1)}.profile-gift-item>span{font-size:25px}.profile-gift-item div{display:grid;min-width:0}.profile-gift-item small{overflow-wrap:anywhere;color:var(--md-on-surface-variant,var(--muted));font-size:11px}
 .room-create-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:12px 0}.room-create-form input{min-width:0;padding:10px;border:1px solid var(--md-outline-variant,var(--line));border-radius:11px;background:var(--md-surface-1);color:var(--md-on-surface,var(--text))}.room-list{display:grid;gap:9px;margin-top:12px}.room-card{align-items:center}.people-room-chat{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}.room-heading h2{margin:0}.room-messages{flex:1;min-height:120px;overflow:auto}.room-composer{display:flex;gap:8px}.room-composer textarea{flex:1;min-width:0;min-height:45px;max-height:120px;padding:10px;border:1px solid var(--md-outline-variant,var(--line));border-radius:12px;background:var(--md-surface-1);color:var(--md-on-surface,var(--text))}
 @media(max-width:620px){.room-create-form{grid-template-columns:1fr}.html-preview{height:280px}.key-inventory-head{align-items:flex-start}.people-tab{padding:7px 9px}}
+
+/* v1.22: unified top dock */
+.desktop-topline { position:absolute; z-index:1000; top:8px; left:10px; right:10px; height:66px; display:flex; align-items:center; gap:10px; padding:8px 13px; border-radius:20px; }
+.desktop-brand { flex:0 0 auto; }
+.desktop-topline .start-button { flex:0 0 auto; }
+.desktop-topline .task-items { flex:1 1 auto; min-width:50px; }
+.desktop-topline .task-item { flex:0 1 170px; }
+.desktop-topline .topline-center { position:static; flex:0 0 auto; margin:0 4px; font-size:10px; }
+.desktop-topline .tray { flex:0 0 auto; padding:0 5px; }
+.desktop-topline .user-chip { flex:0 0 auto; max-width:220px; }
+.taskbar { display:none !important; }
+#windows { top:86px !important; bottom:12px !important; }
+.start-menu { top:82px; bottom:auto !important; left:12px; }
+.user-avatar img { width:100%;height:100%;object-fit:cover;border-radius:50%;display:block; }
+.profile-nickname-label { display:grid;gap:7px;max-width:420px;margin:14px 0;font-size:12px;color:var(--md-on-surface-variant,var(--muted)); }
+.profile-display-name { width:100%; }
+.gift-exchange { margin-left:auto; white-space:nowrap; font-size:10px; padding:7px 10px; }
+.profile-gift-item { display:flex;align-items:center;gap:10px; }
+.profile-gift-item > div { min-width:0;flex:1; }
+@media(max-width:700px){.desktop-topline{left:6px;right:6px;top:6px;height:58px;gap:6px;padding:6px 8px}.desktop-topline .desktop-brand{display:none}.desktop-topline .topline-center{display:none}.desktop-topline .task-item{max-width:120px;flex-basis:110px}.desktop-topline .user-chip{max-width:120px}.desktop-topline #currentUser{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.desktop-topline .tray{font-size:9px}#windows{top:72px!important;bottom:8px!important}.start-menu{top:70px;left:7px}}

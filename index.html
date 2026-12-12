@@ -45,7 +45,10 @@
     <div class="ambient ambient-two"></div>
     <header class="desktop-topline glass-panel">
       <div class="desktop-brand"><span>Чат</span></div>
-      <div class="topline-center" aria-label="Версия приложения">v1.21.0 beta</div>
+      <button class="start-button" id="startButton" type="button"><span class="start-symbol">✳</span><span>Меню</span></button>
+      <div id="taskItems" class="task-items"></div>
+      <div class="topline-center" aria-label="Версия приложения">v1.22.0 beta</div>
+      <div class="tray"><span id="clock"></span></div>
       <div class="user-chip"><span class="user-avatar" id="userAvatar">U</span><span id="currentUser">—</span><span class="admin-badge hidden" id="adminBadge" title="Администратор">♛ АДМИН</span></div>
     </header>
 
@@ -53,11 +56,7 @@
 
     <div id="windows" aria-live="polite"></div>
 
-    <footer class="taskbar glass-panel">
-      <button class="start-button" id="startButton" type="button"><span class="start-symbol">✳</span><span>Меню</span></button>
-      <div id="taskItems" class="task-items"></div>
-      <div class="tray"><span id="clock"></span></div>
-    </footer>
+
 
     <aside id="startMenu" class="start-menu glass-panel hidden">
       <div class="start-banner"><strong>Чат</strong></div>
