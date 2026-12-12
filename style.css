@@ -806,3 +806,18 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
   }
   .taskbar .tray { display: flex; flex: 0 0 auto; padding-inline: 4px; font-size: 10px; }
 }
+
+
+/* v1.9.4 beta: Markdown messages */
+.content p,.people-bubble p{margin:0 0 .55em}.content p:last-child,.people-bubble p:last-child{margin-bottom:0}
+.content h1,.content h2,.content h3,.people-bubble h1,.people-bubble h2,.people-bubble h3{margin:.65em 0 .35em;line-height:1.25}
+.content ul,.content ol,.people-bubble ul,.people-bubble ol{margin:.35em 0;padding-left:1.45em}
+.content a,.people-bubble a{color:var(--md-primary,#b9a7ff);text-decoration:underline;overflow-wrap:anywhere}
+.md-inline-code{padding:2px 5px;border-radius:6px;background:rgba(127,127,127,.18);font-family:ui-monospace,monospace;font-size:.92em}
+.md-code{margin:.55em 0;padding:12px;border-radius:12px;overflow:auto;background:rgba(0,0,0,.24);font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.md-code code{font:inherit}
+/* Music search */
+.music-search-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.music-search-form label{flex:1;min-width:150px}.music-search-form input,.music-search-form select{margin-top:7px}.music-search-note{margin:-8px 0 0;color:var(--md-on-surface-variant,var(--muted));font-size:12px;line-height:1.45}
+/* Local Python app */
+.python-app{display:grid;gap:13px;max-width:1000px;margin:0 auto}.python-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.python-heading h2{margin:0;font-size:21px}.python-heading p{margin:5px 0 0;color:var(--md-on-surface-variant,var(--muted));font-size:12px}.python-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--md-primary-container);color:var(--md-on-primary-container);font-weight:800;font-size:20px}.python-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.python-runtime-status{flex:1;min-width:170px;color:var(--md-on-surface-variant,var(--muted));font-size:12px}.python-editor{width:100%;min-height:240px;resize:vertical;padding:14px;border:1px solid var(--md-outline-variant,var(--line));border-radius:15px;background:rgba(0,0,0,.22);color:var(--md-on-surface,var(--text));font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}.python-output-head{display:flex;align-items:center;justify-content:space-between}.python-output{min-height:110px;max-height:260px;overflow:auto;margin:0;padding:13px;border-radius:14px;background:rgba(0,0,0,.25);color:var(--md-on-surface,var(--text));font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.python-footnote{margin:0;color:var(--md-on-surface-variant,var(--muted));font-size:11px;line-height:1.5}
+@media(max-width:600px){.music-search-form{align-items:stretch;flex-direction:column}.music-search-form button{width:100%}.python-editor{min-height:190px}.python-toolbar>*{flex:1}.python-runtime-status{flex-basis:100%}}

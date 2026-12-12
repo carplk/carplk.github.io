@@ -53,7 +53,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { chat: ['✧','Новый чат'], history: ['◷','История'], settings: ['⌘','API-подключения'], people: ['♡','Чаты с людьми'], music: ['♫','Музыка'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { chat: ['✧','Новый чат'], history: ['◷','История'], settings: ['⌘','API-подключения'], people: ['♡','Чаты с людьми'], music: ['♫','Музыка'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 async function api(url, options = {}) {
@@ -213,7 +213,7 @@ function openWindow(type, data = {}) {
   const titles = {
     chat: data.id ? 'AI Chat — Диалог' : 'AI Chat — Новый диалог',
     settings: 'Настройки API', history: 'Мои чаты', people: 'Чаты с людьми',
-    music: 'Музыка', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+    music: 'Музыка', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -221,7 +221,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -247,6 +247,7 @@ function openWindow(type, data = {}) {
   if (type === 'history') renderHistory(win);
   if (type === 'people') renderPeople(win);
   if (type === 'music') renderMusic(win);
+  if (type === 'python') renderPython(win);
   if (type === 'notifications') renderNotifications(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
@@ -315,6 +316,43 @@ function addMessageActions(message, { editable = false, deletable = false } = {}
   message.append(actions);
 }
 
+function renderMarkdown(source) {
+  const text = String(source ?? '').replace(/\r\n?/g, '\n');
+  const codeBlocks = [];
+  const withTokens = text.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const token = `\u0000CODE${codeBlocks.length}\u0000`;
+    codeBlocks.push(`<pre class="md-code"><code>${escapeHTML(code.replace(/\n$/, ''))}</code></pre>`);
+    return token;
+  });
+  const inline = value => {
+    let out = escapeHTML(value);
+    out = out.replace(/`([^`\n]+)`/g, '<code class="md-inline-code">$1</code>');
+    out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    out = out.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    out = out.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+    out = out.replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
+    return out;
+  };
+  const lines = withTokens.split('\n');
+  const out=[]; let paragraph=[], listType=null;
+  const flushP=()=>{if(paragraph.length){out.push(`<p>${paragraph.map(inline).join('<br>')}</p>`);paragraph=[];}};
+  const flushL=()=>{if(listType){out.push(`</${listType}>`);listType=null;}};
+  for(const line of lines){
+    const tokenMatch=line.match(/^\u0000CODE(\d+)\u0000$/);
+    if(tokenMatch){flushP();flushL();out.push(codeBlocks[Number(tokenMatch[1])]);continue;}
+    const h=line.match(/^(#{1,3})\s+(.+)$/);
+    const li=line.match(/^\s*([-*+] |\d+\. )(.+)$/);
+    if(h){flushP();flushL();const n=h[1].length;out.push(`<h${n}>${inline(h[2])}</h${n}>`);continue;}
+    if(li){flushP();const type=/^\s*\d/.test(line)?'ol':'ul';if(listType!==type){flushL();listType=type;out.push(`<${type}>`);}out.push(`<li>${inline(li[2])}</li>`);continue;}
+    if(!line.trim()){flushP();flushL();continue;}
+    flushL();paragraph.push(line);
+  }
+  flushP();flushL();
+  return out.join('');
+}
+
 function createMessage(messagesElement, role, content, providerId, options = {}) {
   const message = document.createElement('article');
   message.className = `message ${role}`;
@@ -324,7 +362,7 @@ function createMessage(messagesElement, role, content, providerId, options = {})
   who.textContent = role === 'user' ? 'ВЫ' : providers[providerId]?.name || 'AI';
   const body = document.createElement('div');
   body.className = 'content';
-  body.textContent = content;
+  body.innerHTML = renderMarkdown(content);
   message.append(who, body);
   if (options.actions) addMessageActions(message, options.actions);
   messagesElement.append(message);
@@ -531,7 +569,7 @@ function renderChatWindow(win, initial = {}) {
         } else if (event === 'done') {
           if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider);
           assistantNode.dataset.messageId = String(data.message.id);
-          $('.content', assistantNode).textContent = data.message.content;
+          $('.content', assistantNode).innerHTML = renderMarkdown(data.message.content);
           assistantNode.classList.remove('is-streaming');
           addMessageActions(assistantNode, { editable: true, deletable: true });
           status.textContent = 'Ответ получен и сохранён.';
@@ -606,7 +644,7 @@ function renderChatWindow(win, initial = {}) {
       if (next === null || !next.trim() || next.trim() === content.textContent) return;
       try {
         const data = await api(`/api/chats/${encodeURIComponent(chatId)}/messages/${messageId}`, { method: 'PATCH', body: JSON.stringify({ content: next.trim() }) });
-        content.textContent = data.message.content;
+        content.innerHTML = renderMarkdown(data.message.content);
         showToast('Сообщение изменено.', 'success');
       } catch (error) { showToast(error.message, 'error'); }
     } else if (action === 'delete') {
@@ -953,10 +991,10 @@ function renderPeople(win) {
   win._cleanup=stop;
   async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
   async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.textContent=user.username;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
-  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).textContent=item.content;lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.textContent=item.content;const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
+  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).innerHTML=renderMarkdown(item.content);lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(item.content);const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
   let loadingMessages=false;
   async function loadMessages(initial=false){if(!peer||loadingMessages)return;const requestedPeer=peer;const previousLastId=lastId;loadingMessages=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);if(peer!==requestedPeer)return;const list=$('.people-message-list',chatPane);if(initial){list.replaceChildren();lastId=0;}const received=new Set(data.messages.map(item=>String(item.id)));const hasNew=data.messages.some(item=>Number(item.id)>previousLastId);for(const item of data.messages)appendMessage(item);for(const row of [...list.querySelectorAll('.people-message')])if(!received.has(row.dataset.messageId))row.remove();if(initial||hasNew)list.scrollTop=list.scrollHeight;}catch(e){$('.people-chat-status',chatPane).textContent=e.message;}finally{loadingMessages=false;}}
-  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.textContent=data.message.content;showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
+  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.innerHTML=renderMarkdown(data.message.content);showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
   search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
 }
 
@@ -966,6 +1004,8 @@ function renderMusic(win) {
   body.innerHTML = `
     <section class="music-app">
       <div class="music-heading"><div><h2>Музыка</h2><p>Spotify и SoundCloud — через официальные плееры.</p></div><span class="music-note">♫</span></div>
+      <form class="music-search-form"><label>Поиск музыки<input class="music-search-query" type="search" placeholder="Название трека или исполнителя" maxlength="180" required></label><label>Сервис<select class="music-search-service"><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option></select></label><button class="primary" type="submit">Найти</button></form>
+      <p class="music-search-note">Поиск откроется в выбранном сервисе. Выбери трек и вставь его ссылку ниже для встроенного воспроизведения.</p>
       <form class="music-link-form"><label>Ссылка на трек, альбом или плейлист<input class="music-url" type="url" placeholder="Вставь ссылку Spotify или SoundCloud" required></label><button class="primary" type="submit">Открыть</button></form>
       <div class="music-error" role="status"></div>
       <div class="music-embed-wrap"><div class="music-empty"><span>♫</span><b>Выбери музыку</b><small>Вставь ссылку Spotify / SoundCloud или открой свой аудиофайл ниже.</small></div></div>
@@ -973,6 +1013,8 @@ function renderMusic(win) {
       <section class="local-audio-card"><div><strong>Локальные аудиофайлы</strong><p>Воспроизведение файлов с устройства. Можно скачать выбранный собственный файл обратно.</p></div><label class="secondary music-file-label">Выбрать файл<input class="music-file" type="file" accept="audio/*" hidden></label><div class="local-track-name">Файл не выбран</div><audio class="local-audio" controls preload="metadata"></audio><a class="secondary local-download hidden" download>Скачать свой файл</a></section>
       <p class="music-legal">Spotify не разрешает скачивать музыку из веб-плеера. В SoundCloud скачивание доступно только для треков, где автор включил официальную загрузку — используй кнопку Download на странице трека. Здесь нет обхода DRM или ограничений авторов.</p>
     </section>`;
+  const searchForm = $('.music-search-form', body);
+  searchForm.addEventListener('submit', event => { event.preventDefault(); const q=$('.music-search-query',body).value.trim(); if(!q)return; const service=$('.music-search-service',body).value; const target=service==='spotify'?`https://open.spotify.com/search/${encodeURIComponent(q)}`:`https://soundcloud.com/search?q=${encodeURIComponent(q)}`; window.open(target,'_blank','noopener,noreferrer'); });
   const form = $('.music-link-form', body), input = $('.music-url', body), frameWrap = $('.music-embed-wrap', body), error = $('.music-error', body), original = $('.music-original', body);
   const audio = $('.local-audio', body), fileInput = $('.music-file', body), fileName = $('.local-track-name', body), download = $('.local-download', body);
   let localObjectUrl = null;
@@ -1005,6 +1047,30 @@ function renderMusic(win) {
     fileName.textContent = file.name; download.href = localObjectUrl; download.download = file.name;
     download.classList.remove('hidden'); audio.load();
   });
+}
+
+function renderPython(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="python-app"><div class="python-heading"><div><h2>Python</h2><p>Код выполняется локально в браузере через WebAssembly — не на сервере сайта.</p></div><span class="python-mark">Py</span></div><div class="python-toolbar"><span class="python-runtime-status">Среда Python ещё не загружена</span><button class="secondary python-load" type="button">Загрузить Python</button><button class="primary python-run" type="button" disabled>▶ Запустить</button><button class="secondary python-stop" type="button" disabled>Остановить</button></div><textarea class="python-editor" spellcheck="false" autocapitalize="off" autocomplete="off">print("Привет из Python!")
+
+for i in range(5):
+    print("Число:", i)</textarea><div class="python-output-head"><b>Вывод</b><button class="secondary python-clear" type="button">Очистить</button></div><pre class="python-output" aria-live="polite">Нажми «Загрузить Python», затем запусти код.</pre><p class="python-footnote">Первый запуск загружает Pyodide с официального CDN и может занять некоторое время. Код работает в отдельном Web Worker. Не вводи в редактор секретные ключи и пароли.</p></section>`;
+  const status=$('.python-runtime-status',body), editor=$('.python-editor',body), output=$('.python-output',body), load=$('.python-load',body), run=$('.python-run',body), stop=$('.python-stop',body);
+  let worker=null, ready=false, running=false, workerUrl=null;
+  const setOutput=t=>{output.textContent+=t;output.scrollTop=output.scrollHeight;};
+  function terminate(){if(worker){worker.terminate();worker=null;}if(workerUrl){URL.revokeObjectURL(workerUrl);workerUrl=null;}running=false;stop.disabled=true;run.disabled=!ready;}
+  win._cleanup=terminate;
+  load.addEventListener('click',()=>{
+    if(ready||worker)return;
+    status.textContent='Загружаю среду Python…';load.disabled=true;output.textContent='Загрузка Pyodide…\n';
+    const source=`let pyodide; self.onmessage=async e=>{const d=e.data;try{if(d.type==='init'){importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');pyodide=await loadPyodide();postMessage({type:'ready',version:pyodide.version});}else if(d.type==='run'){let out='';pyodide.setStdout({batched:s=>{out+=s+'\\n';postMessage({type:'stdout',text:s+'\\n'});}});pyodide.setStderr({batched:s=>postMessage({type:'stderr',text:s+'\\n'})});await pyodide.runPythonAsync(d.code);postMessage({type:'done'});}}catch(err){postMessage({type:'error',text:String(err)});}};`;
+    workerUrl=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));worker=new Worker(workerUrl);
+    worker.onmessage=e=>{const d=e.data;if(d.type==='ready'){ready=true;status.textContent='Python '+d.version+' готов';load.textContent='Python загружен';load.disabled=true;run.disabled=false;output.textContent='Среда готова.\n';}else if(d.type==='stdout'||d.type==='stderr'){setOutput(d.text);}else if(d.type==='done'){status.textContent='Выполнение завершено';running=false;run.disabled=false;stop.disabled=true;}else if(d.type==='error'){setOutput(d.text+'\n');status.textContent='Ошибка выполнения';running=false;run.disabled=false;stop.disabled=true;}};
+    worker.onerror=e=>{status.textContent='Не удалось загрузить Python';setOutput(e.message+'\n');terminate();load.disabled=false;};worker.postMessage({type:'init'});
+  });
+  run.addEventListener('click',()=>{if(!ready||running)return;output.textContent='';running=true;run.disabled=true;stop.disabled=false;status.textContent='Выполняю код…';worker.postMessage({type:'run',code:editor.value});});
+  stop.addEventListener('click',()=>{terminate();status.textContent='Выполнение остановлено. Нажми «Загрузить Python», чтобы перезапустить среду.';ready=false;load.disabled=false;load.textContent='Перезагрузить Python';});
+  $('.python-clear',body).addEventListener('click',()=>output.textContent='');
 }
 
 function urlBase64ToUint8Array(base64String) {
@@ -1086,7 +1152,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>1.9.3 — Улучшения рабочего стола</span></div>
+        <div><strong>Версия</strong><span>1.9.4 beta — Музыка, Python и форматирование</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
