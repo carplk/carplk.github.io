@@ -1080,3 +1080,5 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .gift-choice.gift-premium[data-gift-type="duck"]{background:linear-gradient(135deg,#fff0a8,#f8ca5a 52%,#b5d58c)!important;}
 .gift-inbox-head .muted{font-size:12px;}
 @media(max-width:560px){.gift-inbox-head{align-items:stretch;flex-direction:column}.gift-inbox-head .gift-self-send{width:100%}.gift-recipient-switch button{padding:8px 6px;font-size:11px}}
+
+.profile-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--md-outline-variant,var(--line))}.saved-messages{max-width:900px}.saved-message-list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto;margin:16px 0}.saved-message{align-items:flex-start}.saved-message .received-gift-info{overflow-wrap:anywhere}.saved-composer{display:flex;gap:8px;align-items:flex-end}.saved-composer textarea{flex:1;min-height:48px;max-height:160px}
