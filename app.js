@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.20.0-beta-build-20261212-6';
+const FRONTEND_BUILD_ID = '1.21.0-beta-build-20261212-7';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -121,7 +121,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { clicker: ['🪙','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { clicker: ['🪙','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['🎮','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -268,7 +268,7 @@ async function refreshChats() {
 }
 
 function openWindow(type, data = {}) {
-  const selector = ['chat','people','clicker','music','photo','games','python','settings','notifications','appearance','about'].includes(type)
+  const selector = ['chat','people','clicker','music','photo','games','code','settings','notifications','appearance','about'].includes(type)
     ? `.window[data-type="${type}"]` : null;
   const existing = selector ? $(selector) : null;
   if (existing) {
@@ -285,7 +285,7 @@ function openWindow(type, data = {}) {
 
   const titles = {
     chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
-    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -293,7 +293,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { clicker: '🪙', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '🎮', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { clicker: '🪙', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '🎮', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -320,7 +320,7 @@ function openWindow(type, data = {}) {
   if (type === 'people') renderPeople(win);
   if (type === 'clicker') renderClicker(win);
   if (type === 'music') renderMusic(win);
-  if (type === 'python') renderPython(win);
+  if (type === 'code') renderCode(win);
   if (type === 'photo') renderPhotoEditor(win);
   if (type === 'games') renderGames(win);
   if (type === 'notifications') renderNotifications(win);
@@ -866,6 +866,7 @@ function renderSettings(win) {
       <h2>Подключение ИИ-провайдеров</h2>
       <p>Ключи шифруются на сервере и привязываются к аккаунту. После сохранения сайт не показывает полный ключ повторно.</p>
     </div>
+    <section class="key-inventory"><div class="key-inventory-head"><div><h3>Мои API-подключения</h3><p>Список сохранённых ключей. Секретные значения здесь не отображаются.</p></div><button class="secondary key-inventory-refresh" type="button">Обновить</button></div><div class="key-inventory-list"><span class="muted">Загружаю список…</span></div></section>
     <div class="settings-grid">${Object.entries(providers).filter(([id]) => id !== 'custom').map(([id, info]) => `
       <section class="provider-card" data-provider="${id}">
         <div class="provider-heading"><h3>${escapeHTML(info.name)}</h3><span class="provider-mark">${providerStatusMark(id)}</span></div>
@@ -913,6 +914,10 @@ function renderSettings(win) {
     </section>
     <div class="settings-note">Универсальный режим поддерживает OpenAI-совместимый REST API: POST на <code>/chat/completions</code> с полями <code>model</code> и <code>messages</code>. Используй публичный HTTPS-адрес. API-ключ хранится зашифрованным на сервере и не отправляется браузером напрямую.</div>`;
 
+  const inventory=$('.key-inventory-list',body);
+  const drawKeyInventory=async()=>{try{const data=await api('/api/keys');const rows=data.keyList||[];inventory.replaceChildren();if(!rows.length){inventory.innerHTML='<span class="muted">Пока нет сохранённых ключей.</span>';return;}rows.forEach(row=>{const item=document.createElement('div');item.className='key-inventory-item';const name=document.createElement('b');name.textContent=providers[row.provider]?.name||row.provider;const detail=document.createElement('small');detail.textContent=[row.model?'Модель: '+row.model:null,'Обновлён: '+new Date(row.updatedAt.replace(' ','T')+'Z').toLocaleDateString('ru-RU')].filter(Boolean).join(' · ');const state=document.createElement('span');state.className='key-inventory-state';state.textContent='● Сохранён';item.append(name,detail,state);inventory.append(item);});}catch(e){inventory.textContent=e.message;}};
+  $('.key-inventory-refresh',body).addEventListener('click',drawKeyInventory);void drawKeyInventory();
+
   $$('.provider-card[data-provider]:not([data-provider="custom"])', body).forEach(card => {
     const provider = card.dataset.provider;
     const keyInput = $('.key-input', card);
@@ -935,6 +940,7 @@ function renderSettings(win) {
         addLog('success', `API-ключ ${providers[provider].name} сохранён (значение скрыто)`);
         keyStatusNode.textContent = '● Ключ сохранён';
         result.textContent = 'Сохранено. Можно проверить подключение.';
+        await drawKeyInventory();
         testButton.disabled = false;
         deleteButton.disabled = false;
       } catch (error) {
@@ -971,6 +977,7 @@ function renderSettings(win) {
         addLog('warn', `API-ключ ${providers[provider].name} удалён`);
         keyStatusNode.textContent = '○ Ключ не добавлен';
         result.textContent = 'Ключ удалён.';
+        await drawKeyInventory();
         testButton.disabled = true;
         deleteButton.disabled = true;
       } catch (error) {
@@ -1001,6 +1008,7 @@ function renderSettings(win) {
       await api('/api/keys/custom', { method: 'PUT', body: JSON.stringify(payload) });
       $('.custom-key-input', customCard).value = '';
       await refreshKeys();
+      await drawKeyInventory();
       $('.custom-key-status', customCard).textContent = '● Подключение сохранено';
       customResult.textContent = 'Сохранено. Теперь проверь подключение.';
       customTest.disabled = false;
@@ -1033,6 +1041,7 @@ function renderSettings(win) {
       await api('/api/keys/custom', { method: 'DELETE' });
       keyStatus.custom = false;
       customApiConfig = null;
+      await drawKeyInventory();
       $('.custom-key-status', customCard).textContent = '○ Подключение не настроено';
       customResult.textContent = 'Подключение удалено.';
       customTest.disabled = true;
@@ -1153,7 +1162,11 @@ function renderPeople(win) {
     <div class="people-shell">
       <nav class="people-tabs" aria-label="Разделы мессенджера">
         <button class="people-tab active" type="button" data-people-tab="chats">💬 <span>Чаты</span></button>
+        <button class="people-tab" type="button" data-people-tab="groups">👥 <span>Группы</span></button>
+        <button class="people-tab" type="button" data-people-tab="channels">📢 <span>Каналы</span></button>
+        <button class="people-tab" type="button" data-people-tab="requests">✉ <span>Запросы</span></button>
         <button class="people-tab" type="button" data-people-tab="gifts">🎁 <span>Подарки</span></button>
+        <button class="people-tab" type="button" data-people-tab="privacy">🔒 <span>Приватность</span></button>
         <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
       </nav>
       <div class="people-layout">
@@ -1177,14 +1190,16 @@ function renderPeople(win) {
   const chatPane = $('.people-chat', body);
   const layout = $('.people-layout', body);
   const tabs = $$('.people-tab', body);
-  let peer = null, lastId = 0, poll = null, conversationPoll = null, searchTimer = null, pendingSend = null;
+  let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null;
 
   const stop = () => {
     if (poll) clearInterval(poll);
     if (conversationPoll) clearInterval(conversationPoll);
+    if (roomPoll) clearInterval(roomPoll);
     clearTimeout(searchTimer);
     poll = null;
     conversationPoll = null;
+    roomPoll = null;
   };
   win._cleanup = stop;
 
@@ -1317,8 +1332,7 @@ function renderPeople(win) {
     if (existing) return existing;
     const own = Number(gift.sender_id) === Number(currentUser?.id);
     const catalog = {
-      rose: ['🌹', 'Роза'], star: ['⭐', 'Звезда'], teddy: ['🧸', 'Мишка'],
-      crown: ['👑', 'Корона'], api: ['🔑', 'API-подарок']
+      rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🔑','API-подарок']
     };
     const [icon, title] = catalog[gift.gift_type] || ['🎁', 'Подарок'];
     const row = document.createElement('article');
@@ -1338,7 +1352,7 @@ function renderPeople(win) {
     caption.textContent = gift.caption || 'Без подписи';
     const details = document.createElement('small');
     const sender = own ? 'Вы' : gift.sender_display;
-    details.textContent = `${sender} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}${gift.api_provider ? ' · API прикреплён' : ''}`;
+    details.textContent = `${sender} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}${gift.api_attached ? ' · API-подарок' : ''}${!own && gift.api_provider ? ' · '+(providers[gift.api_provider]?.name||gift.api_provider) : ''}${!own && gift.api_model ? ' · '+gift.api_model : ''}`;
     info.append(heading, caption, details);
     card.append(visual, info);
     row.append(card);
@@ -1424,16 +1438,13 @@ function renderPeople(win) {
       <section class="gift-picker" role="dialog" aria-modal="true" aria-labelledby="giftPickerTitle">
         <div class="gift-picker-head"><div><h3 id="giftPickerTitle">Отправить подарок</h3><p>Получатель: @${escapeHTML(peer)}</p></div><button class="gift-picker-close" type="button" aria-label="Закрыть">×</button></div>
         <div class="gift-picker-grid">
-          <button type="button" class="gift-choice" data-gift-type="rose"><span>🌹</span><b>Роза</b><small>25 монет</small></button>
-          <button type="button" class="gift-choice" data-gift-type="star"><span>⭐</span><b>Звезда</b><small>25 монет</small></button>
-          <button type="button" class="gift-choice" data-gift-type="teddy"><span>🧸</span><b>Мишка</b><small>25 монет</small></button>
-          <button type="button" class="gift-choice" data-gift-type="crown"><span>👑</span><b>Корона</b><small>25 монет</small></button>
+          ${[['rose','🌹','Роза'],['star','⭐','Звезда'],['teddy','🧸','Мишка'],['crown','👑','Корона'],['tulip','🌷','Тюльпан'],['bouquet','💐','Букет'],['heart','💝','Сердце'],['cake','🎂','Торт'],['cupcake','🧁','Кекс'],['diamond','💎','Алмаз'],['rocket','🚀','Ракета'],['trophy','🏆','Кубок'],['crystal','🔮','Кристалл'],['duck','🦆','Уточка'],['dog','🐶','Щенок'],['cat','🐱','Котик'],['coffee','☕','Кофе'],['fire','🔥','Огонь'],['clover','🍀','Клевер'],['balloon','🎈','Шарик']].map(([id,icon,name])=>`<button type="button" class="gift-choice" data-gift-type="${id}"><span>${icon}</span><b>${name}</b><small>25 монет</small></button>`).join('')}
           <button type="button" class="gift-choice gift-choice-api" data-gift-type="api"><span>🔑</span><b>API-подарок</b><small>Бесплатно</small></button>
         </div>
         <label class="gift-caption-label">Подпись к подарку<input class="gift-caption-input" maxlength="180" placeholder="Напиши что-нибудь приятное…"></label>
         <label class="gift-check-row"><input class="gift-anonymous-input" type="checkbox"> Отправить анонимно</label>
         <label class="gift-check-row gift-attach-row"><input class="gift-attach-input" type="checkbox" ${availableProviders.length ? '' : 'disabled'}> Прикрепить API бесплатно</label>
-        <label class="gift-provider-label ${availableProviders.length ? '' : 'hidden'}">Какой API отправить<select class="gift-provider-select">${providerOptions || '<option value="">Нет сохранённых API</option>'}</select></label>
+        <label class="gift-provider-label ${availableProviders.length ? '' : 'hidden'}">Какой API отправить<select class="gift-provider-select">${providerOptions || '<option value="">Нет сохранённых API</option>'}</select></label><label class="gift-provider-label gift-model-label hidden">Модель (необязательно)<input class="gift-model-input" maxlength="120" placeholder="Например, gpt-4o-mini"></label><label class="gift-provider-label gift-models-label hidden">Список моделей (необязательно)<input class="gift-models-input" maxlength="500" placeholder="model-a, model-b, model-c"></label>
         <p class="gift-security-note">Получатель сможет использовать переданный ключ. Запросы будут расходовать твой лимит или средства у провайдера.</p>
         <div class="gift-picker-footer"><span class="gift-picker-cost">Выбери подарок</span><button class="primary gift-send-button" type="button" disabled>Отправить</button></div>
       </section>`;
@@ -1452,6 +1463,8 @@ function renderPeople(win) {
       if (requiresApi) attach.checked = true;
       attach.disabled = !availableProviders.length || requiresApi;
       providerLabel.classList.toggle('hidden', !availableProviders.length || (!requiresApi && !attach.checked));
+      $('.gift-model-label',backdrop).classList.toggle('hidden', !availableProviders.length || (!requiresApi && !attach.checked));
+      $('.gift-models-label',backdrop).classList.toggle('hidden', !availableProviders.length || (!requiresApi && !attach.checked));
       if (!availableProviders.length && attach.checked) attach.checked = false;
       send.disabled = !selected || ((requiresApi || attach.checked) && !availableProviders.length);
       cost.textContent = !selected ? 'Выбери подарок' : selected === 'api' ? 'Бесплатно' : '25 монет';
@@ -1474,7 +1487,7 @@ function renderPeople(win) {
       if (attachApi) {
         const provider = $('.gift-provider-select', backdrop).value;
         if (!provider || !keyStatus[provider]) { showToast('Сначала сохрани API-ключ в настройках.', 'warning'); return; }
-        payload.api = { provider };
+        payload.api = { provider, model: $('.gift-model-input',backdrop).value.trim() || undefined, models: $('.gift-models-input',backdrop).value.split(',').map(x=>x.trim()).filter(Boolean) }; 
       }
       send.disabled = true;
       send.textContent = 'Отправляем…';
@@ -1523,7 +1536,7 @@ function renderPeople(win) {
               <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
               <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
             </div>
-          </div>`;
+          </div><section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">Сведения об API-подключении доступны только получателю.</p></section>`;
         chatPane.replaceChildren(panel);
         $('.public-profile-back', panel).addEventListener('click', () => openPeer(username));
       } catch (error) { showToast(error.message, 'error'); }
@@ -1620,6 +1633,7 @@ function renderPeople(win) {
           <label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${profile.balancePublic ? 'checked' : ''}> Показывать баланс другим пользователям</label>
           <button class="primary profile-save" type="button">Сохранить профиль</button>
           <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>
+          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
           ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
         </section>`;
       const image = $('.profile-avatar-img', chatPane);
@@ -1672,11 +1686,11 @@ function renderPeople(win) {
       const list = $('.gift-inbox', section);
       if (!data.gifts.length) { list.innerHTML = '<p class="muted">Пока подарков нет.</p>'; return; }
       for (const gift of data.gifts) {
-        const icons = { rose: '🌹', star: '⭐', teddy: '🧸', crown: '👑', api: '🔑' };
-        const names = { rose: 'Роза', star: 'Звезда', teddy: 'Мишка', crown: 'Корона', api: 'API-подарок' };
+        const icons={rose:'🌹',star:'⭐',teddy:'🧸',crown:'👑',tulip:'🌷',bouquet:'💐',heart:'💝',cake:'🎂',cupcake:'🧁',diamond:'💎',rocket:'🚀',trophy:'🏆',crystal:'🔮',duck:'🦆',dog:'🐶',cat:'🐱',coffee:'☕',fire:'🔥',clover:'🍀',balloon:'🎈',api:'🔑'};
+        const names={rose:'Роза',star:'Звезда',teddy:'Мишка',crown:'Корона',tulip:'Тюльпан',bouquet:'Букет',heart:'Сердце',cake:'Торт',cupcake:'Кекс',diamond:'Алмаз',rocket:'Ракета',trophy:'Кубок',crystal:'Кристалл',duck:'Уточка',dog:'Щенок',cat:'Котик',coffee:'Кофе',fire:'Огонь',clover:'Клевер',balloon:'Шарик',api:'API-подарок'};
         const card = document.createElement('article');
         card.className = 'received-gift';
-        card.innerHTML = `<div class="received-gift-icon">${icons[gift.gift_type] || '🎁'}</div><div class="received-gift-info"><b>${names[gift.gift_type] || 'Подарок'}</b><small>От: ${escapeHTML(gift.sender)} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(gift.caption || 'Без подписи')}</p></div><div class="received-gift-actions">${gift.api_provider ? '<button class="primary add-gift-api" type="button">Добавить API</button>' : ''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;
+        card.innerHTML = `<div class="received-gift-icon">${icons[gift.gift_type] || '🎁'}</div><div class="received-gift-info"><b>${names[gift.gift_type] || 'Подарок'}</b><small>От: ${escapeHTML(gift.sender)} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(gift.caption || 'Без подписи')}</p>${gift.api_provider?`<small>Провайдер: ${escapeHTML(providers[gift.api_provider]?.name||gift.api_provider)}</small>`:''}${gift.api_model?`<small>Модель: ${escapeHTML(gift.api_model)}</small>`:''}${gift.api_models?`<small>Модели: ${escapeHTML(JSON.parse(gift.api_models).join(', '))}</small>`:''}</div><div class="received-gift-actions">${gift.api_provider ? '<button class="primary add-gift-api" type="button">Добавить API</button>' : ''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;
         $('.hide-gift', card).addEventListener('click', async () => {
           try { await api(`/api/gifts/${gift.id}/hide`, { method: 'POST', body: JSON.stringify({}) }); card.remove(); }
           catch (error) { showToast(error.message, 'error'); }
@@ -1694,10 +1708,49 @@ function renderPeople(win) {
     } catch (error) { chatPane.textContent = error.message; }
   }
 
+  async function openRequests() {
+    stop(); peer=null; setTab('requests');
+    chatPane.innerHTML='<section class="messenger-gifts"><div class="people-sidebar-head"><h2>Запросы на переписку</h2><button class="secondary requests-refresh" type="button">↻</button></div><div class="request-list"><p class="muted">Загружаю…</p></div></section>';
+    const list=$('.request-list',chatPane);
+    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content;const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg,date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
+    $('.requests-refresh',chatPane).addEventListener('click',draw);await draw();
+  }
+
+  async function openPrivacy() {
+    stop(); peer=null; setTab('privacy');
+    chatPane.innerHTML='<section class="messenger-gifts"><h2>Приватность</h2><p class="muted">Настрой, кто может начать с тобой переписку.</p><label class="privacy-option">Новые сообщения<select class="privacy-mode"><option value="requests">Только запрос на переписку — одно сообщение до принятия</option><option value="everyone">Разрешить сообщения сразу</option></select></label><button class="primary privacy-save" type="button">Сохранить</button><p class="muted">Люди, с которыми у тебя уже есть переписка, смогут писать как раньше. Отклонённый запрос нельзя отправить повторно.</p></section>';
+    const select=$('.privacy-mode',chatPane);try{const data=await api('/api/privacy');select.value=data.dmMode;}catch(e){showToast(e.message,'error');}
+    $('.privacy-save',chatPane).addEventListener('click',async()=>{try{await api('/api/privacy',{method:'PUT',body:JSON.stringify({dmMode:select.value})});showToast('Настройки приватности сохранены.','success');}catch(e){showToast(e.message,'error');}});
+  }
+
+  async function openRooms(type) {
+    stop(); peer=null; setTab(type==='group'?'groups':'channels');
+    const title=type==='group'?'Группы':'Каналы';
+    chatPane.innerHTML=`<section class="messenger-gifts"><div class="people-sidebar-head"><div><h2>${title}</h2><p>${type==='group'?'Общие чаты участников':'Публикации от владельцев и администраторов'}</p></div><button class="primary room-create" type="button">＋ Создать</button></div><div class="room-create-form hidden"><input class="room-name" maxlength="48" placeholder="Название"><input class="room-description" maxlength="240" placeholder="Описание (необязательно)"><button class="primary room-create-submit" type="button">Создать</button></div><div class="room-list"><p class="muted">Загружаю…</p></div></section>`;
+    const list=$('.room-list',chatPane), createForm=$('.room-create-form',chatPane);
+    const draw=async()=>{try{const data=await api('/api/rooms');const rooms=data.rooms.filter(r=>r.room_type===type);list.replaceChildren();if(!rooms.length){list.innerHTML='<p class="muted">Пока ничего нет. Можешь создать первую комнату.</p>';return;}rooms.forEach(room=>{const card=document.createElement('article');card.className='received-gift room-card';const info=document.createElement('div');info.className='received-gift-info';const name=document.createElement('b');name.textContent=room.name;const desc=document.createElement('p');desc.textContent=room.description||'Без описания';const meta=document.createElement('small');meta.textContent=`Владелец: @${room.owner} · Участников: ${room.members}`;info.append(name,desc,meta);const actions=document.createElement('div');actions.className='received-gift-actions';const btn=document.createElement('button');btn.className=room.joined?'primary':'secondary';btn.textContent=room.joined?'Открыть':'Вступить';btn.addEventListener('click',async()=>{try{if(!room.joined)await api(`/api/rooms/${room.id}/join`,{method:'POST',body:JSON.stringify({})});await openRoom(room.id,type);}catch(e){showToast(e.message,'error');}});actions.append(btn);card.append(info,actions);list.append(card);});}catch(e){list.textContent=e.message;}};
+    $('.room-create',chatPane).addEventListener('click',()=>createForm.classList.toggle('hidden'));
+    $('.room-create-submit',chatPane).addEventListener('click',async()=>{const name=$('.room-name',chatPane).value.trim();if(name.length<2){showToast('Название должно содержать хотя бы 2 символа.','warning');return;}try{const d=await api('/api/rooms',{method:'POST',body:JSON.stringify({name,description:$('.room-description',chatPane).value.trim(),type})});await openRoom(d.id,type);}catch(e){showToast(e.message,'error');}});
+    await draw();
+  }
+
+  async function openRoom(id,roomType='group') {
+    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><h2>Комната</h2><p class="muted"></p></div><div class="room-messages people-message-list"></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…" required></textarea><button class="primary" type="submit">Отправить</button></form></section>';
+    $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
+    const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
+    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.textContent=m.content;const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||data.myRole==='owner';textarea.disabled=!canPost;form.querySelector('button').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim();if(!content)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content})});textarea.value='';await load();}catch(err){showToast(err.message,'error');}});
+    await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
+  }
+
   tabs.forEach(tab => tab.addEventListener('click', () => {
     const name = tab.dataset.peopleTab;
     if (name === 'chats') showChatList();
     else if (name === 'gifts') openGifts();
+    else if (name === 'groups') openRooms('group');
+    else if (name === 'channels') openRooms('channel');
+    else if (name === 'requests') openRequests();
+    else if (name === 'privacy') openPrivacy();
     else openProfile();
   }));
   search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchUsers, 250); });
@@ -1755,14 +1808,29 @@ function renderMusic(win) {
   });
 }
 
-function renderPython(win) {
+function renderCode(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="python-app"><div class="python-heading"><div><h2>Python</h2><p>Код выполняется локально в браузере через WebAssembly — не на сервере сайта.</p></div><span class="python-mark">Py</span></div><div class="python-toolbar"><span class="python-runtime-status">Среда Python ещё не загружена</span><button class="secondary python-load" type="button">Загрузить Python</button><button class="primary python-run" type="button" disabled>▶ Запустить</button><button class="secondary python-stop" type="button" disabled>Остановить</button></div><textarea class="python-editor" spellcheck="false" autocapitalize="off" autocomplete="off">print("Привет из Python!")
+  body.innerHTML=`<section class="python-app code-app"><nav class="code-tabs"><button type="button" class="code-tab active" data-code-tab="python">Python</button><button type="button" class="code-tab" data-code-tab="html">HTML</button></nav><div class="code-pane code-pane-python"><div class="python-heading"><div><h2>Python</h2><p>Код выполняется локально в браузере через WebAssembly — не на сервере сайта.</p></div><span class="python-mark">Py</span></div><div class="python-toolbar"><span class="python-runtime-status">Среда Python ещё не загружена</span><button class="secondary python-load" type="button">Загрузить Python</button><button class="primary python-run" type="button" disabled>▶ Запустить</button><button class="secondary python-stop" type="button" disabled>Остановить</button></div><textarea class="python-editor" spellcheck="false" autocapitalize="off" autocomplete="off">print("Привет из Python!")
 
 for i in range(5):
-    print("Число:", i)</textarea><div class="python-output-head"><b>Вывод</b><button class="secondary python-clear" type="button">Очистить</button></div><pre class="python-output" aria-live="polite">Нажми «Загрузить Python», затем запусти код.</pre><p class="python-footnote">Первый запуск загружает Pyodide с официального CDN и может занять некоторое время. Код работает в отдельном Web Worker. Не вводи в редактор секретные ключи и пароли.</p></section>`;
+    print("Число:", i)</textarea><div class="python-output-head"><b>Вывод</b><button class="secondary python-clear" type="button">Очистить</button></div><pre class="python-output" aria-live="polite">Нажми «Загрузить Python», затем запусти код.</pre><p class="python-footnote">Первый запуск загружает Pyodide с официального CDN и может занять некоторое время. Код работает в отдельном Web Worker. Не вводи в редактор секретные ключи и пароли.</p></div><div class="code-pane code-pane-html hidden"><div class="python-heading"><div><h2>HTML-песочница</h2><p>Страница выполняется в изолированном iframe без доступа к сайту и серверу.</p></div><span class="python-mark">HTML</span></div><div class="python-toolbar"><button type="button" class="primary html-run">▶ Запустить страницу</button><button type="button" class="secondary html-clear">Очистить</button></div><textarea class="python-editor html-editor" spellcheck="false" autocapitalize="off" autocomplete="off"><!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Моя страница</title></head>
+<body style="font-family:system-ui;padding:24px">
+  <h1>Привет!</h1>
+  <p>Это моя HTML-страница.</p>
+  <button onclick="document.querySelector('p').textContent='Работает!'">Нажми меня</button>
+</body>
+</html></textarea><div class="python-output-head"><b>Предпросмотр</b><span class="muted">Изолированная среда</span></div><iframe class="html-preview" sandbox="allow-scripts" title="Предпросмотр HTML"></iframe><p class="python-footnote">В песочнице отключены сетевые запросы, формы, навигация и доступ к cookies, localStorage, серверу и окну основного сайта. Это защита от случайного взаимодействия, а не полноценная среда для недоверенного вредоносного кода.</p></div></section>`;
   const status=$('.python-runtime-status',body), editor=$('.python-editor',body), output=$('.python-output',body), load=$('.python-load',body), run=$('.python-run',body), stop=$('.python-stop',body);
   let worker=null, ready=false, running=false, workerUrl=null;
+  const codeTabs=$$('.code-tab',body), pythonPane=$('.code-pane-python',body), htmlPane=$('.code-pane-html',body);
+  codeTabs.forEach(tab=>tab.addEventListener('click',()=>{codeTabs.forEach(t=>t.classList.toggle('active',t===tab));pythonPane.classList.toggle('hidden',tab.dataset.codeTab!=='python');htmlPane.classList.toggle('hidden',tab.dataset.codeTab!=='html');}));
+  const htmlEditor=$('.html-editor',body), htmlPreview=$('.html-preview',body);
+  const runHtml=()=>{const csp="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";htmlPreview.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+htmlEditor.value;};
+  $('.html-run',body).addEventListener('click',runHtml);
+  $('.html-clear',body).addEventListener('click',()=>{htmlEditor.value='';htmlPreview.srcdoc='';});
+  runHtml();
   const setOutput=t=>{output.textContent+=t;output.scrollTop=output.scrollHeight;};
   function terminate(){if(worker){worker.terminate();worker=null;}if(workerUrl){URL.revokeObjectURL(workerUrl);workerUrl=null;}running=false;stop.disabled=true;run.disabled=!ready;}
   win._cleanup=terminate;
@@ -2006,7 +2074,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.20.0 beta — ИИ, мессенджер, фото и игры</span></div>
+        <div><strong>Версия</strong><span>v1.21.0 beta — мессенджер, подарки и выполнение кода</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
