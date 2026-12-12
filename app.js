@@ -53,7 +53,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { chat: ['✧','Новый чат'], history: ['◷','История'], settings: ['⌘','API-подключения'], people: ['♡','Чаты с людьми'], music: ['♫','Музыка'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], youtube: ['▶','YouTube'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 async function api(url, options = {}) {
@@ -198,11 +198,14 @@ async function refreshChats() {
 }
 
 function openWindow(type, data = {}) {
-  const selector = type === 'chat' && data.id
-    ? `.window[data-type="chat"][data-chat-id="${CSS.escape(data.id)}"]`
-    : null;
+  const selector = ['chat','people','music','youtube','photo','games','python','settings','notifications','appearance','about'].includes(type)
+    ? `.window[data-type="${type}"]` : null;
   const existing = selector ? $(selector) : null;
-  if (existing) { focusWindow(existing); return existing; }
+  if (existing) {
+    focusWindow(existing);
+    if (type === 'chat' && data.id) existing._selectChat?.(data.id);
+    return existing;
+  }
 
   const activeWindows = $$('.window').filter(item => !item.classList.contains('is-closing'));
   if (activeWindows.length >= MAX_DESKTOP_WINDOWS) {
@@ -211,9 +214,8 @@ function openWindow(type, data = {}) {
   }
 
   const titles = {
-    chat: data.id ? 'AI Chat — Диалог' : 'AI Chat — Новый диалог',
-    settings: 'Настройки API', history: 'Мои чаты', people: 'Чаты с людьми',
-    music: 'Музыка', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+    chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер',
+    music: 'Музыка', youtube: 'YouTube', photo: 'Редактор фото', games: 'Игры', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -221,7 +223,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', youtube: '▶', photo: '▧', games: '🎮', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -248,6 +250,9 @@ function openWindow(type, data = {}) {
   if (type === 'people') renderPeople(win);
   if (type === 'music') renderMusic(win);
   if (type === 'python') renderPython(win);
+  if (type === 'youtube') renderYouTube(win);
+  if (type === 'photo') renderPhotoEditor(win);
+  if (type === 'games') renderGames(win);
   if (type === 'notifications') renderNotifications(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
@@ -421,23 +426,31 @@ function renderChatWindow(win, initial = {}) {
   const providerOptions = Object.entries(providers)
     .map(([id, info]) => `<option value="${id}">${escapeHTML(info.name)}</option>`).join('');
   body.innerHTML = `
-    <div class="chat-layout">
-      <div class="chat-top">
-        <label class="inline-label">Провайдер
-          <select class="provider-select">${providerOptions}</select>
-        </label>
-        <label class="inline-label model-label">Модель ID
-          <input class="model-input" maxlength="120" autocomplete="off" spellcheck="false">
-        </label>
-        <button class="secondary new-chat" type="button">＋ Новый</button>
-      </div>
-      <div class="messages" aria-live="polite"></div>
-      <div class="chat-status" role="status">Выбери провайдера и напиши сообщение.</div>
-      <div class="composer">
-        <textarea maxlength="12000" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
-        <button class="secondary stop-generation" type="button" hidden>Остановить</button>
-        <button class="primary send" type="button">Отправить</button>
-      </div>
+    <div class="ai-workspace">
+      <aside class="ai-sidebar">
+        <div class="ai-sidebar-head"><b>ИИ</b><button class="secondary ai-new-chat" type="button">＋ Новый чат</button></div>
+        <input class="ai-chat-search" type="search" placeholder="Поиск по чатам…" aria-label="Поиск по чатам">
+        <div class="ai-chat-items"><p class="muted">Загружаю диалоги…</p></div>
+        <div class="ai-sidebar-foot">История сохраняется в аккаунте</div>
+      </aside>
+      <section class="ai-main">
+        <div class="chat-top">
+          <button class="secondary ai-sidebar-toggle" type="button" title="Скрыть или показать список чатов" aria-label="Скрыть или показать список чатов">☰</button>
+          <label class="inline-label">Провайдер
+            <select class="provider-select">${providerOptions}</select>
+          </label>
+          <label class="inline-label model-label">Модель ID
+            <input class="model-input" maxlength="120" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="messages" aria-live="polite"></div>
+        <div class="chat-status" role="status">Выбери провайдера и напиши сообщение.</div>
+        <div class="composer">
+          <textarea maxlength="12000" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+          <button class="secondary stop-generation" type="button" hidden>Остановить</button>
+          <button class="primary send" type="button">Отправить</button>
+        </div>
+      </section>
     </div>`;
 
   const providerSelect = $('.provider-select', body);
@@ -448,6 +461,12 @@ function renderChatWindow(win, initial = {}) {
   const sendButton = $('.send', body);
   const stopButton = $('.stop-generation', body);
   let chatId = initial.id || null;
+  let loadSequence = 0;
+  const sidebar = $('.ai-sidebar', body);
+  const sidebarList = $('.ai-chat-items', body);
+  const chatSearch = $('.ai-chat-search', body);
+  const sidebarStateKey = `ai2000.aiSidebar.${String(currentUser?.username || 'default').toLowerCase()}`;
+  sidebar.classList.toggle('collapsed', localStorage.getItem(sidebarStateKey) === 'hidden');
   const rememberedConfig = getLastChatConfig();
   let currentProvider = initial.provider || rememberedConfig?.provider || 'deepseek';
   let currentModel = initial.model || (rememberedConfig?.provider === currentProvider
@@ -486,10 +505,65 @@ function renderChatWindow(win, initial = {}) {
     return true;
   }
 
-  async function loadChat() {
+  async function drawAiSidebar(refresh = true) {
     try {
-      const result = await api(`/api/chats/${encodeURIComponent(chatId)}`);
-      if (!result.chat || result.chat.id !== chatId) throw new Error('Сервер не вернул выбранный диалог.');
+      if (refresh) await refreshChats();
+      const query = chatSearch.value.trim().toLocaleLowerCase('ru');
+      const filtered = chats.filter(item => !query || String(item.title || 'ИИ').toLocaleLowerCase('ru').includes(query));
+      sidebarList.replaceChildren();
+      if (!filtered.length) {
+        const empty = document.createElement('p'); empty.className = 'muted ai-chat-empty';
+        empty.textContent = query ? 'Совпадений нет.' : 'Пока нет сохранённых чатов. Нажми «Новый чат».';
+        sidebarList.append(empty); return;
+      }
+      for (const item of filtered) {
+        const row = document.createElement('div'); row.className = `ai-chat-row${String(item.id) === String(chatId) ? ' active' : ''}`;
+        const open = document.createElement('button'); open.type = 'button'; open.className = 'ai-chat-open';
+        const name = document.createElement('b'); name.textContent = item.title || 'ИИ';
+        const detail = document.createElement('small'); detail.textContent = `${providers[item.provider]?.name || item.provider} · ${item.model || ''}`;
+        open.append(name, detail); open.addEventListener('click', () => selectAiChat(item.id));
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'ai-chat-delete'; remove.title = 'Удалить чат'; remove.setAttribute('aria-label', 'Удалить чат'); remove.textContent = '×';
+        remove.addEventListener('click', async () => {
+          const accepted = await confirmDialog({ title: 'Удалить ИИ-чат?', message: 'Весь диалог будет удалён без возможности восстановления.', confirmText: 'Удалить' });
+          if (!accepted) return;
+          try {
+            await api(`/api/chats/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+            if (String(chatId) === String(item.id)) startNewAiChat();
+            await drawAiSidebar(); showToast('Чат удалён.', 'success');
+          } catch (error) { showToast(error.message, 'error'); }
+        });
+        row.append(open, remove); sidebarList.append(row);
+      }
+    } catch (error) { sidebarList.textContent = error.message; }
+  }
+  function startNewAiChat() {
+    if (busy) { showToast('Сначала останови текущий ответ ИИ.', 'warning'); return; }
+    loadSequence++;
+    chatId = null; delete win.dataset.chatId;
+    messages.replaceChildren();
+    const remembered = getLastChatConfig();
+    currentProvider = remembered?.provider || 'deepseek';
+    currentModel = remembered?.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
+    providerSelect.value = currentProvider; modelInput.value = currentModel;
+    $('.window-title', win).textContent = 'ИИ';
+    status.textContent = keyStatus[currentProvider] ? 'Новый диалог. Напиши первое сообщение.' : 'Добавь API-ключ в настройках, чтобы начать.';
+    drawAiSidebar(); input.focus();
+  }
+  function selectAiChat(id) {
+    if (busy) { showToast('Сначала дождись ответа ИИ или останови генерацию.', 'warning'); return; }
+    if (!id || String(chatId) === String(id)) return;
+    chatId = String(id); win.dataset.chatId = chatId;
+    messages.replaceChildren(); status.textContent = 'Загружаю диалог…';
+    loadChat(); drawAiSidebar();
+  }
+
+  async function loadChat() {
+    const requestedId = chatId;
+    const sequence = ++loadSequence;
+    try {
+      const result = await api(`/api/chats/${encodeURIComponent(requestedId)}`);
+      if (sequence !== loadSequence || chatId !== requestedId) return;
+      if (!result.chat || result.chat.id !== requestedId) throw new Error('Сервер не вернул выбранный диалог.');
       currentProvider = result.chat.provider;
       currentModel = result.chat.model;
       rememberLastChatConfig(currentProvider, currentModel);
@@ -501,7 +575,8 @@ function renderChatWindow(win, initial = {}) {
         if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
         const node = createMessage(messages, item.role, item.content, currentProvider, { id: item.id, actions: { editable: true, deletable: true } });
       }
-      $('.window-title', win).textContent = result.chat.title || 'Сохранённый диалог';
+      $('.window-title', win).textContent = 'ИИ';
+      await drawAiSidebar();
       status.textContent = savedMessages.length
         ? `История загружена: ${savedMessages.length} сообщ.`
         : 'В этом диалоге пока нет сохранённых сообщений.';
@@ -538,6 +613,7 @@ function renderChatWindow(win, initial = {}) {
         });
         chatId = created.chat.id;
         win.dataset.chatId = chatId;
+        drawAiSidebar();
       }
       const response = await fetch(apiUrl(`/api/chats/${encodeURIComponent(chatId)}/message`), {
         method: 'POST',
@@ -590,8 +666,8 @@ function renderChatWindow(win, initial = {}) {
       });
       if (!gotError) {
         await refreshChats();
-        const saved = chats.find(chat => chat.id === chatId);
-        if (saved) $('.window-title', win).textContent = saved.title;
+        await drawAiSidebar();
+        $('.window-title', win).textContent = 'ИИ';
         renderTaskItems();
       }
     } catch (error) {
@@ -677,7 +753,11 @@ function renderChatWindow(win, initial = {}) {
       sendMessage();
     }
   });
-  $('.new-chat', body).addEventListener('click', () => openWindow('chat'));
+  $('.ai-new-chat', body).addEventListener('click', startNewAiChat);
+  $('.ai-sidebar-toggle', body).addEventListener('click', () => { sidebar.classList.toggle('collapsed'); localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') ? 'hidden' : 'shown'); });
+  chatSearch.addEventListener('input', () => drawAiSidebar(false));
+  win._selectChat = selectAiChat;
+  drawAiSidebar();
 
   if (chatId) loadChat();
   else status.textContent = keyStatus[currentProvider]
@@ -984,7 +1064,7 @@ function renderAppearance(win) {
 
 function renderPeople(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<div class="people-layout"><aside class="people-sidebar"><div class="people-sidebar-head"><div><h2>Люди</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div><label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label><div class="people-search-results"></div><div class="people-divider"></div><strong class="people-list-title">Недавние диалоги</strong><div class="people-conversations"><p class="muted">Загружаю…</p></div></aside><section class="people-chat"><div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div></section></div>`;
+  body.innerHTML=`<div class="people-layout"><aside class="people-sidebar"><div class="people-sidebar-head"><div><h2>Мессенджер</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div><label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label><div class="people-search-results"></div><div class="people-divider"></div><strong class="people-list-title">Недавние диалоги</strong><div class="people-conversations"><p class="muted">Загружаю…</p></div></aside><section class="people-chat"><div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div></section></div>`;
   const search=$('.people-search',body), results=$('.people-search-results',body), conversations=$('.people-conversations',body), chatPane=$('.people-chat',body);
   let peer=null, lastId=0, poll=null, conversationPoll=null, searchTimer=null, pendingSend=null;
   const stop=()=>{if(poll)clearInterval(poll);if(conversationPoll)clearInterval(conversationPoll);clearTimeout(searchTimer);poll=null;conversationPoll=null;};
@@ -1073,6 +1153,100 @@ for i in range(5):
   $('.python-clear',body).addEventListener('click',()=>output.textContent='');
 }
 
+
+function renderYouTube(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `<section class="utility-app youtube-app">
+    <div class="utility-hero"><span class="utility-icon">▶</span><div><h2>YouTube</h2><p>Ищи видео и смотри их во встроенном плеере.</p></div></div>
+    <form class="youtube-search"><label>Поиск на YouTube<input class="youtube-query" type="search" placeholder="Название видео или канала" maxlength="180" required></label><button class="primary" type="submit">Найти</button></form>
+    <form class="youtube-open"><label>Ссылка на видео или ID<input class="youtube-url" type="text" placeholder="https://youtu.be/..." required></label><button class="primary" type="submit">Открыть</button></form>
+    <div class="youtube-frame"><div class="utility-empty"><b>Видео появится здесь</b><small>Вставь обычную ссылку YouTube или найди видео и скопируй его адрес.</small></div></div>
+    <div class="youtube-actions"><a class="secondary youtube-original hidden" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a><a class="secondary" href="https://www.youtube.com/premium" target="_blank" rel="noopener noreferrer">YouTube Premium</a></div>
+    <p class="utility-note">Загрузка роликов через сторонний загрузчик или в обход ограничений YouTube здесь не поддерживается. Офлайн-загрузка доступна в самом YouTube там, где этот режим официально предоставляется.</p>
+  </section>`;
+  const search = $('.youtube-search', body), query = $('.youtube-query', body), form = $('.youtube-open', body), input = $('.youtube-url', body), frame = $('.youtube-frame', body), original = $('.youtube-original', body);
+  search.addEventListener('submit', e => { e.preventDefault(); const q=query.value.trim(); if(q) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,'_blank','noopener,noreferrer'); });
+  form.addEventListener('submit', e => {
+    e.preventDefault(); const raw=input.value.trim(); let url;
+    try { url = new URL(raw.startsWith('http') ? raw : `https://www.youtube.com/watch?v=${encodeURIComponent(raw)}`); } catch { showToast('Проверь ссылку или ID видео.','warning'); return; }
+    let id='';
+    if (url.hostname==='youtu.be' || url.hostname==='www.youtu.be') id=url.pathname.split('/').filter(Boolean)[0]||'';
+    else if (['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(url.hostname)) id=url.searchParams.get('v') || (url.pathname.match(/\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{6,})/)||[])[1] || '';
+    if(!/^[A-Za-z0-9_-]{6,}$/.test(id)){showToast('Не удалось распознать ID видео.','warning');return;}
+    const iframe=document.createElement('iframe'); iframe.className='youtube-player'; iframe.src=`https://www.youtube-nocookie.com/embed/${id}`; iframe.title='YouTube видео'; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; iframe.allowFullscreen=true; iframe.referrerPolicy='strict-origin-when-cross-origin';
+    frame.replaceChildren(iframe); original.href=`https://www.youtube.com/watch?v=${id}`; original.classList.remove('hidden');
+  });
+}
+
+function renderPhotoEditor(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="utility-app photo-app"><div class="utility-hero"><span class="utility-icon">▧</span><div><h2>Редактор фото</h2><p>Простые настройки изображения прямо в браузере.</p></div></div>
+    <div class="photo-toolbar"><label class="secondary photo-pick">Открыть фото<input class="photo-file" type="file" accept="image/*" hidden></label><button class="secondary photo-reset" type="button" disabled>Сбросить</button><button class="primary photo-save" type="button" disabled>Сохранить PNG</button></div>
+    <div class="photo-stage"><canvas class="photo-canvas" aria-label="Предпросмотр изображения"></canvas><div class="photo-placeholder">Выбери изображение, чтобы начать редактирование.</div></div>
+    <div class="photo-controls">
+      <label>Яркость <output class="photo-brightness-value">100%</output><input class="photo-brightness" type="range" min="20" max="200" value="100"></label>
+      <label>Контраст <output class="photo-contrast-value">100%</output><input class="photo-contrast" type="range" min="20" max="200" value="100"></label>
+      <label>Насыщенность <output class="photo-saturation-value">100%</output><input class="photo-saturation" type="range" min="0" max="200" value="100"></label>
+      <div class="photo-extra"><button class="secondary photo-rotate" type="button" disabled>↻ Повернуть</button><button class="secondary photo-flip" type="button" disabled>⇋ Отразить</button></div>
+    </div><p class="utility-note">Фото обрабатывается локально в этой вкладке и не отправляется на сервер.</p></section>`;
+  const file=$('.photo-file',body), canvas=$('.photo-canvas',body), ctx=canvas.getContext('2d'), placeholder=$('.photo-placeholder',body), save=$('.photo-save',body), reset=$('.photo-reset',body), rotate=$('.photo-rotate',body), flip=$('.photo-flip',body);
+  let img=null, objectUrl=null, angle=0, flipped=false;
+  const sliderNames=['brightness','contrast','saturation'];
+  function draw(){ if(!img)return; const brightness=$('.photo-brightness',body).value, contrast=$('.photo-contrast',body).value, saturation=$('.photo-saturation',body).value; sliderNames.forEach(name=>{$(`.photo-${name}-value`,body).textContent=$(`.photo-${name}`,body).value+'%';}); const max=2400, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)); const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale)); const swap=Math.abs(angle)%180===90; canvas.width=swap?h:w; canvas.height=swap?w:h; ctx.save();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(angle*Math.PI/180);ctx.scale(flipped?-1:1,1);ctx.filter=`brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore(); }
+  file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){showToast('Выбери файл изображения.','warning');return;}if(f.size>18*1024*1024){showToast('Для этого редактора файл должен быть меньше 18 МБ.','warning');return;}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);const next=new Image();next.onload=()=>{img=next;angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);placeholder.classList.add('hidden');canvas.classList.add('loaded');[save,reset,rotate,flip].forEach(b=>b.disabled=false);draw();};next.onerror=()=>showToast('Не удалось открыть изображение.','error');next.src=objectUrl;});
+  sliderNames.forEach(n=>$(`.photo-${n}`,body).addEventListener('input',draw));rotate.addEventListener('click',()=>{angle=(angle+90)%360;draw();});flip.addEventListener('click',()=>{flipped=!flipped;draw();});reset.addEventListener('click',()=>{angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);draw();});save.addEventListener('click',()=>{if(!img)return;canvas.toBlob(blob=>{if(!blob){showToast('Не удалось сохранить изображение.','error');return;}const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download='edited-photo.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');});win._cleanup=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};
+}
+
+function renderGames(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
+    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима и управление с клавиатуры</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>На двоих за одним устройством</small></button></div></div><div class="game-stage hidden"></div></section>`;
+  const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
+  function goHome(){gameCleanup();gameCleanup=()=>{};stage.classList.add('hidden');stage.replaceChildren();home.classList.remove('hidden');}
+  function startStage(title,icon,markup){home.classList.add('hidden');stage.classList.remove('hidden');stage.innerHTML=`<div class="game-head"><button class="secondary game-back" type="button">← Назад</button><div><span>${icon}</span><b>${title}</b></div><button class="secondary game-restart" type="button">↻ Заново</button></div><div class="game-content">${markup}</div>`;$('.game-back',stage).addEventListener('click',goHome);}
+  function startSnake(){
+    let mode='classic',timer=null,paused=false,score=0,dir={x:1,y:0},next={x:1,y:0},snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}],food={x:18,y:10},obstacles=[];const cols=28,rows=18;
+    const markup=`<div class="snake-toolbar"><label>Режим<select class="snake-mode"><option value="classic">Классика</option><option value="wrap">Сквозь стены</option><option value="obstacles">Препятствия</option></select></label><b class="snake-score">Счёт: 0</b><button class="secondary snake-pause" type="button">Пауза</button></div><canvas class="snake-canvas" width="560" height="360"></canvas><div class="game-pad"><button data-dir="up">↑</button><div><button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button></div></div><p class="game-hint">Управление: стрелки или WASD. На телефоне используй кнопки.</p>`;
+    startStage('Змейка','🐍',markup);const canvas=$('.snake-canvas',stage),ctx=canvas.getContext('2d'),scoreEl=$('.snake-score',stage),pause=$('.snake-pause',stage),modeSelect=$('.snake-mode',stage);
+    function makeFood(){let p;do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(s=>s.x===p.x&&s.y===p.y)||obstacles.some(s=>s.x===p.x&&s.y===p.y));food=p;}
+    function reset(){clearInterval(timer);mode=modeSelect.value;score=0;dir={x:1,y:0};next={x:1,y:0};snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}];obstacles=[];if(mode==='obstacles'){while(obstacles.length<13){const p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};if(p.y===10&&p.x>=5&&p.x<=10)continue;if(!obstacles.some(o=>o.x===p.x&&o.y===p.y))obstacles.push(p);}}makeFood();paused=false;pause.textContent='Пауза';scoreEl.textContent='Счёт: 0';draw();timer=setInterval(tick,125);}
+    function draw(){ctx.fillStyle='#111522';ctx.fillRect(0,0,560,360);ctx.strokeStyle='rgba(255,255,255,.035)';for(let x=0;x<=cols;x++) {ctx.beginPath();ctx.moveTo(x*20,0);ctx.lineTo(x*20,360);ctx.stroke();}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*20);ctx.lineTo(560,y*20);ctx.stroke();}ctx.fillStyle='#f18b9a';ctx.beginPath();ctx.arc(food.x*20+10,food.y*20+10,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8b90ab';obstacles.forEach(p=>ctx.fillRect(p.x*20+2,p.y*20+2,16,16));snake.forEach((p,i)=>{ctx.fillStyle=i?'#86d6b2':'#b9a8ff';ctx.fillRect(p.x*20+1,p.y*20+1,18,18);});}
+    function end(){clearInterval(timer);timer=null;ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,560,360);ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.textAlign='center';ctx.fillText('Игра окончена',280,170);ctx.font='16px system-ui';ctx.fillText('Счёт: '+score,280,202);}
+    function tick(){if(paused)return;dir=next;let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(mode==='wrap'){h.x=(h.x+cols)%cols;h.y=(h.y+rows)%rows;}else if(h.x<0||h.y<0||h.x>=cols||h.y>=rows){end();return;}if(snake.some((p,i)=>i>0&&p.x===h.x&&p.y===h.y)||obstacles.some(p=>p.x===h.x&&p.y===h.y)){end();return;}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score+=10;scoreEl.textContent='Счёт: '+score;makeFood();}else snake.pop();draw();}
+    function setDir(d){if(d==='up'&&next.y!==1)next={x:0,y:-1};if(d==='down'&&next.y!==-1)next={x:0,y:1};if(d==='left'&&next.x!==1)next={x:-1,y:0};if(d==='right'&&next.x!==-1)next={x:1,y:0};}
+    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(keys[e.key]){e.preventDefault();setDir(keys[e.key]);}};document.addEventListener('keydown',key);stage.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDir(b.dataset.dir)));pause.addEventListener('click',()=>{paused=!paused;pause.textContent=paused?'Продолжить':'Пауза';});modeSelect.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{clearInterval(timer);document.removeEventListener('keydown',key);};
+  }
+  function startMines(){
+    const size=9,mines=10;let board=[],revealed=0,flags=0,ended=false,flagMode=false;
+    startStage('Сапёр','💣',`<div class="mines-toolbar"><b class="mines-status">Найди ${mines} мин</b><button class="secondary mines-flag" type="button">⚑ Режим флажков: выкл.</button></div><div class="mines-board"></div><p class="game-hint">Нажми клетку, чтобы открыть. Включи режим флажков или используй правую кнопку мыши.</p>`);
+    const grid=$('.mines-board',stage),status=$('.mines-status',stage),flag=$('.mines-flag',stage);
+    function init(){board=Array.from({length:size*size},()=>({mine:false,open:false,flag:false,n:0}));revealed=0;flags=0;ended=false;while(board.filter(c=>c.mine).length<mines){const i=Math.floor(Math.random()*board.length);board[i].mine=true;}board.forEach((c,i)=>{if(c.mine)return;const x=i%size,y=Math.floor(i/size);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<size&&ny<size&&board[ny*size+nx].mine)c.n++;}});render();}
+    function render(){grid.replaceChildren();board.forEach((c,i)=>{const b=document.createElement('button');b.className='mine-cell'+(c.open?' open':'');b.type='button';b.textContent=c.flag?'⚑':c.open?(c.mine?'✹':(c.n||'')):'';b.dataset.index=i;if(c.open&&c.n)b.dataset.n=c.n;b.disabled=c.open||ended;b.addEventListener('click',()=>{const cell=board[i];if(ended)return;if(flagMode){toggleFlag(i);return;}reveal(i);});b.addEventListener('contextmenu',e=>{e.preventDefault();toggleFlag(i);});grid.append(b);});status.textContent=ended?(board.some(c=>c.mine&&c.open)?'Игра окончена — попробуй ещё раз!':'Победа! Все безопасные клетки открыты.'): `Мины: ${mines} · Флажки: ${flags}`;}
+    function toggleFlag(i){if(ended||board[i].open)return;board[i].flag=!board[i].flag;flags+=board[i].flag?1:-1;render();}
+    function reveal(i){if(ended||board[i].open||board[i].flag)return;const stack=[i];while(stack.length){const k=stack.pop(),c=board[k];if(c.open||c.flag)continue;c.open=true;revealed++;if(c.mine){ended=true;board.forEach(x=>{if(x.mine)x.open=true;});break;}if(c.n===0){const x=k%size,y=Math.floor(k/size);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy,ni=ny*size+nx;if(nx>=0&&ny>=0&&nx<size&&ny<size&&!board[ni].open&&!board[ni].mine)stack.push(ni);}}}if(revealed===size*size-mines)ended=true;render();}
+    flag.addEventListener('click',()=>{flagMode=!flagMode;flag.textContent=`⚑ Режим флажков: ${flagMode?'вкл.':'выкл.'}`;flag.classList.toggle('active',flagMode);});$('.game-restart',stage).addEventListener('click',init);init();gameCleanup=()=>{};
+  }
+  function start2048(){
+    let board=Array(16).fill(0),score=0;
+    startStage('2048','🔢',`<div class="merge-toolbar"><b class="merge-score">Счёт: 0</b><span>Объедини одинаковые числа</span></div><div class="merge-board"></div><div class="merge-pad"><button data-move="up">↑</button><div><button data-move="left">←</button><button data-move="down">↓</button><button data-move="right">→</button></div></div><p class="game-hint">Используй стрелки на клавиатуре или кнопки управления.</p>`);
+    const grid=$('.merge-board',stage),scoreEl=$('.merge-score',stage);
+    function addTile(){const empty=board.map((v,i)=>v?null:i).filter(v=>v!==null);if(empty.length)board[empty[Math.floor(Math.random()*empty.length)]]=Math.random()<.9?2:4;}
+    function render(){grid.replaceChildren();board.forEach(v=>{const cell=document.createElement('div');cell.className='merge-cell'+(v?' v'+Math.min(v,2048):'');cell.textContent=v||'';grid.append(cell);});scoreEl.textContent='Счёт: '+score;}
+    function move(dir){const before=board.join(',');for(let line=0;line<4;line++){let ids=Array.from({length:4},(_,k)=>dir==='left'?line*4+k:dir==='right'?line*4+(3-k):dir==='up'?k*4+line:(3-k)*4+line);let vals=ids.map(i=>board[i]).filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++;}else out.push(vals[i]);}while(out.length<4)out.push(0);ids.forEach((id,i)=>board[id]=out[i]);}if(before!==board.join(',')){addTile();render();}}
+    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();move(m[e.key]);}};document.addEventListener('keydown',key);stage.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));$('.game-restart',stage).addEventListener('click',()=>{board=Array(16).fill(0);score=0;addTile();addTile();render();});addTile();addTile();render();gameCleanup=()=>document.removeEventListener('keydown',key);
+  }
+  function startTtt(){
+    let board=Array(9).fill(''),turn='X',done=false;
+    startStage('Крестики-нолики','⭕',`<div class="ttt-status">Ходит: X</div><div class="ttt-board"></div><p class="game-hint">Локальная игра на двоих за одним устройством.</p>`);const grid=$('.ttt-board',stage),status=$('.ttt-status',stage);
+    function check(){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];const winner=lines.find(line=>board[line[0]]&&board[line[0]]===board[line[1]]&&board[line[1]]===board[line[2]]);if(winner){done=true;status.textContent=`Победили ${board[winner[0]]}!`;return;}if(board.every(Boolean)){done=true;status.textContent='Ничья!';return;}status.textContent=`Ходит: ${turn}`;}
+    function render(){grid.replaceChildren();board.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='ttt-cell';b.textContent=v;b.disabled=!!v||done;b.addEventListener('click',()=>{board[i]=turn;turn=turn==='X'?'O':'X';check();render();});grid.append(b);});}
+    function reset(){board=Array(9).fill('');turn='X';done=false;check();render();}$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{};
+  }
+  const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt};
+  $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
+  win._cleanup=()=>{gameCleanup();};
+}
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -1152,7 +1326,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>1.9.4 beta — Музыка, Python и форматирование</span></div>
+        <div><strong>Версия</strong><span>1.10.0 beta — ИИ, мессенджер, фото, игры и YouTube</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
