@@ -1029,3 +1029,54 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
   .people-composer .chat-image-attach { flex-basis:38px; width:38px; height:38px; }
   .chat-attachment-image { max-width:min(74vw,360px); max-height:300px; }
 }
+
+
+/* v1.23.3 beta — self-gifting and collectible-style premium gifts */
+.gift-recipient-switch{display:flex;gap:8px;margin:0 0 14px;padding:4px;border-radius:15px;background:var(--md-surface-container);}
+.gift-recipient-switch button{flex:1;min-width:0;padding:9px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--md-on-surface-variant);font-size:12px;font-weight:750;cursor:pointer;}
+.gift-recipient-switch button.active{background:var(--md-primary-container);color:var(--md-on-primary-container);border-color:color-mix(in srgb,var(--md-primary) 28%,transparent);}
+.gift-recipient-switch button:disabled{opacity:.4;cursor:not-allowed;}
+.gift-inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+.gift-inbox-head h2{margin:0 0 5px;}
+.gift-inbox-head p{margin:0;}
+.gift-inbox-head .gift-self-send{flex:0 0 auto;white-space:nowrap;}
+.gift-premium[data-gift-type="crown"]{--gift-tone:222 170 55;}
+.gift-premium[data-gift-type="diamond"]{--gift-tone:70 190 225;}
+.gift-premium[data-gift-type="rocket"]{--gift-tone:234 105 57;}
+.gift-premium[data-gift-type="trophy"]{--gift-tone:211 157 42;}
+.gift-premium[data-gift-type="crystal"]{--gift-tone:151 106 220;}
+.gift-premium[data-gift-type="duck"]{--gift-tone:226 178 53;}
+.gift-premium[data-gift-type="dog"]{--gift-tone:185 131 78;}
+.gift-premium[data-gift-type="moon"]{--gift-tone:105 119 210;}
+.gift-premium[data-gift-type="planet"]{--gift-tone:139 96 205;}
+.gift-premium[data-gift-type="ring"]{--gift-tone:210 132 154;}
+.gift-premium[data-gift-type="gem"]{--gift-tone:73 170 134;}
+.gift-premium[data-gift-type="pearl"]{--gift-tone:160 179 195;}
+.gift-premium[data-gift-type="phoenix"]{--gift-tone:222 103 48;}
+.gift-premium[data-gift-type="unicorn"]{--gift-tone:177 123 211;}
+.gift-premium[data-gift-type="dragon"]{--gift-tone:71 153 105;}
+.gift-premium[data-gift-type="coral"]{--gift-tone:64 173 177;}
+.gift-premium[data-gift-type="owl"]{--gift-tone:175 122 65;}
+.gift-premium[data-gift-type="fox"]{--gift-tone:222 123 55;}
+.gift-premium[data-gift-type="koala"]{--gift-tone:109 164 162;}
+.gift-premium[data-gift-type="whale"]{--gift-tone:64 138 202;}
+.gift-premium[data-gift-type="satellite"]{--gift-tone:91 123 194;}
+.gift-premium[data-gift-type="castle"]{--gift-tone:139 105 190;}
+.gift-premium[data-gift-type="treasure"]{--gift-tone:192 143 53;}
+.people-gift-card.gift-premium,.received-gift.gift-premium,.profile-gift-item.gift-premium,.gift-choice.gift-premium{
+  border:1px solid rgb(var(--gift-tone,120 140 180) / .48);
+  background:linear-gradient(135deg,rgb(var(--gift-tone,120 140 180) / .23),rgb(var(--gift-tone,120 140 180) / .10) 58%,var(--md-surface-container));
+  box-shadow:0 8px 25px rgb(var(--gift-tone,120 140 180) / .13),inset 0 1px 0 rgb(255 255 255 / .28);
+}
+.people-gift-card.gift-premium .people-gift-icon,.received-gift.gift-premium .received-gift-icon,.profile-gift-item.gift-premium>span,.gift-choice.gift-premium>span{
+  background:rgb(var(--gift-tone,120 140 180) / .22);
+  filter:drop-shadow(0 2px 7px rgb(var(--gift-tone,120 140 180) / .22));
+}
+.profile-gift-item.gift-premium>span{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;}
+.received-gift.gift-premium .received-gift-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:14px;}
+.gift-choice.gift-premium{border-color:rgb(var(--gift-tone,120 140 180) / .48);}
+.gift-choice.gift-premium.selected{box-shadow:0 0 0 2px rgb(var(--gift-tone,120 140 180) / .28),0 8px 24px rgb(var(--gift-tone,120 140 180) / .18);}
+.gift-premium[data-gift-type="duck"]{background:linear-gradient(135deg,#fff0a8,#f8ca5a 52%,#b5d58c)!important;border-color:#d2a52d!important;color:#55400b!important;}
+.gift-choice.gift-premium[data-gift-type="duck"]{background:linear-gradient(135deg,#fff0a8,#f8ca5a 52%,#b5d58c)!important;}
+.gift-inbox-head .muted{font-size:12px;}
+@media(max-width:560px){.gift-inbox-head{align-items:stretch;flex-direction:column}.gift-inbox-head .gift-self-send{width:100%}.gift-recipient-switch button{padding:8px 6px;font-size:11px}}
