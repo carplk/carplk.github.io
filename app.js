@@ -12,18 +12,53 @@ function isTouchGameDevice() {
 async function checkFrontendBuildVersion() {
   const banner = document.getElementById('pagesUpdateBanner');
   if (!banner) return;
+
+  const message = banner.querySelector('[data-banner-message]');
+  const icon = banner.querySelector('.pages-update-icon');
+  const showBanner = (state, title, detail) => {
+    banner.dataset.state = state;
+    if (icon) icon.textContent = state === 'outdated' ? '↻' : '!';
+    if (message) message.innerHTML = `<strong>${title}</strong> ${detail}`;
+    banner.classList.remove('hidden');
+  };
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(apiUrl('/api/version'), {
-      method: 'GET', cache: 'no-store',
-      credentials: API_BASE ? 'omit' : 'same-origin',
+    const url = `${apiUrl('/api/version')}?check=${Date.now()}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: controller.signal,
       headers: { Accept: 'application/json' }
     });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
     const data = await response.json();
-    if (typeof data.buildId !== 'string' || !data.buildId) return;
-    if (data.buildId !== FRONTEND_BUILD_ID) banner.classList.remove('hidden');
-  } catch {
-    // A missing/unavailable version endpoint must not show a false warning.
+    if (typeof data.buildId !== 'string' || !data.buildId) {
+      throw new Error('В ответе сервера нет buildId');
+    }
+
+    if (data.buildId !== FRONTEND_BUILD_ID) {
+      showBanner(
+        'outdated',
+        'GitHub Pages ещё обновляется.',
+        'Сейчас открыта предыдущая версия сайта. Обнови страницу немного позже.'
+      );
+    } else {
+      banner.classList.add('hidden');
+      delete banner.dataset.state;
+    }
+  } catch (error) {
+    const detail = error?.name === 'AbortError'
+      ? 'Сервер не ответил за 8 секунд.'
+      : 'Не удалось получить версию backend. Проверь адрес API, доступ к порту и настройку ALLOWED_ORIGINS.';
+    showBanner('error', 'Не удалось проверить обновление.', detail);
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 

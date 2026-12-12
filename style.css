@@ -839,3 +839,5 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .pages-update-icon { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: rgba(245,190,90,.16); font-size: 19px; }
 .pages-update-banner strong { font-weight: 800; }
 @media(max-width: 600px) { .pages-update-banner { top: 8px; padding: 11px 12px; font-size: 12px; } }
+.pages-update-banner[data-state="error"] { border-color: rgba(255, 130, 130, .52); background: rgba(50, 28, 32, .97); color: #ffe4e4; }
+.pages-update-banner[data-state="error"] .pages-update-icon { background: rgba(255, 130, 130, .17); }
