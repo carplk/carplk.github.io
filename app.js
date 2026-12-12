@@ -2,7 +2,30 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
+const FRONTEND_BUILD_ID = '1.10.0-beta-build-20261212-2';
 const apiUrl = path => `${API_BASE}${path}`;
+
+function isTouchGameDevice() {
+  return window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+}
+
+async function checkFrontendBuildVersion() {
+  const banner = document.getElementById('pagesUpdateBanner');
+  if (!banner) return;
+  try {
+    const response = await fetch(apiUrl('/api/version'), {
+      method: 'GET', cache: 'no-store',
+      credentials: API_BASE ? 'omit' : 'same-origin',
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (typeof data.buildId !== 'string' || !data.buildId) return;
+    if (data.buildId !== FRONTEND_BUILD_ID) banner.classList.remove('hidden');
+  } catch {
+    // A missing/unavailable version endpoint must not show a false warning.
+  }
+}
 
 function getStoredApiToken() {
   return localStorage.getItem('ai2000.apiToken') || sessionStorage.getItem('ai2000.apiToken');
@@ -55,6 +78,9 @@ let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
 const appMeta = { chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], youtube: ['▶','YouTube'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
+
+// Check once on page load; no polling.
+void checkFrontendBuildVersion();
 
 async function api(url, options = {}) {
   const response = await fetch(apiUrl(url), {
@@ -1200,13 +1226,16 @@ function renderPhotoEditor(win) {
 function renderGames(win) {
   const body=$('.window-body',win);
   body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
-    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима и управление с клавиатуры</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>На двоих за одним устройством</small></button></div></div><div class="game-stage hidden"></div></section>`;
+    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>На двоих за одним устройством</small></button></div></div><div class="game-stage hidden"></div></section>`;
   const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
   function goHome(){gameCleanup();gameCleanup=()=>{};stage.classList.add('hidden');stage.replaceChildren();home.classList.remove('hidden');}
   function startStage(title,icon,markup){home.classList.add('hidden');stage.classList.remove('hidden');stage.innerHTML=`<div class="game-head"><button class="secondary game-back" type="button">← Назад</button><div><span>${icon}</span><b>${title}</b></div><button class="secondary game-restart" type="button">↻ Заново</button></div><div class="game-content">${markup}</div>`;$('.game-back',stage).addEventListener('click',goHome);}
   function startSnake(){
     let mode='classic',timer=null,paused=false,score=0,dir={x:1,y:0},next={x:1,y:0},snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}],food={x:18,y:10},obstacles=[];const cols=28,rows=18;
-    const markup=`<div class="snake-toolbar"><label>Режим<select class="snake-mode"><option value="classic">Классика</option><option value="wrap">Сквозь стены</option><option value="obstacles">Препятствия</option></select></label><b class="snake-score">Счёт: 0</b><button class="secondary snake-pause" type="button">Пауза</button></div><canvas class="snake-canvas" width="560" height="360"></canvas><div class="game-pad"><button data-dir="up">↑</button><div><button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button></div></div><p class="game-hint">Управление: стрелки или WASD. На телефоне используй кнопки.</p>`;
+    const touchControls=isTouchGameDevice();
+    const snakeControls=touchControls?`<div class="game-pad" aria-label="Управление змейкой"><button data-dir="up" aria-label="Вверх">↑</button><div><button data-dir="left" aria-label="Влево">←</button><button data-dir="down" aria-label="Вниз">↓</button><button data-dir="right" aria-label="Вправо">→</button></div></div>`:'';
+    const snakeHint=touchControls?'Управление: кнопки на экране.':'Управление: стрелки или WASD.';
+    const markup=`<div class="snake-toolbar"><label>Режим<select class="snake-mode"><option value="classic">Классика</option><option value="wrap">Сквозь стены</option><option value="obstacles">Препятствия</option></select></label><b class="snake-score">Счёт: 0</b><button class="secondary snake-pause" type="button">Пауза</button></div><canvas class="snake-canvas" width="560" height="360"></canvas>${snakeControls}<p class="game-hint">${snakeHint}</p>`;
     startStage('Змейка','🐍',markup);const canvas=$('.snake-canvas',stage),ctx=canvas.getContext('2d'),scoreEl=$('.snake-score',stage),pause=$('.snake-pause',stage),modeSelect=$('.snake-mode',stage);
     function makeFood(){let p;do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(s=>s.x===p.x&&s.y===p.y)||obstacles.some(s=>s.x===p.x&&s.y===p.y));food=p;}
     function reset(){clearInterval(timer);mode=modeSelect.value;score=0;dir={x:1,y:0};next={x:1,y:0};snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}];obstacles=[];if(mode==='obstacles'){while(obstacles.length<13){const p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};if(p.y===10&&p.x>=5&&p.x<=10)continue;if(!obstacles.some(o=>o.x===p.x&&o.y===p.y))obstacles.push(p);}}makeFood();paused=false;pause.textContent='Пауза';scoreEl.textContent='Счёт: 0';draw();timer=setInterval(tick,125);}
@@ -1214,7 +1243,7 @@ function renderGames(win) {
     function end(){clearInterval(timer);timer=null;ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,560,360);ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.textAlign='center';ctx.fillText('Игра окончена',280,170);ctx.font='16px system-ui';ctx.fillText('Счёт: '+score,280,202);}
     function tick(){if(paused)return;dir=next;let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(mode==='wrap'){h.x=(h.x+cols)%cols;h.y=(h.y+rows)%rows;}else if(h.x<0||h.y<0||h.x>=cols||h.y>=rows){end();return;}if(snake.some((p,i)=>i>0&&p.x===h.x&&p.y===h.y)||obstacles.some(p=>p.x===h.x&&p.y===h.y)){end();return;}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score+=10;scoreEl.textContent='Счёт: '+score;makeFood();}else snake.pop();draw();}
     function setDir(d){if(d==='up'&&next.y!==1)next={x:0,y:-1};if(d==='down'&&next.y!==-1)next={x:0,y:1};if(d==='left'&&next.x!==1)next={x:-1,y:0};if(d==='right'&&next.x!==-1)next={x:1,y:0};}
-    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(keys[e.key]){e.preventDefault();setDir(keys[e.key]);}};document.addEventListener('keydown',key);stage.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDir(b.dataset.dir)));pause.addEventListener('click',()=>{paused=!paused;pause.textContent=paused?'Продолжить':'Пауза';});modeSelect.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{clearInterval(timer);document.removeEventListener('keydown',key);};
+    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const keys={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};const direction=keys[e.code]||({w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]);if(direction){e.preventDefault();setDir(direction);}};document.addEventListener('keydown',key);stage.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDir(b.dataset.dir)));pause.addEventListener('click',()=>{paused=!paused;pause.textContent=paused?'Продолжить':'Пауза';});modeSelect.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{clearInterval(timer);document.removeEventListener('keydown',key);};
   }
   function startMines(){
     const size=9,mines=10;let board=[],revealed=0,flags=0,ended=false,flagMode=false;
@@ -1228,7 +1257,10 @@ function renderGames(win) {
   }
   function start2048(){
     let board=Array(16).fill(0),score=0;
-    startStage('2048','🔢',`<div class="merge-toolbar"><b class="merge-score">Счёт: 0</b><span>Объедини одинаковые числа</span></div><div class="merge-board"></div><div class="merge-pad"><button data-move="up">↑</button><div><button data-move="left">←</button><button data-move="down">↓</button><button data-move="right">→</button></div></div><p class="game-hint">Используй стрелки на клавиатуре или кнопки управления.</p>`);
+    const touchControls=isTouchGameDevice();
+    const mergeControls=touchControls?`<div class="merge-pad" aria-label="Управление 2048"><button data-move="up" aria-label="Вверх">↑</button><div><button data-move="left" aria-label="Влево">←</button><button data-move="down" aria-label="Вниз">↓</button><button data-move="right" aria-label="Вправо">→</button></div></div>`:'';
+    const mergeHint=touchControls?'Управление: кнопки на экране.':'Управление: стрелки на клавиатуре.';
+    startStage('2048','🔢',`<div class="merge-toolbar"><b class="merge-score">Счёт: 0</b><span>Объедини одинаковые числа</span></div><div class="merge-board"></div>${mergeControls}<p class="game-hint">${mergeHint}</p>`);
     const grid=$('.merge-board',stage),scoreEl=$('.merge-score',stage);
     function addTile(){const empty=board.map((v,i)=>v?null:i).filter(v=>v!==null);if(empty.length)board[empty[Math.floor(Math.random()*empty.length)]]=Math.random()<.9?2:4;}
     function render(){grid.replaceChildren();board.forEach(v=>{const cell=document.createElement('div');cell.className='merge-cell'+(v?' v'+Math.min(v,2048):'');cell.textContent=v||'';grid.append(cell);});scoreEl.textContent='Счёт: '+score;}
