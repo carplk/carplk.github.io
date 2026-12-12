@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.10.0-beta-build-20261212-4';
+const FRONTEND_BUILD_ID = '1.20.0-beta-build-20261212-6';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -121,7 +121,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { clicker: ['🪙','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], youtube: ['▶','YouTube'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { clicker: ['🪙','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -268,7 +268,7 @@ async function refreshChats() {
 }
 
 function openWindow(type, data = {}) {
-  const selector = ['chat','people','clicker','music','youtube','photo','games','python','settings','notifications','appearance','about'].includes(type)
+  const selector = ['chat','people','clicker','music','photo','games','python','settings','notifications','appearance','about'].includes(type)
     ? `.window[data-type="${type}"]` : null;
   const existing = selector ? $(selector) : null;
   if (existing) {
@@ -285,7 +285,7 @@ function openWindow(type, data = {}) {
 
   const titles = {
     chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
-    music: 'Музыка', youtube: 'YouTube', photo: 'Редактор фото', games: 'Игры', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -293,7 +293,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { clicker: '🪙', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', youtube: '▶', photo: '▧', games: '🎮', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { clicker: '🪙', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '🎮', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -321,7 +321,6 @@ function openWindow(type, data = {}) {
   if (type === 'clicker') renderClicker(win);
   if (type === 'music') renderMusic(win);
   if (type === 'python') renderPython(win);
-  if (type === 'youtube') renderYouTube(win);
   if (type === 'photo') renderPhotoEditor(win);
   if (type === 'games') renderGames(win);
   if (type === 'notifications') renderNotifications(win);
@@ -1149,24 +1148,562 @@ function renderClicker(win) {
 }
 
 function renderPeople(win) {
-  const body=$('.window-body',win);
-  body.innerHTML=`<div class="people-layout"><aside class="people-sidebar"><div class="people-sidebar-head"><div><h2>Мессенджер</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div><label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label><div class="people-search-results"></div><div class="people-profile-actions"><button class="secondary people-profile-open" type="button">👤 Мой профиль</button><button class="secondary people-gifts-open" type="button">🎁 Подарки</button></div><div class="people-divider"></div><strong class="people-list-title">Недавние диалоги</strong><div class="people-conversations"><p class="muted">Загружаю…</p></div></aside><section class="people-chat"><div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div></section></div>`;
-  const search=$('.people-search',body), results=$('.people-search-results',body), conversations=$('.people-conversations',body), chatPane=$('.people-chat',body);
-  let peer=null, lastId=0, poll=null, conversationPoll=null, searchTimer=null, pendingSend=null;
-  const stop=()=>{if(poll)clearInterval(poll);if(conversationPoll)clearInterval(conversationPoll);clearTimeout(searchTimer);poll=null;conversationPoll=null;};
-  win._cleanup=stop;
-  async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}${item.is_admin?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
-  async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.innerHTML=`${escapeHTML(user.username)}${user.is_admin?' <span class="admin-badge-mini" title="Администратор">♛</span>':''}`;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
-  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).innerHTML=renderMarkdown(item.content);lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(item.content);const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender}${item.sender_is_admin?' ♛ АДМИН':''} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
-  let loadingMessages=false;
-  async function loadMessages(initial=false){if(!peer||loadingMessages)return;const requestedPeer=peer;const previousLastId=lastId;loadingMessages=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);if(peer!==requestedPeer)return;const list=$('.people-message-list',chatPane);if(initial){list.replaceChildren();lastId=0;}const received=new Set(data.messages.map(item=>String(item.id)));const hasNew=data.messages.some(item=>Number(item.id)>previousLastId);for(const item of data.messages)appendMessage(item);for(const row of [...list.querySelectorAll('.people-message')])if(!received.has(row.dataset.messageId))row.remove();if(initial||hasNew)list.scrollTop=list.scrollHeight;}catch(e){$('.people-chat-status',chatPane).textContent=e.message;}finally{loadingMessages=false;}}
-  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}${username.toLowerCase()==='carplk'?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>Личный диалог</small></div><button class="secondary people-profile-peer" type="button">Профиль</button></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;$('.people-profile-peer',chatPane)?.addEventListener('click',async()=>{try{const d=await api(`/api/profile/${encodeURIComponent(username)}`);const pr=d.profile;const panel=document.createElement('section');panel.className='public-profile-panel';panel.innerHTML=`<button class="secondary public-profile-back" type="button">← Назад к чату</button><div class="profile-card"><div class="profile-avatar-wrap">${pr.avatar?`<img class="profile-avatar-img" src="${pr.avatar}" alt="Аватар">`:`<span class="profile-avatar-fallback">${escapeHTML(pr.username[0].toUpperCase())}</span>`}</div><div><b>@${escapeHTML(pr.username)} ${pr.isAdmin?'<span class="admin-badge-mini">♛ АДМИН</span>':''}</b><p>${pr.balance!==undefined&&pr.balance!==null?`Баланс: ${pr.balance} 🪙`:'Баланс скрыт'}</p><p>${(pr.badges||[]).map(b=>`${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p></div></div></section>`;chatPane.replaceChildren(panel);$('.public-profile-back',panel).addEventListener('click',()=>openPeer(username));}catch(e){showToast(e.message,'error');}});await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.innerHTML=renderMarkdown(data.message.content);showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);const giftBtn=document.createElement('button');giftBtn.type='button';giftBtn.className='secondary people-send-gift';giftBtn.textContent='🎁 Подарок';form.append(giftBtn);giftBtn.addEventListener('click',async()=>{const type=window.prompt('Подарок: rose, star, teddy, crown или api','rose');if(!type)return;const caption=window.prompt('Подпись к подарку (можно пусто):','')||'';const anonymous=window.confirm('Отправить анонимно?');let payload={username:peer,type:type.trim(),caption,anonymous};if(type.trim()==='api'||window.confirm('Прикрепить к подарку твой API? Это бесплатно.')){const provider=window.prompt('Какой сохранённый API отправить? deepseek / openai / grok / gemini / custom','deepseek');if(!provider)return;if(!window.confirm('Получатель сможет пользоваться этим API-ключом. Запросы будут расходовать лимит и, возможно, деньги на твоём аккаунте провайдера. Продолжить?'))return;payload.api={provider:provider.trim()};}try{await api('/api/gifts/send',{method:'POST',body:JSON.stringify(payload)});showToast('Подарок отправлен!','success');}catch(error){showToast(error.message,'error');}});form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
-  async function openProfile(){stop();peer=null;chatPane.innerHTML='<section class="messenger-profile"><h2>Мой профиль</h2><div class="profile-loading">Загружаю профиль…</div></section>';try{const d=await api('/api/profile');const pr=d.profile;chatPane.innerHTML=`<section class="messenger-profile"><h2>Мой профиль</h2><div class="profile-card"><div class="profile-avatar-wrap"><img class="profile-avatar-img ${pr.avatar?'':'hidden'}" alt="Аватар"><span class="profile-avatar-fallback ${pr.avatar?'hidden':''}">${escapeHTML(pr.username[0].toUpperCase())}</span></div><div><b>@${escapeHTML(pr.username)} ${pr.isAdmin?'<span class="admin-badge-mini">♛ АДМИН</span>':''}</b><p class="muted">${pr.badges.map(b=>`${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p><p>Баланс: <b>${d.infiniteCoins?'∞':Number(d.coins||0).toLocaleString('ru-RU')+' 🪙'}</b></p></div></div><label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label><label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${pr.balancePublic?'checked':''}> Показывать баланс другим пользователям</label><button class="primary profile-save" type="button">Сохранить профиль</button><div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>${pr.isAdmin?'<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>':''}</section>`;const img=$('.profile-avatar-img',chatPane), fallback=$('.profile-avatar-fallback',chatPane);if(pr.avatar){img.src=pr.avatar;}let avatar=pr.avatar||null;$('.profile-avatar-input',chatPane).addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/'))return showToast('Выбери изображение.','warning');try{const bitmap=await createImageBitmap(file);const scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);avatar=canvas.toDataURL('image/webp',.78);img.src=avatar;img.classList.remove('hidden');fallback.classList.add('hidden');bitmap.close?.();}catch{showToast('Не удалось обработать изображение.','error');}});$('.profile-save',chatPane).addEventListener('click',async()=>{try{await api('/api/profile',{method:'PUT',body:JSON.stringify({avatar,balancePublic:$('.profile-public-balance',chatPane).checked})});showToast('Профиль сохранён.','success');}catch(e){showToast(e.message,'error');}});if(pr.isAdmin){$('.badge-grant',chatPane).addEventListener('click',async()=>{try{await api('/api/admin/badges',{method:'POST',body:JSON.stringify({username:$('.badge-user',chatPane).value,icon:$('.badge-icon',chatPane).value,title:$('.badge-title',chatPane).value})});showToast('Значок выдан.','success');}catch(e){showToast(e.message,'error');}});}}catch(e){$('.profile-loading',chatPane).textContent=e.message;}}
-  async function openGifts(){stop();peer=null;chatPane.innerHTML='<section class="messenger-gifts"><h2>Подарки</h2><p class="muted">Загружаю входящие подарки…</p></section>';try{const d=await api('/api/gifts/inbox');const section=$('.messenger-gifts',chatPane);section.innerHTML='<h2>Подарки</h2><div class="gift-inbox"></div>';const list=$('.gift-inbox',section);if(!d.gifts.length){list.innerHTML='<p class="muted">Пока подарков нет.</p>';return;}for(const g of d.gifts){const icons={rose:'🌹',star:'⭐',teddy:'🧸',crown:'👑',api:'🔑'};const card=document.createElement('article');card.className='received-gift';card.innerHTML=`<div class="received-gift-icon">${icons[g.gift_type]||'🎁'}</div><div class="received-gift-info"><b>${g.gift_type==='api'?'API-подарок':g.gift_type==='rose'?'Роза':g.gift_type==='star'?'Звезда':g.gift_type==='teddy'?'Мишка':'Корона'}</b><small>От: ${escapeHTML(g.sender)} · ${new Date(g.created_at+'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(g.caption||'Без подписи')}</p></div><div class="received-gift-actions">${g.api_provider?'<button class="primary add-gift-api" type="button">Добавить API</button>':''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;$('.hide-gift',card).addEventListener('click',async()=>{try{await api(`/api/gifts/${g.id}/hide`,{method:'POST',body:JSON.stringify({})});card.remove();}catch(e){showToast(e.message,'error');}});$('.add-gift-api',card)?.addEventListener('click',async()=>{if(keyStatus[g.api_provider]&&!await confirmDialog({title:'Заменить API?',message:`У тебя уже сохранён ключ ${g.api_provider}. Подаренный ключ заменит его. Продолжить?`,confirmText:'Заменить',danger:true}))return;try{const r=await api(`/api/gifts/${g.id}/add-api`,{method:'POST',body:JSON.stringify({})});await refreshKeys();showToast(`API ${r.provider} добавлен в настройки.`, 'success');}catch(e){showToast(e.message,'error');}});list.append(card);}}catch(e){chatPane.textContent=e.message;}}
-  $('.people-profile-open',body).addEventListener('click',openProfile);$('.people-gifts-open',body).addEventListener('click',openGifts);
-  search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
-}
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <div class="people-shell">
+      <nav class="people-tabs" aria-label="Разделы мессенджера">
+        <button class="people-tab active" type="button" data-people-tab="chats">💬 <span>Чаты</span></button>
+        <button class="people-tab" type="button" data-people-tab="gifts">🎁 <span>Подарки</span></button>
+        <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
+      </nav>
+      <div class="people-layout">
+        <aside class="people-sidebar">
+          <div class="people-sidebar-head"><div><h2>Чаты</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div>
+          <label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label>
+          <div class="people-search-results"></div>
+          <div class="people-divider"></div>
+          <strong class="people-list-title">Недавние диалоги</strong>
+          <div class="people-conversations"><p class="muted">Загружаю…</p></div>
+        </aside>
+        <section class="people-chat">
+          <div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div>
+        </section>
+      </div>
+    </div>`;
 
+  const search = $('.people-search', body);
+  const results = $('.people-search-results', body);
+  const conversations = $('.people-conversations', body);
+  const chatPane = $('.people-chat', body);
+  const layout = $('.people-layout', body);
+  const tabs = $$('.people-tab', body);
+  let peer = null, lastId = 0, poll = null, conversationPoll = null, searchTimer = null, pendingSend = null;
+
+  const stop = () => {
+    if (poll) clearInterval(poll);
+    if (conversationPoll) clearInterval(conversationPoll);
+    clearTimeout(searchTimer);
+    poll = null;
+    conversationPoll = null;
+  };
+  win._cleanup = stop;
+
+  function setTab(name) {
+    tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.peopleTab === name));
+    layout.classList.toggle('show-section', name !== 'chats');
+    if (name !== 'chats') layout.classList.remove('chat-open');
+  }
+
+  function showChatList() {
+    stop();
+    peer = null;
+    setTab('chats');
+    layout.classList.remove('chat-open');
+    chatPane.innerHTML = '<div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div>';
+    drawConversations();
+    conversationPoll = setInterval(() => {
+      if (!win.isConnected) { stop(); return; }
+      drawConversations();
+    }, 10000);
+  }
+
+  async function drawConversations() {
+    try {
+      const data = await api('/api/people/conversations');
+      conversations.replaceChildren();
+      if (!data.conversations.length) {
+        conversations.innerHTML = '<p class="muted people-empty">Пока нет переписок.</p>';
+        return;
+      }
+      for (const item of data.conversations) {
+        const button = document.createElement('button');
+        button.className = `people-contact ${peer === item.username ? 'selected' : ''}`;
+        button.type = 'button';
+        const avatar = document.createElement('span');
+        avatar.className = 'people-avatar';
+        avatar.textContent = item.username[0].toUpperCase();
+        const copy = document.createElement('span');
+        const title = document.createElement('b');
+        title.textContent = item.username;
+        if (item.is_admin) {
+          const badge = document.createElement('span');
+          badge.className = 'admin-badge-mini';
+          badge.title = 'Администратор';
+          badge.textContent = '♛';
+          title.append(badge);
+        }
+        const preview = document.createElement('small');
+        preview.textContent = `${item.last_is_gift ? '🎁 ' : ''}${item.last_message.slice(0, 48)}`;
+        copy.append(title, preview);
+        button.append(avatar, copy);
+        button.addEventListener('click', () => openPeer(item.username));
+        conversations.append(button);
+      }
+    } catch (error) {
+      conversations.textContent = error.message;
+    }
+  }
+
+  async function searchUsers() {
+    const query = search.value.trim();
+    results.replaceChildren();
+    if (query.length < 2) return;
+    try {
+      const data = await api(`/api/people/search?q=${encodeURIComponent(query)}`);
+      if (!data.users.length) {
+        results.innerHTML = '<small class="muted">Никого не найдено.</small>';
+        return;
+      }
+      data.users.forEach(user => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'people-result';
+        button.textContent = user.username;
+        if (user.is_admin) {
+          const badge = document.createElement('span');
+          badge.className = 'admin-badge-mini';
+          badge.textContent = '♛';
+          button.append(badge);
+        }
+        button.addEventListener('click', () => openPeer(user.username));
+        results.append(button);
+      });
+    } catch (error) {
+      results.textContent = error.message;
+    }
+  }
+
+  function appendMessage(item) {
+    const list = $('.people-message-list', chatPane);
+    if (!list) return null;
+    const existing = list.querySelector(`[data-timeline-key="message:${item.id}"]`);
+    if (existing) {
+      $('.people-bubble', existing).innerHTML = renderMarkdown(item.content);
+      lastId = Math.max(lastId, Number(item.id) || 0);
+      return existing;
+    }
+    const own = Number(item.sender_id) === Number(currentUser?.id) || item.sender === currentUser?.username;
+    const row = document.createElement('div');
+    row.className = `people-message ${own ? 'mine' : ''}`;
+    row.dataset.messageId = String(item.id);
+    row.dataset.timelineKey = `message:${item.id}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'people-bubble';
+    bubble.innerHTML = renderMarkdown(item.content);
+    const meta = document.createElement('small');
+    meta.textContent = `${own ? 'Вы' : item.sender}${item.sender_is_admin ? ' ♛ АДМИН' : ''} · ${new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+    row.append(bubble, meta);
+    const actions = document.createElement('div');
+    actions.className = 'message-actions people-message-actions';
+    const addAction = (action, label, title) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'message-action';
+      button.dataset.action = action; button.title = title; button.textContent = label;
+      actions.append(button);
+    };
+    addAction('copy', '⧉', 'Копировать сообщение');
+    if (own) { addAction('edit', 'Изменить', 'Изменить сообщение'); addAction('delete', 'Удалить', 'Удалить сообщение'); }
+    row.append(actions);
+    list.append(row);
+    lastId = Math.max(lastId, Number(item.id) || 0);
+    return row;
+  }
+
+  function appendGift(gift) {
+    const list = $('.people-message-list', chatPane);
+    if (!list) return null;
+    const key = `gift:${gift.id}`;
+    const existing = list.querySelector(`[data-timeline-key="${key}"]`);
+    if (existing) return existing;
+    const own = Number(gift.sender_id) === Number(currentUser?.id);
+    const catalog = {
+      rose: ['🌹', 'Роза'], star: ['⭐', 'Звезда'], teddy: ['🧸', 'Мишка'],
+      crown: ['👑', 'Корона'], api: ['🔑', 'API-подарок']
+    };
+    const [icon, title] = catalog[gift.gift_type] || ['🎁', 'Подарок'];
+    const row = document.createElement('article');
+    row.className = `people-gift-message ${own ? 'mine' : ''}`;
+    row.dataset.giftId = String(gift.id);
+    row.dataset.timelineKey = key;
+    const card = document.createElement('div');
+    card.className = 'people-gift-card';
+    const visual = document.createElement('div');
+    visual.className = 'people-gift-icon';
+    visual.textContent = icon;
+    const info = document.createElement('div');
+    info.className = 'people-gift-info';
+    const heading = document.createElement('b');
+    heading.textContent = own ? `Ты отправил(а): ${title}` : `Тебе отправили: ${title}`;
+    const caption = document.createElement('p');
+    caption.textContent = gift.caption || 'Без подписи';
+    const details = document.createElement('small');
+    const sender = own ? 'Вы' : gift.sender_display;
+    details.textContent = `${sender} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}${gift.api_provider ? ' · API прикреплён' : ''}`;
+    info.append(heading, caption, details);
+    card.append(visual, info);
+    row.append(card);
+    if (!own && gift.api_provider) {
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'primary people-gift-add-api';
+      add.textContent = 'Добавить API';
+      add.addEventListener('click', async () => {
+        if (keyStatus[gift.api_provider] && !await confirmDialog({
+          title: 'Заменить API?',
+          message: `У тебя уже сохранён ключ ${gift.api_provider}. Подаренный ключ заменит его. Продолжить?`,
+          confirmText: 'Заменить', danger: true
+        })) return;
+        try {
+          const result = await api(`/api/gifts/${gift.id}/add-api`, { method: 'POST', body: JSON.stringify({}) });
+          await refreshKeys();
+          add.remove();
+          showToast(`API ${result.provider} добавлен в настройки.`, 'success');
+        } catch (error) { showToast(error.message, 'error'); }
+      });
+      row.append(add);
+    }
+    if (!own) {
+      const hide = document.createElement('button');
+      hide.type = 'button'; hide.className = 'message-action people-gift-hide';
+      hide.title = 'Скрыть подарок'; hide.textContent = 'Скрыть';
+      hide.addEventListener('click', async () => {
+        try {
+          await api(`/api/gifts/${gift.id}/hide`, { method: 'POST', body: JSON.stringify({}) });
+          row.remove();
+          showToast('Подарок скрыт.', 'success');
+        } catch (error) { showToast(error.message, 'error'); }
+      });
+      row.append(hide);
+    }
+    list.append(row);
+    return row;
+  }
+
+  let loadingMessages = false;
+  async function loadMessages(initial = false) {
+    if (!peer || loadingMessages) return;
+    const requestedPeer = peer;
+    loadingMessages = true;
+    try {
+      const data = await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);
+      if (peer !== requestedPeer) return;
+      const list = $('.people-message-list', chatPane);
+      if (!list) return;
+      const oldCount = list.children.length;
+      if (initial) { list.replaceChildren(); lastId = 0; }
+      const timeline = [
+        ...(data.messages || []).map(item => ({ ...item, timelineType: 'message' })),
+        ...(data.gifts || []).map(item => ({ ...item, timelineType: 'gift' }))
+      ];
+      const parseTime = item => Date.parse(String(item.created_at).replace(' ', 'T') + 'Z') || 0;
+      timeline.sort((a, b) => parseTime(a) - parseTime(b) || (a.timelineType === 'gift' ? 1 : -1));
+      const received = new Set();
+      for (const item of timeline) {
+        const key = `${item.timelineType}:${item.id}`;
+        received.add(key);
+        if (item.timelineType === 'gift') appendGift(item);
+        else appendMessage(item);
+      }
+      for (const row of [...list.querySelectorAll('[data-timeline-key]')]) {
+        if (!received.has(row.dataset.timelineKey)) row.remove();
+      }
+      if (initial || list.children.length > oldCount) list.scrollTop = list.scrollHeight;
+    } catch (error) {
+      const status = $('.people-chat-status', chatPane);
+      if (status) status.textContent = error.message;
+    } finally { loadingMessages = false; }
+  }
+
+  function openGiftPicker() {
+    if (!peer) return;
+    $('.gift-picker-backdrop', body)?.remove();
+    const availableProviders = Object.keys(providers).filter(id => keyStatus[id]);
+    const providerOptions = availableProviders.map(id => `<option value="${id}">${escapeHTML(providers[id].name)}</option>`).join('');
+    const backdrop = document.createElement('div');
+    backdrop.className = 'gift-picker-backdrop';
+    backdrop.innerHTML = `
+      <section class="gift-picker" role="dialog" aria-modal="true" aria-labelledby="giftPickerTitle">
+        <div class="gift-picker-head"><div><h3 id="giftPickerTitle">Отправить подарок</h3><p>Получатель: @${escapeHTML(peer)}</p></div><button class="gift-picker-close" type="button" aria-label="Закрыть">×</button></div>
+        <div class="gift-picker-grid">
+          <button type="button" class="gift-choice" data-gift-type="rose"><span>🌹</span><b>Роза</b><small>25 монет</small></button>
+          <button type="button" class="gift-choice" data-gift-type="star"><span>⭐</span><b>Звезда</b><small>25 монет</small></button>
+          <button type="button" class="gift-choice" data-gift-type="teddy"><span>🧸</span><b>Мишка</b><small>25 монет</small></button>
+          <button type="button" class="gift-choice" data-gift-type="crown"><span>👑</span><b>Корона</b><small>25 монет</small></button>
+          <button type="button" class="gift-choice gift-choice-api" data-gift-type="api"><span>🔑</span><b>API-подарок</b><small>Бесплатно</small></button>
+        </div>
+        <label class="gift-caption-label">Подпись к подарку<input class="gift-caption-input" maxlength="180" placeholder="Напиши что-нибудь приятное…"></label>
+        <label class="gift-check-row"><input class="gift-anonymous-input" type="checkbox"> Отправить анонимно</label>
+        <label class="gift-check-row gift-attach-row"><input class="gift-attach-input" type="checkbox" ${availableProviders.length ? '' : 'disabled'}> Прикрепить API бесплатно</label>
+        <label class="gift-provider-label ${availableProviders.length ? '' : 'hidden'}">Какой API отправить<select class="gift-provider-select">${providerOptions || '<option value="">Нет сохранённых API</option>'}</select></label>
+        <p class="gift-security-note">Получатель сможет использовать переданный ключ. Запросы будут расходовать твой лимит или средства у провайдера.</p>
+        <div class="gift-picker-footer"><span class="gift-picker-cost">Выбери подарок</span><button class="primary gift-send-button" type="button" disabled>Отправить</button></div>
+      </section>`;
+    body.append(backdrop);
+    const close = () => backdrop.remove();
+    $('.gift-picker-close', backdrop).addEventListener('click', close);
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
+    let selected = null;
+    const choiceButtons = $$('.gift-choice', backdrop);
+    const attach = $('.gift-attach-input', backdrop);
+    const providerLabel = $('.gift-provider-label', backdrop);
+    const cost = $('.gift-picker-cost', backdrop);
+    const send = $('.gift-send-button', backdrop);
+    const update = () => {
+      const requiresApi = selected === 'api';
+      if (requiresApi) attach.checked = true;
+      attach.disabled = !availableProviders.length || requiresApi;
+      providerLabel.classList.toggle('hidden', !availableProviders.length || (!requiresApi && !attach.checked));
+      if (!availableProviders.length && attach.checked) attach.checked = false;
+      send.disabled = !selected || ((requiresApi || attach.checked) && !availableProviders.length);
+      cost.textContent = !selected ? 'Выбери подарок' : selected === 'api' ? 'Бесплатно' : '25 монет';
+    };
+    choiceButtons.forEach(button => button.addEventListener('click', () => {
+      selected = button.dataset.giftType;
+      choiceButtons.forEach(item => item.classList.toggle('selected', item === button));
+      update();
+    }));
+    attach.addEventListener('change', update);
+    update();
+    send.addEventListener('click', async () => {
+      if (!selected) return;
+      const attachApi = selected === 'api' || attach.checked;
+      const payload = {
+        username: peer, type: selected,
+        caption: $('.gift-caption-input', backdrop).value.trim(),
+        anonymous: $('.gift-anonymous-input', backdrop).checked
+      };
+      if (attachApi) {
+        const provider = $('.gift-provider-select', backdrop).value;
+        if (!provider || !keyStatus[provider]) { showToast('Сначала сохрани API-ключ в настройках.', 'warning'); return; }
+        payload.api = { provider };
+      }
+      send.disabled = true;
+      send.textContent = 'Отправляем…';
+      try {
+        await api('/api/gifts/send', { method: 'POST', body: JSON.stringify(payload) });
+        close();
+        await loadMessages(false);
+        await drawConversations();
+        showToast('Подарок отправлен!', 'success');
+      } catch (error) {
+        send.disabled = false;
+        send.textContent = 'Отправить';
+        showToast(error.message, 'error');
+      }
+    });
+  }
+
+  async function openPeer(username) {
+    peer = username;
+    stop();
+    lastId = 0;
+    setTab('chats');
+    layout.classList.add('chat-open');
+    chatPane.innerHTML = `
+      <div class="people-chat-head">
+        <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
+        <span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span>
+        <div><b>${escapeHTML(username)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>Личный диалог</small></div>
+        <button class="secondary people-profile-peer" type="button">Профиль</button>
+      </div>
+      <div class="people-message-list"></div>
+      <div class="people-chat-status">Сообщения обновляются автоматически.</div>
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="secondary people-send-gift" type="button">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
+    $('.people-back-chats', chatPane).addEventListener('click', showChatList);
+    $('.people-profile-peer', chatPane).addEventListener('click', async () => {
+      try {
+        const data = await api(`/api/profile/${encodeURIComponent(username)}`);
+        const profile = data.profile;
+        const panel = document.createElement('section');
+        panel.className = 'public-profile-panel';
+        panel.innerHTML = `
+          <button class="secondary public-profile-back" type="button">← Назад к чату</button>
+          <div class="profile-card">
+            <div class="profile-avatar-wrap">${profile.avatar ? `<img class="profile-avatar-img" src="${profile.avatar}" alt="Аватар">` : `<span class="profile-avatar-fallback">${escapeHTML(profile.username[0].toUpperCase())}</span>`}</div>
+            <div><b>@${escapeHTML(profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b>
+              <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
+              <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
+            </div>
+          </div>`;
+        chatPane.replaceChildren(panel);
+        $('.public-profile-back', panel).addEventListener('click', () => openPeer(username));
+      } catch (error) { showToast(error.message, 'error'); }
+    });
+
+    await loadMessages(true);
+    const list = $('.people-message-list', chatPane);
+    list.addEventListener('click', async event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      const row = button.closest('.people-message');
+      const id = row?.dataset.messageId;
+      const bubble = $('.people-bubble', row);
+      const action = button.dataset.action;
+      if (action === 'copy') return copyMessageText(bubble.textContent);
+      if (!id || !row.classList.contains('mine')) return;
+      if (action === 'edit') {
+        const next = window.prompt('Изменить сообщение:', bubble.textContent);
+        if (next === null || !next.trim() || next.trim() === bubble.textContent) return;
+        try {
+          const data = await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`, { method: 'PATCH', body: JSON.stringify({ content: next.trim() }) });
+          bubble.innerHTML = renderMarkdown(data.message.content);
+          showToast('Сообщение изменено.', 'success');
+          await drawConversations();
+        } catch (error) { showToast(error.message, 'error'); }
+      } else if (action === 'delete') {
+        const accepted = await confirmDialog({ title: 'Удалить сообщение?', message: 'Сообщение будет удалено у обоих участников переписки.', confirmText: 'Удалить' });
+        if (!accepted) return;
+        try {
+          await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`, { method: 'DELETE' });
+          row.remove();
+          showToast('Сообщение удалено.', 'success');
+          await drawConversations();
+        } catch (error) { showToast(error.message, 'error'); }
+      }
+    });
+
+    $('.people-send-gift', chatPane).addEventListener('click', openGiftPicker);
+    const form = $('.people-composer', chatPane);
+    const field = $('textarea', form);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const content = field.value.trim();
+      if (!content) return;
+      const destination = peer;
+      const clientId = pendingSend?.destination === destination && pendingSend.content === content ? pendingSend.clientId : crypto.randomUUID();
+      const sendRecord = { destination, content, clientId };
+      pendingSend = sendRecord;
+      field.disabled = true;
+      try {
+        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, clientId }) });
+        if (pendingSend === sendRecord) pendingSend = null;
+        if (peer === destination) {
+          appendMessage(data.message);
+          lastId = Math.max(lastId, data.message.id);
+          field.value = '';
+          $('.people-message-list', chatPane).scrollTop = $('.people-message-list', chatPane).scrollHeight;
+        }
+        await drawConversations();
+      } catch (error) { showToast(error.message, 'error'); }
+      finally { field.disabled = false; field.focus(); }
+    });
+    field.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
+    });
+    poll = setInterval(() => {
+      if (!win.isConnected) { stop(); return; }
+      loadMessages(false);
+    }, 2500);
+    conversationPoll = setInterval(() => {
+      if (!win.isConnected) { stop(); return; }
+      drawConversations();
+    }, 10000);
+    await drawConversations();
+  }
+
+  async function openProfile() {
+    stop(); peer = null; setTab('profile');
+    chatPane.innerHTML = '<section class="messenger-profile"><h2>Мой профиль</h2><div class="profile-loading">Загружаю профиль…</div></section>';
+    try {
+      const data = await api('/api/profile');
+      const profile = data.profile;
+      chatPane.innerHTML = `
+        <section class="messenger-profile">
+          <h2>Мой профиль</h2>
+          <div class="profile-card">
+            <div class="profile-avatar-wrap"><img class="profile-avatar-img ${profile.avatar ? '' : 'hidden'}" alt="Аватар"><span class="profile-avatar-fallback ${profile.avatar ? 'hidden' : ''}">${escapeHTML(profile.username[0].toUpperCase())}</span></div>
+            <div><b>@${escapeHTML(profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b>
+              <p class="muted">${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
+              <p>Баланс: <b>${data.infiniteCoins ? '∞' : Number(data.coins || 0).toLocaleString('ru-RU') + ' 🪙'}</b></p>
+            </div>
+          </div>
+          <label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label>
+          <label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${profile.balancePublic ? 'checked' : ''}> Показывать баланс другим пользователям</label>
+          <button class="primary profile-save" type="button">Сохранить профиль</button>
+          <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>
+          ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
+        </section>`;
+      const image = $('.profile-avatar-img', chatPane);
+      const fallback = $('.profile-avatar-fallback', chatPane);
+      if (profile.avatar) image.src = profile.avatar;
+      let avatar = profile.avatar || null;
+      $('.profile-avatar-input', chatPane).addEventListener('change', async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) return showToast('Выбери изображение.', 'warning');
+        try {
+          const bitmap = await createImageBitmap(file);
+          const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          avatar = canvas.toDataURL('image/webp', .78);
+          image.src = avatar; image.classList.remove('hidden'); fallback.classList.add('hidden');
+          bitmap.close?.();
+        } catch { showToast('Не удалось обработать изображение.', 'error'); }
+      });
+      $('.profile-save', chatPane).addEventListener('click', async () => {
+        try {
+          await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, balancePublic: $('.profile-public-balance', chatPane).checked }) });
+          showToast('Профиль сохранён.', 'success');
+        } catch (error) { showToast(error.message, 'error'); }
+      });
+      if (profile.isAdmin) {
+        $('.badge-grant', chatPane).addEventListener('click', async () => {
+          try {
+            await api('/api/admin/badges', { method: 'POST', body: JSON.stringify({ username: $('.badge-user', chatPane).value, icon: $('.badge-icon', chatPane).value, title: $('.badge-title', chatPane).value }) });
+            showToast('Значок выдан.', 'success');
+          } catch (error) { showToast(error.message, 'error'); }
+        });
+      }
+    } catch (error) {
+      const loading = $('.profile-loading', chatPane);
+      if (loading) loading.textContent = error.message;
+    }
+  }
+
+  async function openGifts() {
+    stop(); peer = null; setTab('gifts');
+    chatPane.innerHTML = '<section class="messenger-gifts"><h2>Подарки</h2><p class="muted">Загружаю входящие подарки…</p></section>';
+    try {
+      const data = await api('/api/gifts/inbox');
+      const section = $('.messenger-gifts', chatPane);
+      section.innerHTML = '<h2>Подарки</h2><p class="muted">Все полученные подарки. Скрытые подарки больше не показываются в этом списке.</p><div class="gift-inbox"></div>';
+      const list = $('.gift-inbox', section);
+      if (!data.gifts.length) { list.innerHTML = '<p class="muted">Пока подарков нет.</p>'; return; }
+      for (const gift of data.gifts) {
+        const icons = { rose: '🌹', star: '⭐', teddy: '🧸', crown: '👑', api: '🔑' };
+        const names = { rose: 'Роза', star: 'Звезда', teddy: 'Мишка', crown: 'Корона', api: 'API-подарок' };
+        const card = document.createElement('article');
+        card.className = 'received-gift';
+        card.innerHTML = `<div class="received-gift-icon">${icons[gift.gift_type] || '🎁'}</div><div class="received-gift-info"><b>${names[gift.gift_type] || 'Подарок'}</b><small>От: ${escapeHTML(gift.sender)} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(gift.caption || 'Без подписи')}</p></div><div class="received-gift-actions">${gift.api_provider ? '<button class="primary add-gift-api" type="button">Добавить API</button>' : ''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;
+        $('.hide-gift', card).addEventListener('click', async () => {
+          try { await api(`/api/gifts/${gift.id}/hide`, { method: 'POST', body: JSON.stringify({}) }); card.remove(); }
+          catch (error) { showToast(error.message, 'error'); }
+        });
+        $('.add-gift-api', card)?.addEventListener('click', async () => {
+          if (keyStatus[gift.api_provider] && !await confirmDialog({ title: 'Заменить API?', message: `У тебя уже сохранён ключ ${gift.api_provider}. Подаренный ключ заменит его. Продолжить?`, confirmText: 'Заменить', danger: true })) return;
+          try {
+            const result = await api(`/api/gifts/${gift.id}/add-api`, { method: 'POST', body: JSON.stringify({}) });
+            await refreshKeys();
+            showToast(`API ${result.provider} добавлен в настройки.`, 'success');
+          } catch (error) { showToast(error.message, 'error'); }
+        });
+        list.append(card);
+      }
+    } catch (error) { chatPane.textContent = error.message; }
+  }
+
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    const name = tab.dataset.peopleTab;
+    if (name === 'chats') showChatList();
+    else if (name === 'gifts') openGifts();
+    else openProfile();
+  }));
+  search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchUsers, 250); });
+  $('.people-refresh', body).addEventListener('click', drawConversations);
+  drawConversations();
+}
 
 function renderMusic(win) {
   const body = $('.window-body', win);
@@ -1243,29 +1780,6 @@ for i in range(5):
 }
 
 
-function renderYouTube(win) {
-  const body = $('.window-body', win);
-  body.innerHTML = `<section class="utility-app youtube-app">
-    <div class="utility-hero"><span class="utility-icon">▶</span><div><h2>YouTube</h2><p>Ищи видео и смотри их во встроенном плеере.</p></div></div>
-    <form class="youtube-search"><label>Поиск на YouTube<input class="youtube-query" type="search" placeholder="Название видео или канала" maxlength="180" required></label><button class="primary" type="submit">Найти</button></form>
-    <form class="youtube-open"><label>Ссылка на видео или ID<input class="youtube-url" type="text" placeholder="https://youtu.be/..." required></label><button class="primary" type="submit">Открыть</button></form>
-    <div class="youtube-frame"><div class="utility-empty"><b>Видео появится здесь</b><small>Вставь обычную ссылку YouTube или найди видео и скопируй его адрес.</small></div></div>
-    <div class="youtube-actions"><a class="secondary youtube-original hidden" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a><a class="secondary" href="https://www.youtube.com/premium" target="_blank" rel="noopener noreferrer">YouTube Premium</a></div>
-    <p class="utility-note">Загрузка роликов через сторонний загрузчик или в обход ограничений YouTube здесь не поддерживается. Офлайн-загрузка доступна в самом YouTube там, где этот режим официально предоставляется.</p>
-  </section>`;
-  const search = $('.youtube-search', body), query = $('.youtube-query', body), form = $('.youtube-open', body), input = $('.youtube-url', body), frame = $('.youtube-frame', body), original = $('.youtube-original', body);
-  search.addEventListener('submit', e => { e.preventDefault(); const q=query.value.trim(); if(q) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,'_blank','noopener,noreferrer'); });
-  form.addEventListener('submit', e => {
-    e.preventDefault(); const raw=input.value.trim(); let url;
-    try { url = new URL(raw.startsWith('http') ? raw : `https://www.youtube.com/watch?v=${encodeURIComponent(raw)}`); } catch { showToast('Проверь ссылку или ID видео.','warning'); return; }
-    let id='';
-    if (url.hostname==='youtu.be' || url.hostname==='www.youtu.be') id=url.pathname.split('/').filter(Boolean)[0]||'';
-    else if (['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(url.hostname)) id=url.searchParams.get('v') || (url.pathname.match(/\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{6,})/)||[])[1] || '';
-    if(!/^[A-Za-z0-9_-]{6,}$/.test(id)){showToast('Не удалось распознать ID видео.','warning');return;}
-    const iframe=document.createElement('iframe'); iframe.className='youtube-player'; iframe.src=`https://www.youtube-nocookie.com/embed/${id}`; iframe.title='YouTube видео'; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; iframe.allowFullscreen=true; iframe.referrerPolicy='strict-origin-when-cross-origin';
-    frame.replaceChildren(iframe); original.href=`https://www.youtube.com/watch?v=${id}`; original.classList.remove('hidden');
-  });
-}
 
 function renderPhotoEditor(win) {
   const body=$('.window-body',win);
@@ -1492,7 +2006,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>1.10.0 beta — ИИ, мессенджер, фото, игры и YouTube</span></div>
+        <div><strong>Версия</strong><span>v1.20.0 beta — ИИ, мессенджер, фото и игры</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
