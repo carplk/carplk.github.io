@@ -35,7 +35,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { chat: ['✧','Новый чат'], history: ['◷','История'], settings: ['⌘','API-подключения'], people: ['♡','Чаты с людьми'], music: ['♫','Музыка'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { chat: ['✧','Новый чат'], history: ['◷','История'], settings: ['⌘','API-подключения'], people: ['♡','Чаты с людьми'], music: ['♫','Музыка'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 async function api(url, options = {}) {
@@ -61,6 +61,12 @@ function showToast(message, type = 'info') {
   toast.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'ai-reply') showToast(`Новый ответ: ${event.data.title || 'ИИ завершил сообщение'}`, 'success');
+  });
 }
 
 function confirmDialog({ title = 'Подтверждение', message = 'Продолжить?', confirmText = 'Подтвердить', danger = true } = {}) {
@@ -144,7 +150,10 @@ async function showDesktop() {
   try {
     await Promise.all([refreshKeys(), refreshChats()]);
     addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
-    openWindow('chat');
+    const requestedChat = new URLSearchParams(location.search).get('chat');
+    openWindow('chat', requestedChat ? { id: requestedChat } : {});
+    if (requestedChat) history.replaceState({}, '', location.pathname + location.hash);
+    registerServiceWorkerSilently();
     tickClock();
     if (!Object.values(keyStatus).some(Boolean)) {
       setTimeout(() => showToast('Сначала добавь API-ключ в окне «Настройки API».', 'warning'), 400);
@@ -182,14 +191,15 @@ function openWindow(type, data = {}) {
   const titles = {
     chat: data.id ? 'AI Chat — Диалог' : 'AI Chat — Новый диалог',
     settings: 'Настройки API', history: 'Мои чаты', people: 'Чаты с людьми',
-    music: 'Музыка', appearance: 'Темы и обои', about: 'О программе'
+    music: 'Музыка', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
-  win.className = 'window';
+  win.className = 'window is-entering';
+    win.addEventListener('animationend', event => { if (event.target === win) win.classList.remove('is-entering'); }, { once: true });
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', appearance: '✺', about: 'ⓘ' };
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -215,6 +225,7 @@ function openWindow(type, data = {}) {
   if (type === 'history') renderHistory(win);
   if (type === 'people') renderPeople(win);
   if (type === 'music') renderMusic(win);
+  if (type === 'notifications') renderNotifications(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
   focusWindow(win);
@@ -381,6 +392,7 @@ function renderChatWindow(win, initial = {}) {
   let currentModel = initial.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
   let busy = false;
   let generationController = null;
+  let activeClientId = null;
   providerSelect.value = currentProvider;
   modelInput.value = currentModel;
 
@@ -452,6 +464,7 @@ function renderChatWindow(win, initial = {}) {
     let assistantNode = null;
     let gotError = false;
     const clientId = crypto.randomUUID();
+    activeClientId = clientId;
     try {
       if (!chatId) {
         const created = await api('/api/chats', {
@@ -478,24 +491,33 @@ function renderChatWindow(win, initial = {}) {
         } else if (event === 'status') {
           status.textContent = data.text || 'ИИ работает…';
         } else if (event === 'delta') {
-          if (!assistantNode) assistantNode = createMessage(messages, 'assistant', '', currentProvider);
-          $('.content', assistantNode).textContent += data.text || '';
+          if (!assistantNode) {
+            assistantNode = createMessage(messages, 'assistant', '', currentProvider);
+            assistantNode.classList.add('is-streaming');
+          }
+          const fragment = document.createElement('span');
+          fragment.className = 'stream-fragment';
+          fragment.textContent = data.text || '';
+          $('.content', assistantNode).append(fragment);
           messages.scrollTop = messages.scrollHeight;
           status.textContent = 'ИИ печатает ответ…';
         } else if (event === 'done') {
           if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider);
           assistantNode.dataset.messageId = String(data.message.id);
           $('.content', assistantNode).textContent = data.message.content;
+          assistantNode.classList.remove('is-streaming');
           addMessageActions(assistantNode, { editable: true, deletable: true });
           status.textContent = 'Ответ получен и сохранён.';
           addLog('success', `Получен ответ от ${providers[currentProvider].name}`);
         } else if (event === 'stopped') {
+          assistantNode?.classList.remove('is-streaming');
           status.textContent = data.partial ? 'Генерация остановлена. Частичный ответ сохранён.' : 'Генерация остановлена.';
           if (assistantNode && !assistantNode.dataset.messageId && data.partial) {
             // The partial response is saved server-side; refresh the conversation to obtain its ID.
             loadChat();
           }
         } else if (event === 'error') {
+          assistantNode?.classList.remove('is-streaming');
           gotError = true;
           status.textContent = `Ошибка: ${data.error || 'Не удалось получить ответ.'}`;
           createMessage(messages, 'assistant error-message', status.textContent, currentProvider);
@@ -521,6 +543,7 @@ function renderChatWindow(win, initial = {}) {
     } finally {
       busy = false;
       generationController = null;
+      activeClientId = null;
       input.disabled = false;
       sendButton.disabled = false;
       stopButton.hidden = true;
@@ -529,10 +552,16 @@ function renderChatWindow(win, initial = {}) {
     }
   }
 
-  stopButton.addEventListener('click', () => {
-    if (generationController && busy) {
-      status.textContent = 'Останавливаю генерацию…';
-      generationController.abort();
+  stopButton.addEventListener('click', async () => {
+    if (!busy || !chatId || !activeClientId) return;
+    status.textContent = 'Останавливаю генерацию…';
+    stopButton.disabled = true;
+    try {
+      await api(`/api/chats/${encodeURIComponent(chatId)}/message/${encodeURIComponent(activeClientId)}/stop`, { method: 'POST' });
+    } catch (error) {
+      showToast(`Не удалось остановить генерацию: ${error.message}`, 'error');
+    } finally {
+      stopButton.disabled = false;
     }
   });
 
@@ -589,6 +618,29 @@ function renderChatWindow(win, initial = {}) {
   else status.textContent = keyStatus[currentProvider]
     ? 'API-ключ подключён. Можно начинать.'
     : 'Сначала добавь API-ключ в окне «Настройки API».';
+
+  // Reconcile history after returning to the site while a server-side reply
+  // was finishing in the background. This does not fake/animate completed text.
+  const chatSyncTimer = setInterval(async () => {
+    if (!win.isConnected || busy || !chatId || document.hidden) return;
+    try {
+      const result = await api(`/api/chats/${encodeURIComponent(chatId)}`);
+      const knownIds = new Set([...messages.querySelectorAll('.message[data-message-id]')].map(node => node.dataset.messageId));
+      let added = false;
+      for (const item of (result.chat?.messages || [])) {
+        if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+        if (knownIds.has(String(item.id))) continue;
+        createMessage(messages, item.role, item.content, currentProvider, { id: item.id, actions: { editable: true, deletable: true } });
+        added = true;
+      }
+      if (added) {
+        status.textContent = 'История обновлена — новый ответ ИИ сохранён.';
+        messages.scrollTop = messages.scrollHeight;
+      }
+    } catch { /* Offline or expired session; normal API handling remains available. */ }
+  }, 3500);
+  const previousCleanup = win._cleanup;
+  win._cleanup = () => { clearInterval(chatSyncTimer); previousCleanup?.(); };
 }
 
 function renderSettings(win) {
@@ -926,6 +978,80 @@ function renderMusic(win) {
     fileName.textContent = file.name; download.href = localObjectUrl; download.download = file.name;
     download.classList.remove('hidden'); audio.load();
   });
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function registerServiceWorkerSilently() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
+  try { return await navigator.serviceWorker.register(new URL('sw.js', document.baseURI)); }
+  catch (error) { console.warn('Service Worker недоступен:', error); return null; }
+}
+
+async function renderNotifications(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <div class="notifications-page">
+      <div class="notifications-hero"><span class="notifications-icon">♢</span><div><h2>Уведомления</h2><p>Получай уведомление, когда ИИ завершит ответ — даже если вкладка закрыта.</p></div></div>
+      <div class="notifications-status" aria-live="polite">Проверяю поддержку браузера…</div>
+      <div class="notifications-actions"><button class="primary enable-push" type="button">Включить уведомления</button><button class="secondary disable-push" type="button">Отключить</button></div>
+      <p class="notifications-note">Для этого нужны HTTPS, разрешение браузера на уведомления и работающий сервер. Ответ ИИ продолжает генерироваться на сервере, даже если ты закроешь вкладку.</p>
+    </div>`;
+  const status = $('.notifications-status', body);
+  const enable = $('.enable-push', body);
+  const disable = $('.disable-push', body);
+  const capability = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+  async function refresh() {
+    if (!capability) {
+      status.textContent = 'Этот браузер не поддерживает push-уведомления или сайт открыт не по HTTPS.';
+      enable.disabled = true; disable.disabled = true; return;
+    }
+    try {
+      const [serverState, registration] = await Promise.all([api('/api/push/status'), registerServiceWorkerSilently()]);
+      const subscription = await registration?.pushManager.getSubscription();
+      status.textContent = Notification.permission === 'denied'
+        ? 'Уведомления запрещены в настройках браузера.'
+        : subscription && serverState.subscribed ? 'Уведомления включены на этом устройстве.'
+        : serverState.enabled ? 'Уведомления пока выключены.'
+        : 'Сервер ещё не настроен для push-уведомлений. Нужен пакет web-push.';
+      enable.disabled = !serverState.enabled || Notification.permission === 'denied';
+      disable.disabled = !subscription;
+    } catch (error) { status.textContent = error.message; enable.disabled = true; disable.disabled = true; }
+  }
+  enable.addEventListener('click', async () => {
+    enable.disabled = true; status.textContent = 'Подключаю уведомления…';
+    try {
+      const keyData = await api('/api/push/public-key');
+      if (!keyData.enabled || !keyData.publicKey) throw new Error(keyData.error || 'Push-уведомления не настроены на сервере.');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Разрешение на уведомления не выдано.');
+      const registration = await navigator.serviceWorker.register(new URL('sw.js', document.baseURI));
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) });
+      await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(subscription.toJSON()) });
+      showToast('Push-уведомления включены.', 'success');
+    } catch (error) { showToast(error.message, 'error'); }
+    await refresh();
+  });
+  disable.addEventListener('click', async () => {
+    disable.disabled = true;
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(new URL('sw.js', document.baseURI));
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await api('/api/push/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }) });
+        await subscription.unsubscribe();
+      }
+      showToast('Push-уведомления отключены.');
+    } catch (error) { showToast(error.message, 'error'); }
+    await refresh();
+  });
+  await refresh();
 }
 
 function renderAbout(win) {

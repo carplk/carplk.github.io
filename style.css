@@ -770,3 +770,28 @@ html[data-theme="light"] .start-menu button:hover { color: var(--md-on-surface);
   .window-controls button { width: 30px; height: 30px; }
   .music-heading h2 { font-size: 19px; }
 }
+
+
+/* 1.9.2 — smoother motion and genuine streamed text chunks */
+:root { --motion-spring: cubic-bezier(.2,.8,.2,1); --motion-expressive: cubic-bezier(.18,.92,.22,1.18); }
+button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swatch, .message-action {
+  transition-duration: .24s; transition-timing-function: var(--motion-spring);
+}
+#windows .window.is-entering { animation: workspace-window-in .42s var(--motion-expressive) both; }
+@keyframes workspace-window-in { from { opacity:0; transform:translateY(16px) scale(.975); filter:blur(5px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+.message { animation: message-arrive .34s var(--motion-expressive) both; transform-origin: bottom left; }
+.message.user { transform-origin: bottom right; }
+@keyframes message-arrive { from { opacity:0; transform:translateY(10px) scale(.975); } 70% { transform:translateY(-1px) scale(1.003); } to { opacity:1; transform:translateY(0) scale(1); } }
+.stream-fragment { animation: stream-fragment-in .17s ease-out both; }
+@keyframes stream-fragment-in { from { opacity:.25; } to { opacity:1; } }
+.message.is-streaming .content::after { content:"▍"; display:inline-block; margin-left:2px; color:var(--md-primary,var(--accent)); animation: stream-caret .9s steps(2,end) infinite; }
+@keyframes stream-caret { 50% { opacity:0; } }
+.notifications-page { max-width:680px; margin:0 auto; padding:12px 2px; }
+.notifications-hero { display:flex; align-items:center; gap:16px; padding:18px; border:1px solid var(--line); border-radius:24px; background:var(--panel-soft); }
+.notifications-icon { display:grid; place-items:center; flex:0 0 54px; width:54px; height:54px; border-radius:19px 19px 19px 7px; color:var(--md-on-primary-container); background:var(--md-primary-container); font-size:27px; }
+.notifications-hero h2 { margin:0 0 6px; font-size:20px; }
+.notifications-hero p,.notifications-note { margin:0; color:var(--md-on-surface-variant,var(--muted)); font-size:12px; line-height:1.55; }
+.notifications-status { margin:18px 0 12px; padding:14px 16px; border:1px solid var(--line); border-radius:18px; background:var(--panel-soft); font-size:13px; }
+.notifications-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.notifications-note { margin-top:16px; }
+@media (prefers-reduced-motion: reduce) { .message,.stream-fragment,#windows .window.is-entering { animation:none!important; } }
