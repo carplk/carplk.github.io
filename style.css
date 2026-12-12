@@ -1479,3 +1479,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
 }
+
+
+/* v1.25.0 — adaptive Material You wallpaper collection */
+.desktop {
+  background-color: var(--wallpaper-base, var(--desktop-base, #171626));
+  background-image: var(--custom-wallpaper, none),
+    radial-gradient(ellipse at 16% 18%, color-mix(in srgb, var(--wallpaper-a) 42%, transparent), transparent 43%),
+    radial-gradient(ellipse at 84% 78%, color-mix(in srgb, var(--wallpaper-c) 34%, transparent), transparent 44%),
+    linear-gradient(145deg, var(--wallpaper-base), var(--md-surface-3, #252238));
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+.desktop[data-wallpaper="aurora"] { background-image: var(--custom-wallpaper, none),radial-gradient(ellipse at 18% 22%,color-mix(in srgb,var(--wallpaper-a) 60%,transparent),transparent 46%),radial-gradient(ellipse at 82% 76%,color-mix(in srgb,var(--wallpaper-c) 52%,transparent),transparent 45%),linear-gradient(145deg,var(--wallpaper-base),var(--md-surface-3)); }
+.desktop[data-wallpaper="bloom"] { background-image: var(--custom-wallpaper, none),radial-gradient(ellipse at 18% 25%,color-mix(in srgb,var(--wallpaper-a) 75%,transparent) 0,transparent 34%),radial-gradient(ellipse at 78% 28%,color-mix(in srgb,var(--wallpaper-d) 70%,transparent) 0,transparent 36%),radial-gradient(ellipse at 58% 90%,color-mix(in srgb,var(--wallpaper-b) 58%,transparent) 0,transparent 42%),linear-gradient(145deg,var(--wallpaper-base),var(--md-surface-3)); }
+.desktop[data-wallpaper="prism"] { background-image: var(--custom-wallpaper, none),linear-gradient(125deg,transparent 0 28%,color-mix(in srgb,var(--wallpaper-a) 20%,transparent) 28% 44%,transparent 44% 100%),linear-gradient(35deg,transparent 0 48%,color-mix(in srgb,var(--wallpaper-c) 24%,transparent) 48% 66%,transparent 66%),linear-gradient(145deg,var(--wallpaper-base),var(--wallpaper-d)); }
+.desktop[data-wallpaper="fluid"] { background-image: var(--custom-wallpaper, none),radial-gradient(ellipse at 0% 45%,color-mix(in srgb,var(--wallpaper-c) 55%,transparent),transparent 52%),radial-gradient(ellipse at 100% 58%,color-mix(in srgb,var(--wallpaper-a) 52%,transparent),transparent 49%),radial-gradient(ellipse at 52% 0%,color-mix(in srgb,var(--wallpaper-d) 38%,transparent),transparent 45%),linear-gradient(155deg,var(--wallpaper-base),var(--md-surface-3)); }
+.desktop[data-wallpaper="horizon"] { background-image: var(--custom-wallpaper, none),linear-gradient(180deg,var(--wallpaper-base) 0%,color-mix(in srgb,var(--wallpaper-a) 22%,var(--wallpaper-base)) 46%,color-mix(in srgb,var(--wallpaper-c) 42%,var(--wallpaper-base)) 100%); }
+.desktop[data-wallpaper="contour"] { background-image: var(--custom-wallpaper, none),repeating-radial-gradient(ellipse at 20% 35%,transparent 0 25px,color-mix(in srgb,var(--wallpaper-a) 17%,transparent) 26px 27px,transparent 28px 47px),linear-gradient(145deg,var(--wallpaper-base),var(--md-surface-3)); }
+.desktop[data-wallpaper="orbit"] { background-image: var(--custom-wallpaper, none),radial-gradient(circle at 24% 28%,color-mix(in srgb,var(--wallpaper-a) 75%,transparent) 0 7%,transparent 7.5%),radial-gradient(circle at 78% 72%,color-mix(in srgb,var(--wallpaper-c) 66%,transparent) 0 12%,transparent 12.5%),radial-gradient(circle at 70% 18%,color-mix(in srgb,var(--wallpaper-d) 58%,transparent) 0 5%,transparent 5.5%),linear-gradient(145deg,var(--wallpaper-base),var(--md-surface-3)); }
+.desktop[data-wallpaper="paper"] { background-image: var(--custom-wallpaper, none),radial-gradient(ellipse at 85% 15%,color-mix(in srgb,var(--wallpaper-a) 26%,transparent),transparent 52%),linear-gradient(145deg,color-mix(in srgb,var(--wallpaper-base) 92%,var(--wallpaper-b)),var(--wallpaper-base)); }
+.wallpaper-section-heading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.wallpaper-section-heading h3 { margin-bottom:5px; }
+.wallpaper-section-heading .appearance-hint { margin:0 0 13px; }
+.wallpaper-live-dot { width:12px;height:12px;flex:0 0 12px;border-radius:50%;background:var(--md-primary);box-shadow:0 0 0 6px color-mix(in srgb,var(--md-primary) 16%,transparent); }
+.wallpaper-options { grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.wallpaper-card { position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;min-height:116px;padding:14px;border:1px solid color-mix(in srgb,var(--md-outline-variant) 72%,transparent);border-radius:22px;color:var(--md-on-surface,#fff);background-color:var(--md-surface-2);text-align:left;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease; }
+.wallpaper-card::before,.wallpaper-card::after { content:"";position:absolute;z-index:-1;pointer-events:none;transition:transform .35s ease; }
+.wallpaper-card::before { inset:-35%;background:radial-gradient(ellipse at 28% 30%,color-mix(in srgb,var(--wallpaper-a) 84%,transparent),transparent 40%),radial-gradient(ellipse at 78% 68%,color-mix(in srgb,var(--wallpaper-c) 80%,transparent),transparent 43%);filter:saturate(1.1); }
+.wallpaper-card::after { inset:0;background:linear-gradient(180deg,transparent 15%,color-mix(in srgb,var(--wallpaper-base) 82%,transparent) 100%); }
+.wallpaper-card span,.wallpaper-card small { position:relative;z-index:1; }
+.wallpaper-card span { font-size:13px;font-weight:750;letter-spacing:.01em; }
+.wallpaper-card small { font-size:10px;font-weight:500;color:color-mix(in srgb,var(--md-on-surface) 78%,transparent); }
+.wallpaper-card:hover { transform:translateY(-2px);border-color:var(--md-primary); }
+.wallpaper-card:hover::before { transform:scale(1.12) rotate(5deg); }
+.wallpaper-card.selected { border:2px solid var(--md-primary);padding:13px;box-shadow:0 0 0 3px color-mix(in srgb,var(--md-primary) 14%,transparent); }
+.wallpaper-bloom::before { background:radial-gradient(ellipse at 25% 20%,color-mix(in srgb,var(--wallpaper-d) 90%,transparent),transparent 42%),radial-gradient(ellipse at 75% 70%,color-mix(in srgb,var(--wallpaper-a) 82%,transparent),transparent 43%); }
+.wallpaper-prism::before { background:linear-gradient(135deg,transparent 20%,color-mix(in srgb,var(--wallpaper-a) 75%,transparent) 20% 42%,transparent 42%),linear-gradient(35deg,transparent 40%,color-mix(in srgb,var(--wallpaper-c) 75%,transparent) 40% 64%,transparent 64%),linear-gradient(145deg,var(--wallpaper-base),var(--wallpaper-d)); }
+.wallpaper-fluid::before { background:radial-gradient(ellipse at 5% 55%,var(--wallpaper-c),transparent 54%),radial-gradient(ellipse at 100% 40%,var(--wallpaper-a),transparent 55%),radial-gradient(ellipse at 45% 0%,var(--wallpaper-d),transparent 42%); }
+.wallpaper-horizon::before { background:linear-gradient(180deg,var(--wallpaper-base) 0%,var(--wallpaper-a) 55%,var(--wallpaper-c) 100%); }
+.wallpaper-contour::before { background:repeating-radial-gradient(ellipse at 25% 30%,transparent 0 9px,color-mix(in srgb,var(--wallpaper-a) 80%,transparent) 10px 11px,transparent 12px 20px),linear-gradient(145deg,var(--wallpaper-base),var(--wallpaper-c)); }
+.wallpaper-orbit::before { background:radial-gradient(circle at 24% 25%,var(--wallpaper-a) 0 12%,transparent 12.5%),radial-gradient(circle at 76% 70%,var(--wallpaper-c) 0 20%,transparent 20.5%),radial-gradient(circle at 68% 20%,var(--wallpaper-d) 0 9%,transparent 9.5%),linear-gradient(145deg,var(--wallpaper-base),var(--md-surface-3)); }
+.wallpaper-paper::before { background:radial-gradient(ellipse at 85% 12%,color-mix(in srgb,var(--wallpaper-a) 55%,transparent),transparent 58%),linear-gradient(145deg,var(--md-surface-3),var(--wallpaper-base)); }
+@media(max-width:520px){.wallpaper-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wallpaper-card{min-height:104px;padding:11px;border-radius:18px}.wallpaper-card.selected{padding:10px}.wallpaper-card span{font-size:12px}.wallpaper-card small{font-size:9px}}

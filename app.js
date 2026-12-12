@@ -1524,6 +1524,13 @@ function applyAppearance(settings = getAppearance()) {
   root.style.setProperty('--desktop-base', preset.bg);
   for(const [name,value] of Object.entries(buildMaterialYouScheme(seed,mode)))root.style.setProperty(name,value);
   root.style.setProperty('--accent',buildMaterialYouScheme(seed,mode)['--md-primary']);
+  const [wallHue, wallSat] = hexToHsl(seed);
+  const wallpaperTone = (offset, saturation, lightness) => hslToHex(wallHue + offset, Math.max(18, Math.min(76, wallSat * saturation)), lightness);
+  root.style.setProperty('--wallpaper-a', wallpaperTone(0, .92, mode === 'light' ? 68 : 66));
+  root.style.setProperty('--wallpaper-b', wallpaperTone(42, .78, mode === 'light' ? 78 : 43));
+  root.style.setProperty('--wallpaper-c', wallpaperTone(168, .72, mode === 'light' ? 72 : 42));
+  root.style.setProperty('--wallpaper-d', wallpaperTone(286, .86, mode === 'light' ? 82 : 34));
+  root.style.setProperty('--wallpaper-base', mode === 'light' ? wallpaperTone(18, .22, 96) : wallpaperTone(18, .25, 10));
   const desktop = $('#desktop');
   if (desktop) {
     if (settings.customWallpaper) desktop.style.setProperty('--custom-wallpaper', `url("${settings.customWallpaper}")`);
@@ -1542,11 +1549,15 @@ function renderAppearance(win) {
       <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой цвета интерфейса и фон рабочего стола.</p></div><span class="appearance-preview-mark">✺</span></div>
       <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p])=>`<button type="button" class="theme-swatch ${id===preset?'selected':''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.bg}"><span></span><b>${p.label}</b></button>`).join('')}</div></section>
       <section class="appearance-section material-you-source"><h3>Цвет Material You</h3><label class="material-you-color-row">Основной цвет <input class="theme-seed-control" type="color" value="${/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:((appearancePresets[preset]||appearancePresets.lavender).accent)}"></label><p class="appearance-hint">Цветовые роли интерфейса строятся из одного исходного оттенка отдельно для светлой и тёмной темы.</p></section><section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
-      <section class="appearance-section"><h3>Обои рабочего стола</h3><div class="wallpaper-options">
-        <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Северное сияние</span></button>
-        <button type="button" data-wallpaper="dusk" class="wallpaper-card wallpaper-dusk ${settings.wallpaper==='dusk'?'selected':''}"><span>Сумерки</span></button>
-        <button type="button" data-wallpaper="waves" class="wallpaper-card wallpaper-waves ${settings.wallpaper==='waves'?'selected':''}"><span>Волны</span></button>
-        <button type="button" data-wallpaper="mesh" class="wallpaper-card wallpaper-mesh ${settings.wallpaper==='mesh'?'selected':''}"><span>Мягкая сетка</span></button>
+      <section class="appearance-section wallpaper-section"><div class="wallpaper-section-heading"><div><h3>Обои рабочего стола</h3><p class="appearance-hint">Все обои автоматически подстраиваются под выбранный цвет Material You.</p></div><span class="wallpaper-live-dot" aria-hidden="true"></span></div><div class="wallpaper-options">
+        <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Сияние</span><small>Мягкие переливы</small></button>
+        <button type="button" data-wallpaper="bloom" class="wallpaper-card wallpaper-bloom ${settings.wallpaper==='bloom'?'selected':''}"><span>Цветение</span><small>Размытые цветовые формы</small></button>
+        <button type="button" data-wallpaper="prism" class="wallpaper-card wallpaper-prism ${settings.wallpaper==='prism'?'selected':''}"><span>Призма</span><small>Световые грани</small></button>
+        <button type="button" data-wallpaper="fluid" class="wallpaper-card wallpaper-fluid ${settings.wallpaper==='fluid'?'selected':''}"><span>Жидкость</span><small>Плавные волны</small></button>
+        <button type="button" data-wallpaper="horizon" class="wallpaper-card wallpaper-horizon ${settings.wallpaper==='horizon'?'selected':''}"><span>Горизонт</span><small>Спокойный градиент</small></button>
+        <button type="button" data-wallpaper="contour" class="wallpaper-card wallpaper-contour ${settings.wallpaper==='contour'?'selected':''}"><span>Контуры</span><small>Тонкие линии</small></button>
+        <button type="button" data-wallpaper="orbit" class="wallpaper-card wallpaper-orbit ${settings.wallpaper==='orbit'?'selected':''}"><span>Орбита</span><small>Абстрактные сферы</small></button>
+        <button type="button" data-wallpaper="paper" class="wallpaper-card wallpaper-paper ${settings.wallpaper==='paper'?'selected':''}"><span>Тональная бумага</span><small>Минималистичная текстура</small></button>
       </div>
       <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
