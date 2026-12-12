@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.24.4-beta-build-20261212-25';
+const FRONTEND_BUILD_ID = '1.24.5-beta-build-20261212-26';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -244,6 +244,65 @@ async function prepareChatVideo(file) {
     stream?.getTracks().forEach(track=>track.stop());
     video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url);
   }
+}
+
+function inputDialog({ title = 'Введите значение', message = '', label = 'Значение', placeholder = '', value = '', confirmText = 'Сохранить', maxLength = 120, required = true } = {}) {
+  const layer = $('#dialogLayer');
+  const copy = $('.dialog-copy', layer);
+  const messageNode = $('#dialogMessage');
+  const oldInput = $('.dialog-input-wrap', copy);
+  oldInput?.remove();
+  $('#dialogTitle').textContent = title;
+  messageNode.textContent = message;
+  $('#dialogIcon').textContent = '✎';
+  const inputWrap = document.createElement('label');
+  inputWrap.className = 'dialog-input-wrap';
+  inputWrap.textContent = label;
+  const input = document.createElement('input');
+  input.className = 'dialog-input';
+  input.type = 'text';
+  input.maxLength = maxLength;
+  input.placeholder = placeholder;
+  input.value = value;
+  input.autocomplete = 'off';
+  input.required = required;
+  inputWrap.append(input);
+  copy.append(inputWrap);
+  $('#dialogConfirm').textContent = confirmText;
+  $('#dialogConfirm').classList.remove('danger-button');
+  layer.classList.remove('hidden');
+  const cancelButton = $('#dialogCancel');
+  const confirmButton = $('#dialogConfirm');
+  cancelButton.focus();
+  return new Promise(resolve => {
+    const finish = result => {
+      layer.classList.add('hidden');
+      cancelButton.removeEventListener('click', onCancel);
+      confirmButton.removeEventListener('click', onConfirm);
+      layer.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+      input.removeEventListener('keydown', onInputKeydown);
+      inputWrap.remove();
+      $('#dialogIcon').textContent = '!';
+      confirmButton.classList.add('danger-button');
+      resolve(result);
+    };
+    const onCancel = () => finish(null);
+    const onConfirm = () => {
+      const result = input.value.trim();
+      if (required && !result) { input.focus(); input.setAttribute('aria-invalid', 'true'); return; }
+      finish(result);
+    };
+    const onBackdrop = event => { if (event.target === layer) finish(null); };
+    const onKeydown = event => { if (event.key === 'Escape') finish(null); };
+    const onInputKeydown = event => { if (event.key === 'Enter') { event.preventDefault(); onConfirm(); } };
+    cancelButton.addEventListener('click', onCancel);
+    confirmButton.addEventListener('click', onConfirm);
+    layer.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+    input.addEventListener('keydown', onInputKeydown);
+    requestAnimationFrame(() => { input.focus(); input.select(); });
+  });
 }
 
 function confirmDialog({ title = 'Подтверждение', message = 'Продолжить?', confirmText = 'Подтвердить', danger = true } = {}) {
@@ -887,7 +946,7 @@ function renderChatWindow(win, initial = {}) {
     if (action === 'copy') return copyMessageText(content.textContent);
     if (!messageId || !chatId) return;
     if (action === 'edit') {
-      const next = window.prompt('Изменить сообщение:', content.textContent);
+      const next = await inputDialog({ title: 'Изменить сообщение', message: 'Отредактируй текст и сохрани изменения.', label: 'Текст сообщения', value: content.textContent, maxLength: 4000, confirmText: 'Сохранить' });
       if (next === null || !next.trim() || next.trim() === content.textContent) return;
       try {
         const data = await api(`/api/chats/${encodeURIComponent(chatId)}/messages/${messageId}`, { method: 'PATCH', body: JSON.stringify({ content: next.trim() }) });
@@ -1718,7 +1777,7 @@ function renderPeople(win) {
       if (action === 'copy') return copyMessageText(bubble.textContent);
       if (!id || !row.classList.contains('mine')) return;
       if (action === 'edit') {
-        const next = window.prompt('Изменить сообщение:', bubble.textContent);
+        const next = await inputDialog({ title: 'Изменить сообщение', message: 'Отредактируй текст и сохрани изменения.', label: 'Текст сообщения', value: bubble.textContent, maxLength: 4000, confirmText: 'Сохранить' });
         if (next === null || !next.trim() || next.trim() === bubble.textContent) return;
         try {
           const data = await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`, { method: 'PATCH', body: JSON.stringify({ content: next.trim() }) });
@@ -1986,19 +2045,130 @@ function renderPeople(win) {
   }
 
   async function openRoom(id,roomType='group') {
-    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><div><h2>Комната</h2><p class="muted"></p></div><div class="room-actions"><button class="secondary room-add-member" type="button">＋ Участник</button><button class="secondary room-edit" type="button">✎ Изменить</button></div></div><div class="room-members muted"></div><div class="room-messages people-message-list"></div><div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form></section>';
+    stop(); peer=null;
+    chatPane.innerHTML=`<section class="people-room-chat">
+      <button class="secondary room-back" type="button">← Назад</button>
+      <div class="room-heading">
+        <div class="room-title-wrap"><span class="room-avatar" aria-hidden="true">${roomType==='channel'?'▣':'👥'}</span><div class="room-title-copy"><h2>Комната</h2><p class="muted"></p></div></div>
+        <div class="room-actions"><button class="secondary room-members-toggle" type="button">Участники</button><button class="secondary room-add-member" type="button">＋ Участник</button><button class="secondary room-settings-toggle" type="button">⚙ Настройки</button></div>
+      </div>
+      <section class="room-settings-panel hidden"><div class="room-panel-head"><div><h3>Настройки ${roomType==='channel'?'канала':'группы'}</h3><p class="muted">Информация и управление комнатой</p></div><button class="secondary room-panel-close" type="button" aria-label="Закрыть">×</button></div>
+        <label>Название<input class="room-setting-name" maxlength="48" autocomplete="off"></label>
+        <label>Описание<textarea class="room-setting-description" maxlength="240" rows="3"></textarea></label>
+        <div class="room-settings-actions"><button class="primary room-settings-save" type="button">Сохранить изменения</button><button class="secondary room-settings-cancel" type="button">Отмена</button></div>
+        <div class="room-danger-zone"><p class="muted room-owner-note">Управление участием в комнате</p><button class="secondary room-leave" type="button">Покинуть ${roomType==='channel'?'канал':'группу'}</button><button class="danger-button room-delete hidden" type="button">Удалить ${roomType==='channel'?'канал':'группу'}</button></div>
+      </section>
+      <section class="room-members-panel hidden"><div class="room-panel-head"><div><h3>Участники</h3><p class="muted room-member-count"></p></div><button class="secondary room-panel-close" type="button" aria-label="Закрыть">×</button></div><div class="room-member-list"></div></section>
+      <div class="room-messages people-message-list"></div>
+      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div>
+      <form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form>
+    </section>`;
+    const roomRoot=$('.people-room-chat',chatPane);
     $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
     const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
-    let selectedImageData=null,selectedVideoData=null;
+    const settingsPanel=$('.room-settings-panel',chatPane), membersPanel=$('.room-members-panel',chatPane);
+    let selectedImageData=null,selectedVideoData=null,currentRoomRole='',currentRoomName='',currentRoomDescription='',currentMembers=[];
     const clearSelectedImage=()=>{selectedImageData=null;selectedVideoData=null;imageInput.value='';videoInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
+    const closePanels=()=>{settingsPanel.classList.add('hidden');membersPanel.classList.add('hidden');};
+    const showRoomProfile=async username=>{
+      try{
+        const data=await api(`/api/profile/${encodeURIComponent(username)}`),profile=data.profile;
+        const panel=document.createElement('section');panel.className='room-profile-view';
+        const back=document.createElement('button');back.type='button';back.className='secondary';back.textContent='← Назад в группу';
+        const card=document.createElement('div');card.className='profile-card room-profile-card';
+        const avatar=document.createElement('div');avatar.className='profile-avatar-wrap';
+        if(profile.avatar){const img=document.createElement('img');img.className='profile-avatar-img';img.src=profile.avatar;img.alt='Аватар';avatar.append(img);}else{const fallback=document.createElement('span');fallback.className='profile-avatar-fallback';fallback.textContent=String(profile.displayName||profile.username).slice(0,1).toUpperCase();avatar.append(fallback);}
+        const info=document.createElement('div');const title=document.createElement('b');title.textContent=profile.displayName||profile.username;if(profile.isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent=' ♛ АДМИН';title.append(badge);}const login=document.createElement('small');login.textContent='@'+profile.username;info.append(title,login);
+        if(profile.balance!==undefined&&profile.balance!==null){const balance=document.createElement('p');balance.textContent=`Баланс: ${profile.balance} 🪙`;info.append(balance);}
+        if(profile.badges?.length){const badges=document.createElement('p');badges.className='room-profile-badges';badges.textContent=profile.badges.map(b=>`${b.icon} ${b.title}`).join(' · ');info.append(badges);}
+        card.append(avatar,info);panel.append(back,card);
+        const giftSection=document.createElement('section');giftSection.className='profile-gifts';const giftTitle=document.createElement('h3');giftTitle.textContent='Подарки в профиле';const giftList=document.createElement('div');giftList.className='profile-gift-list';
+        (profile.gifts||[]).forEach(g=>{const item=document.createElement('div');item.className='profile-gift-item';const icon=document.createElement('span');icon.textContent=({rose:'🌹',star:'⭐',teddy:'🧸',crown:'👑',tulip:'🌷',bouquet:'💐',heart:'💝',cake:'🎂',cupcake:'🧁',diamond:'💎',rocket:'🚀',trophy:'🏆',crystal:'🔮'}[g.gift_type]||'🎁');const text=document.createElement('div');const name=document.createElement('b');name.textContent=icon.textContent+' Подарок';const sender=document.createElement('small');sender.textContent=g.sender+(g.caption?' · '+g.caption:'');text.append(name,sender);item.append(text);giftList.append(item);});
+        giftSection.append(giftTitle,giftList);if(!(profile.gifts||[]).length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока подарков нет.';giftSection.append(empty);}panel.append(giftSection);
+        roomRoot.classList.add('hidden');chatPane.append(panel);back.addEventListener('click',()=>{panel.remove();roomRoot.classList.remove('hidden');});
+      }catch(e){showToast(e.message,'error');}
+    };
+    $('.room-members-toggle',chatPane).addEventListener('click',()=>{settingsPanel.classList.add('hidden');membersPanel.classList.toggle('hidden');});
+    $('.room-settings-toggle',chatPane).addEventListener('click',()=>{membersPanel.classList.add('hidden');settingsPanel.classList.toggle('hidden');});
+    $$('.room-panel-close',chatPane).forEach(button=>button.addEventListener('click',closePanels));
+    $('.room-settings-cancel',chatPane).addEventListener('click',closePanels);
+    $('.room-add-member',chatPane).addEventListener('click',async()=>{
+      const username=await inputDialog({title:'Добавить участника',message:'Укажи логин пользователя, которого нужно пригласить.',label:'Логин пользователя',placeholder:'Например, username или @username',maxLength:24,confirmText:'Добавить'});
+      if(!username)return;
+      try{const result=await api(`/api/rooms/${id}/members`,{method:'POST',body:JSON.stringify({username})});showToast(`@${result.username} добавлен(а).`,'success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}
+    });
+    $('.room-settings-save',chatPane).addEventListener('click',async()=>{
+      if(!['owner','admin'].includes(currentRoomRole))return;
+      const name=$('.room-setting-name',chatPane).value.trim(),description=$('.room-setting-description',chatPane).value.trim();
+      if(name.length<2){showToast('Название должно содержать хотя бы 2 символа.','warning');return;}
+      try{await api(`/api/rooms/${id}`,{method:'PUT',body:JSON.stringify({name,description})});showToast('Настройки обновлены.','success');closePanels();await load();}catch(e){showToast(e.message,'error');}
+    });
+    $('.room-leave',chatPane).addEventListener('click',async()=>{
+      if(!await confirmDialog({title:'Покинуть комнату?',message:'Ты больше не будешь видеть сообщения этой комнаты, пока снова не вступишь в неё.',confirmText:'Покинуть',danger:true}))return;
+      try{await api(`/api/rooms/${id}/membership`,{method:'DELETE'});showToast('Ты покинул(а) комнату.','success');openRooms(roomType);}catch(e){showToast(e.message,'error');}
+    });
+    $('.room-delete',chatPane).addEventListener('click',async()=>{
+      if(!await confirmDialog({title:'Удалить комнату?',message:'Комната и её сообщения будут удалены для всех участников. Это действие нельзя отменить.',confirmText:'Удалить',danger:true}))return;
+      try{await api(`/api/rooms/${id}`,{method:'DELETE'});showToast('Комната удалена.','success');openRooms(roomType);}catch(e){showToast(e.message,'error');}
+    });
     imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
     videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{selectedVideoData=await prepareChatVideo(file);videoPreview.src=selectedVideoData;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
     $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
-    $('.room-add-member',chatPane).addEventListener('click',async()=>{const username=window.prompt('Логин пользователя, которого нужно добавить (можно с @):');if(!username?.trim())return;try{const result=await api(`/api/rooms/${id}/members`,{method:'POST',body:JSON.stringify({username:username.trim()})});showToast(`@${result.username} добавлен(а).`,'success');await load();}catch(e){showToast(e.message,'error');}});
-    $('.room-edit',chatPane).addEventListener('click',async()=>{if(!['owner','admin'].includes(currentRoomRole))return;const name=window.prompt('Название группы/канала:',currentRoomName);if(name===null)return;const description=window.prompt('Описание:',currentRoomDescription||'');if(description===null)return;try{await api(`/api/rooms/${id}`,{method:'PUT',body:JSON.stringify({name,description})});showToast('Настройки обновлены.','success');await load();}catch(e){showToast(e.message,'error');}});
-    let currentRoomRole='',currentRoomName='',currentRoomDescription='';
-    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');currentRoomRole=data.myRole;currentRoomName=data.room.name;currentRoomDescription=data.room.description||'';$('.room-add-member',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));$('.room-edit',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));$('.room-members',chatPane).textContent=`Участники (${data.members.length}): `+data.members.map(m=>'@'+m.username+(m.role==='owner'?' · владелец':m.role==='admin'?' · администратор':'')).join(', ');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(m.content||'');if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||['owner','admin'].includes(data.myRole);textarea.disabled=!canPost;imageInput.disabled=!canPost;videoInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
+    const renderMembers=members=>{
+      const holder=$('.room-member-list',chatPane);holder.replaceChildren();$('.room-member-count',chatPane).textContent=`Всего: ${members.length}`;
+      members.forEach(member=>{
+        const item=document.createElement('article');item.className='room-member-item';
+        const avatarButton=document.createElement('button');avatarButton.type='button';avatarButton.className='room-member-avatar';avatarButton.setAttribute('aria-label',`Открыть профиль @${member.username}`);
+        if(member.avatar){const img=document.createElement('img');img.src=member.avatar;img.alt='';avatarButton.append(img);}else avatarButton.textContent=String(member.display_name||member.username).slice(0,1).toUpperCase();
+        avatarButton.addEventListener('click',()=>showRoomProfile(member.username));
+        const info=document.createElement('div');info.className='room-member-info';const name=document.createElement('b');name.textContent=member.display_name||member.username;const login=document.createElement('small');login.textContent='@'+member.username;const role=document.createElement('span');role.className='room-role-label';role.textContent=member.role==='owner'?'Владелец':member.role==='admin'?'Администратор':'Участник';info.append(name,login,role);
+        const controls=document.createElement('div');controls.className='room-member-controls';
+        if(currentRoomRole==='owner'&&member.role!=='owner'){
+          const roleButton=document.createElement('button');roleButton.type='button';roleButton.className='secondary';roleButton.textContent=member.role==='admin'?'Снять админа':'Сделать админом';roleButton.addEventListener('click',async()=>{try{await api(`/api/rooms/${id}/members/${encodeURIComponent(member.username)}/role`,{method:'PATCH',body:JSON.stringify({role:member.role==='admin'?'member':'admin'})});showToast('Роль участника обновлена.','success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}});controls.append(roleButton);
+        }
+        if(['owner','admin'].includes(currentRoomRole)&&member.role!=='owner'&&(currentRoomRole==='owner'||member.role==='member')){
+          const remove=document.createElement('button');remove.type='button';remove.className='secondary room-member-remove';remove.textContent='Убрать';remove.addEventListener('click',async()=>{if(!await confirmDialog({title:'Убрать участника?',message:`@${member.username} больше не сможет читать сообщения комнаты.`,confirmText:'Убрать',danger:true}))return;try{await api(`/api/rooms/${id}/members/${encodeURIComponent(member.username)}`,{method:'DELETE'});showToast(`@${member.username} удалён(а) из комнаты.`,'success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}});controls.append(remove);
+        }
+        item.append(avatarButton,info,controls);holder.append(item);
+      });
+    };
+    const load=async()=>{
+      try{
+        const data=await api(`/api/rooms/${id}/messages`);currentRoomRole=data.myRole;currentRoomName=data.room.name;currentRoomDescription=data.room.description||'';currentMembers=data.members||[];
+        $('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description||(data.room.room_type==='channel'?'Канал':'Группа');
+        $('.room-members-toggle',chatPane).textContent=`Участники · ${data.members.length}`;
+        $('.room-add-member',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));
+        $('.room-settings-toggle',chatPane).classList.toggle('hidden',!['owner','admin','member'].includes(data.myRole));
+        $('.room-settings-save',chatPane).disabled=!['owner','admin'].includes(data.myRole);
+        if(settingsPanel.classList.contains('hidden')){$('.room-setting-name',chatPane).value=data.room.name;$('.room-setting-description',chatPane).value=data.room.description||'';}
+        $('.room-setting-name',chatPane).disabled=!['owner','admin'].includes(data.myRole);$('.room-setting-description',chatPane).disabled=!['owner','admin'].includes(data.myRole);
+        $('.room-delete',chatPane).classList.toggle('hidden',data.myRole!=='owner');$('.room-leave',chatPane).classList.toggle('hidden',data.myRole==='owner');
+        $('.room-owner-note',chatPane).textContent=data.myRole==='owner'?'Ты владелец: можешь назначать администраторов и удалять комнату.':data.myRole==='admin'?'Ты администратор: можешь приглашать и удалять обычных участников.':'Ты участник: можешь покинуть комнату.';
+        renderMembers(data.members||[]);
+        const roomMemberMap=new Map((data.members||[]).map(member=>[member.username.toLowerCase(),member]));
+        const keepScroll=list.scrollHeight-list.scrollTop-list.clientHeight<120;
+        list.replaceChildren();
+        data.messages.forEach(m=>{
+          const senderProfile=roomMemberMap.get(String(m.sender||'').toLowerCase())||{};
+          const row=document.createElement('article');row.className='room-message-row';
+          const avatar=document.createElement('button');avatar.type='button';avatar.className='room-message-avatar';avatar.setAttribute('aria-label',`Открыть профиль @${m.sender}`);
+          if(senderProfile.avatar){const img=document.createElement('img');img.src=senderProfile.avatar;img.alt='';img.loading='lazy';avatar.append(img);}else avatar.textContent=String(senderProfile.display_name||m.sender||'?').slice(0,1).toUpperCase();
+          avatar.addEventListener('click',()=>showRoomProfile(m.sender));
+          const body=document.createElement('div');body.className='room-message-body';
+          const bubble=document.createElement('div');bubble.className='people-bubble';
+          const author=document.createElement('button');author.type='button';author.className='room-message-author';author.textContent=senderProfile.display_name||m.sender;author.addEventListener('click',()=>showRoomProfile(m.sender));
+          bubble.append(author);
+          if(m.content){const text=document.createElement('div');text.className='room-message-text';text.innerHTML=renderMarkdown(m.content);bubble.append(text);}
+          if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}
+          if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}
+          const meta=document.createElement('small');meta.className='room-message-time';const date=new Date(String(m.created_at).replace(' ','T')+'Z');meta.textContent=Number.isNaN(date.getTime())?'':date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          body.append(bubble,meta);row.append(avatar,body);list.append(row);
+        });
+        const canPost=data.room.room_type==='group'||['owner','admin'].includes(data.myRole);textarea.disabled=!canPost;imageInput.disabled=!canPost;videoInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';
+        if(keepScroll)list.scrollTop=list.scrollHeight;
+      }catch(e){list.textContent=e.message;}
+    };
     form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content,imageData,videoData})});textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}});
     await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
   }
@@ -2583,7 +2753,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.24.4 beta — SSYouTube link helper + SaveFrom + серверные музыкальные API Spotify и SoundCloud</span></div>
+        <div><strong>Версия</strong><span>v1.24.5 beta — группы, управление участниками, профили в сообщениях и встроенные окна</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
