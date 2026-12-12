@@ -26,6 +26,24 @@ const providers = {
   custom: { name: 'Универсальный API', model: 'gpt-4o-mini', hint: 'API-ключ', url: '' }
 };
 
+// Remember the last used provider/model separately for each signed-in account.
+function lastChatConfigKey() {
+  const username = String(currentUser?.username || 'default').trim().toLowerCase();
+  return `ai2000.lastChatConfig.${encodeURIComponent(username)}`;
+}
+function getLastChatConfig() {
+  try {
+    const value = JSON.parse(localStorage.getItem(lastChatConfigKey()) || 'null');
+    if (!value || !providers[value.provider] || typeof value.model !== 'string') return null;
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(value.model)) return null;
+    return { provider: value.provider, model: value.model };
+  } catch { return null; }
+}
+function rememberLastChatConfig(provider, model) {
+  if (!providers[provider] || typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(model)) return;
+  try { localStorage.setItem(lastChatConfigKey(), JSON.stringify({ provider, model })); } catch { /* Storage may be disabled by the browser. */ }
+}
+
 let authMode = 'login';
 let currentUser = null;
 let keyStatus = {};
@@ -150,9 +168,13 @@ async function showDesktop() {
   try {
     await Promise.all([refreshKeys(), refreshChats()]);
     addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
+    // The workspace opens empty. A chat is opened only when an explicit
+    // notification/deep link includes ?chat=<id>.
     const requestedChat = new URLSearchParams(location.search).get('chat');
-    openWindow('chat', requestedChat ? { id: requestedChat } : {});
-    if (requestedChat) history.replaceState({}, '', location.pathname + location.hash);
+    if (requestedChat) {
+      openWindow('chat', { id: requestedChat });
+      history.replaceState({}, '', location.pathname + location.hash);
+    }
     registerServiceWorkerSilently();
     tickClock();
     if (!Object.values(keyStatus).some(Boolean)) {
@@ -388,8 +410,11 @@ function renderChatWindow(win, initial = {}) {
   const sendButton = $('.send', body);
   const stopButton = $('.stop-generation', body);
   let chatId = initial.id || null;
-  let currentProvider = initial.provider || 'deepseek';
-  let currentModel = initial.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
+  const rememberedConfig = getLastChatConfig();
+  let currentProvider = initial.provider || rememberedConfig?.provider || 'deepseek';
+  let currentModel = initial.model || (rememberedConfig?.provider === currentProvider
+    ? rememberedConfig.model
+    : (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model));
   let busy = false;
   let generationController = null;
   let activeClientId = null;
@@ -419,6 +444,7 @@ function renderChatWindow(win, initial = {}) {
     }
     currentProvider = nextProvider;
     currentModel = nextModel;
+    rememberLastChatConfig(currentProvider, currentModel);
     return true;
   }
 
@@ -428,6 +454,7 @@ function renderChatWindow(win, initial = {}) {
       if (!result.chat || result.chat.id !== chatId) throw new Error('Сервер не вернул выбранный диалог.');
       currentProvider = result.chat.provider;
       currentModel = result.chat.model;
+      rememberLastChatConfig(currentProvider, currentModel);
       providerSelect.value = currentProvider;
       modelInput.value = currentModel;
       messages.replaceChildren();
@@ -1059,7 +1086,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>1.9.0 — Workspace и музыка</span></div>
+        <div><strong>Версия</strong><span>1.9.3 — Улучшения рабочего стола</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

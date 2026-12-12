@@ -795,3 +795,14 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .notifications-actions { display:flex; flex-wrap:wrap; gap:9px; }
 .notifications-note { margin-top:16px; }
 @media (prefers-reduced-motion: reduce) { .message,.stream-fragment,#windows .window.is-entering { animation:none!important; } }
+
+
+/* v1.9.3 — show the version in the top center and only the clock in the tray, including phones */
+@media (max-width: 760px) {
+  .desktop-topline .topline-center {
+    display: flex; position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); white-space: nowrap;
+    font-size: 10px; pointer-events: none;
+  }
+  .taskbar .tray { display: flex; flex: 0 0 auto; padding-inline: 4px; font-size: 10px; }
+}
