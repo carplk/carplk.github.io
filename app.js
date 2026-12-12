@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.24.5-beta-build-20261212-26';
+const FRONTEND_BUILD_ID = '1.24.7-beta-build-20261212-27';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -123,6 +123,84 @@ function addLog() {}
 // Check once on page load; no polling.
 void checkFrontendBuildVersion();
 
+function apiWithProgress(url, body, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', apiUrl(url));
+    xhr.withCredentials = !API_BASE;
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    if (API_BASE && getStoredApiToken()) xhr.setRequestHeader('Authorization', `Bearer ${getStoredApiToken()}`);
+    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100)); };
+    xhr.onerror = () => reject(new Error('Не удалось отправить файл. Проверь подключение.'));
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+      if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data.error || `Ошибка сервера (${xhr.status})`));
+      else resolve(data);
+    };
+    xhr.send(JSON.stringify(body));
+  });
+}
+
+function ensureMediaProgress(form) {
+  let wrap = $('.media-transfer-progress', form);
+  if (!wrap) {
+    wrap = document.createElement('div'); wrap.className = 'media-transfer-progress hidden';
+    wrap.innerHTML = '<div class="media-transfer-label">Подготовка файла…</div><div class="media-transfer-track"><span></span></div>';
+    form.prepend(wrap);
+  }
+  return wrap;
+}
+function setMediaProgress(form, label, value = null) {
+  const wrap = ensureMediaProgress(form), bar = $('.media-transfer-track span', wrap);
+  wrap.classList.remove('hidden'); $('.media-transfer-label', wrap).textContent = label;
+  wrap.classList.toggle('is-indeterminate', value === null);
+  if (value !== null) bar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+}
+function hideMediaProgress(form) { $('.media-transfer-progress', form)?.classList.add('hidden'); }
+
+function openMediaViewer(src, alt = 'Изображение') {
+  let layer = $('#mediaViewer');
+  if (!layer) {
+    layer = document.createElement('div'); layer.id = 'mediaViewer'; layer.className = 'media-viewer hidden';
+    layer.innerHTML = '<button type="button" class="media-viewer-close" aria-label="Закрыть">×</button><img alt="">';
+    document.body.append(layer);
+    layer.addEventListener('click', e => { if (e.target === layer || e.target.closest('.media-viewer-close')) layer.classList.add('hidden'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') layer.classList.add('hidden'); });
+  }
+  $('img', layer).src = src; $('img', layer).alt = alt; layer.classList.remove('hidden');
+}
+
+const mediaCache = new Map();
+function addLazyMedia(container, kind, endpoint, label = '') {
+  const wrap = document.createElement('div'); wrap.className = `chat-media-placeholder ${kind}-placeholder`;
+  const icon = document.createElement('span'); icon.className = 'chat-media-placeholder-icon'; icon.textContent = kind === 'video' ? '▶' : '▧';
+  const title = document.createElement('span'); title.textContent = kind === 'video' ? 'Видео' : 'Фото';
+  const state = document.createElement('small'); state.textContent = 'Медиа загружается по мере прокрутки';
+  wrap.append(icon, title, state); container.append(wrap);
+  let started = false;
+  const load = async () => {
+    if (started) return; started = true; state.textContent = 'Загружаю…'; wrap.classList.add('is-loading');
+    try {
+      const data = mediaCache.has(endpoint) ? {mediaData:mediaCache.get(endpoint)} : await api(endpoint); const src = data.mediaData; if (src) { mediaCache.set(endpoint, src); if (mediaCache.size > 12) mediaCache.delete(mediaCache.keys().next().value); }
+      if (!src) throw new Error('Файл недоступен.');
+      wrap.replaceChildren(); wrap.classList.remove('is-loading');
+      if (kind === 'image') {
+        const image = document.createElement('img'); image.className = 'chat-attachment-image'; image.src = src; image.alt = label || 'Изображение в сообщении'; image.loading = 'lazy';
+        image.addEventListener('click', () => openMediaViewer(src, image.alt)); wrap.append(image);
+      } else {
+        const video = document.createElement('video'); video.className = 'chat-attachment-video'; video.src = src; video.controls = true; video.preload = 'metadata'; video.playsInline = true; wrap.append(video);
+      }
+      const actions = document.createElement('div'); actions.className = 'chat-media-actions';
+      const download = document.createElement('a'); download.className = 'chat-media-download'; download.href = src; const mime = (src.match(/^data:([^;,]+)/)||[])[1] || ''; const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('png') ? 'png' : mime.includes('mp4') ? 'mp4' : mime.includes('quicktime') ? 'mov' : kind === 'image' ? 'webp' : 'webm'; download.download = `${kind}-${Date.now()}.${ext}`; download.textContent = '↓ Скачать'; actions.append(download); wrap.append(actions);
+    } catch (error) { started = false; wrap.classList.remove('is-loading'); state.textContent = 'Не удалось загрузить. Нажми, чтобы повторить.'; }
+  };
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); load(); } }, { rootMargin: '180px' }); observer.observe(wrap);
+  } else load();
+  wrap.addEventListener('click', load);
+  return wrap;
+}
+
 async function api(url, options = {}) {
   const response = await fetch(apiUrl(url), {
     cache: 'no-store',
@@ -150,7 +228,7 @@ function showToast(message, type = 'info') {
 
 async function prepareChatImage(file) {
   if (!file || !/^image\/(png|jpeg|webp)$/i.test(file.type)) throw new Error('Выбери изображение PNG, JPEG или WebP.');
-  if (file.size > 12 * 1024 * 1024) throw new Error('Исходное изображение должно быть меньше 12 МБ.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Исходное изображение должно быть меньше 10 МБ.');
   let image;
   let bitmap = null;
   let objectUrl = null;
@@ -171,8 +249,8 @@ async function prepareChatImage(file) {
     const sourceHeight = image.height || image.naturalHeight;
     if (!sourceWidth || !sourceHeight) throw new Error('Не удалось прочитать изображение.');
     const canvas = document.createElement('canvas');
-    const sizes = [1440, 1200, 1000, 800];
-    const qualities = [0.82, 0.74, 0.66, 0.58];
+    const sizes = [1280, 1040, 840, 680];
+    const qualities = [0.72, 0.64, 0.56, 0.48];
     let blob = null;
     for (const maxEdge of sizes) {
       const scale = Math.min(1, maxEdge / Math.max(sourceWidth, sourceHeight));
@@ -185,13 +263,13 @@ async function prepareChatImage(file) {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       for (const quality of qualities) {
         blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
-        if (blob && blob.size <= 1_650_000) break;
+        if (blob && blob.size <= 900_000) break;
         blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-        if (blob && blob.size <= 1_650_000) break;
+        if (blob && blob.size <= 900_000) break;
       }
-      if (blob && blob.size <= 1_650_000) break;
+      if (blob && blob.size <= 900_000) break;
     }
-    if (!blob || blob.size > 1_700_000) throw new Error('Не удалось достаточно сжать изображение. Выбери файл поменьше.');
+    if (!blob || blob.size > 1_100_000) throw new Error('Не удалось достаточно сжать изображение. Выбери файл поменьше.');
     return await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -210,40 +288,37 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-async function prepareChatVideo(file) {
+async function prepareChatVideo(file, onProgress = () => {}) {
   if (!file || !file.type.startsWith('video/')) throw new Error('Выбери видеофайл.');
-  if (file.size > 100 * 1024 * 1024) throw new Error('Исходное видео должно быть меньше 100 МБ.');
+  if (file.size > 80 * 1024 * 1024) throw new Error('Исходное видео должно быть меньше 80 МБ.');
   const captureMethod = HTMLVideoElement.prototype.captureStream || HTMLVideoElement.prototype.mozCaptureStream;
-  if (!('MediaRecorder' in window) || !captureMethod) throw new Error('Сжатие видео не поддерживается этим браузером. Попробуй Chrome или Edge.');
-  const url = URL.createObjectURL(file);
-  const video = document.createElement('video');
-  let stream = null, recorder = null;
+  if (!('MediaRecorder' in window) || !captureMethod || !HTMLCanvasElement.prototype.captureStream) throw new Error('Сжатие видео не поддерживается этим браузером. Попробуй Chrome или Edge.');
+  const url = URL.createObjectURL(file), video = document.createElement('video');
+  let sourceStream = null, outputStream = null, recorder = null, raf = 0;
   video.muted = true; video.playsInline = true; video.preload = 'metadata';
   try {
     const metadata = new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Не удалось открыть видео.')),{once:true});});
-    video.src = url;
-    await metadata;
+    video.src = url; await metadata;
     if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 60) throw new Error('Длительность видео — не более 60 секунд.');
-    const sourceStream = captureMethod.call(video);
-    const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas'); canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2); canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
+    const ctx = canvas.getContext('2d', { alpha:false }); if (!ctx) throw new Error('Не удалось подготовить видео.');
+    const canvasStream = canvas.captureStream(18); sourceStream = captureMethod.call(video);
+    outputStream = new MediaStream([...canvasStream.getVideoTracks(), ...sourceStream.getAudioTracks()]);
+    const mimeType = ['video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
     if (!mimeType) throw new Error('Браузер не поддерживает сжатие видео WebM.');
-    stream = sourceStream;
-    recorder = new MediaRecorder(stream,{mimeType,videoBitsPerSecond:650000,audioBitsPerSecond:96000});
+    recorder = new MediaRecorder(outputStream,{mimeType,videoBitsPerSecond:260000,audioBitsPerSecond:48000});
     const chunks=[];
     const finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=()=>reject(new Error('Не удалось сжать видео.'));recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));});
-    const playbackFinished=new Promise(resolve=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',resolve,{once:true});});
-    recorder.start(250);
-    await video.play();
-    await playbackFinished;
-    if (recorder.state!=='inactive') recorder.stop();
+    const draw=()=>{if(video.paused||video.ended)return;ctx.drawImage(video,0,0,canvas.width,canvas.height);onProgress(Math.min(94,Math.round(video.currentTime/video.duration*94)));raf=requestAnimationFrame(draw);};
+    recorder.start(300); await video.play(); draw();
+    await new Promise(resolve=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',resolve,{once:true});});
+    cancelAnimationFrame(raf); if(recorder.state!=='inactive')recorder.stop();
     const blob=await finished;
-    if (!blob.size || blob.size > 7*1024*1024) throw new Error('После сжатия видео должно быть не больше 7 МБ. Выбери более короткое видео.');
+    if(!blob.size||blob.size>3.8*1024*1024)throw new Error('После сжатия видео должно быть не больше 3,8 МБ. Выбери более короткое видео.');
+    onProgress(100);
     return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Не удалось прочитать сжатое видео.'));reader.readAsDataURL(blob);});
-  } finally {
-    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch {} }
-    stream?.getTracks().forEach(track=>track.stop());
-    video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url);
-  }
+  } finally { cancelAnimationFrame(raf); if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}} outputStream?.getTracks().forEach(t=>t.stop());sourceStream?.getTracks().forEach(t=>t.stop());video.pause();video.removeAttribute('src');URL.revokeObjectURL(url); }
 }
 
 function inputDialog({ title = 'Введите значение', message = '', label = 'Значение', placeholder = '', value = '', confirmText = 'Сохранить', maxLength = 120, required = true } = {}) {
@@ -590,7 +665,7 @@ function renderMarkdown(source) {
 
 function createMessage(messagesElement, role, content, providerId, options = {}) {
   const message = document.createElement('article');
-  message.className = `message ${role}`;
+  message.className = `message ${role}${options.animate ? ' is-new-message' : ''}`;
   if (options.id != null) message.dataset.messageId = String(options.id);
   const who = document.createElement('div');
   who.className = 'who';
@@ -858,12 +933,12 @@ function renderChatWindow(win, initial = {}) {
       });
       await readEventStream(response, (event, data) => {
         if (event === 'user') {
-          if (!userNode) userNode = createMessage(messages, 'user', data.message.content, currentProvider, { id: data.message.id, actions: { editable: true, deletable: true } });
+          if (!userNode) userNode = createMessage(messages, 'user', data.message.content, currentProvider, { id: data.message.id, animate: true, actions: { editable: true, deletable: true } });
         } else if (event === 'status') {
           status.textContent = data.text || 'ИИ работает…';
         } else if (event === 'delta') {
           if (!assistantNode) {
-            assistantNode = createMessage(messages, 'assistant', '', currentProvider);
+            assistantNode = createMessage(messages, 'assistant', '', currentProvider, { animate: true });
             assistantNode.classList.add('is-streaming');
           }
           const fragment = document.createElement('span');
@@ -873,7 +948,7 @@ function renderChatWindow(win, initial = {}) {
           messages.scrollTop = messages.scrollHeight;
           status.textContent = 'ИИ печатает ответ…';
         } else if (event === 'done') {
-          if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider);
+          if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider, { animate: true });
           assistantNode.dataset.messageId = String(data.message.id);
           $('.content', assistantNode).innerHTML = renderMarkdown(data.message.content);
           assistantNode.classList.remove('is-streaming');
@@ -891,7 +966,7 @@ function renderChatWindow(win, initial = {}) {
           assistantNode?.classList.remove('is-streaming');
           gotError = true;
           status.textContent = `Ошибка: ${data.error || 'Не удалось получить ответ.'}`;
-          createMessage(messages, 'assistant error-message', status.textContent, currentProvider);
+          createMessage(messages, 'assistant error-message', status.textContent, currentProvider, { animate: true });
         }
       });
       if (!gotError) {
@@ -908,7 +983,7 @@ function renderChatWindow(win, initial = {}) {
         status.textContent = 'Генерация остановлена.';
       } else {
         addLog('error', `Ошибка запроса к ${providers[currentProvider].name}: ${error.message}`);
-        createMessage(messages, 'assistant error-message', `Не удалось получить ответ: ${error.message}`, currentProvider);
+        createMessage(messages, 'assistant error-message', `Не удалось получить ответ: ${error.message}`, currentProvider, { animate: true });
         status.textContent = 'Произошла ошибка. Проверь API-ключ, ID модели и баланс провайдера.';
       }
     } finally {
@@ -1271,6 +1346,8 @@ function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
 }
 function applyAppearance(settings = getAppearance()) {
+  document.documentElement.style.setProperty('--ui-scale', String((Number(settings.uiScale)||100)/100));
+  document.documentElement.style.setProperty('--message-scale', String((Number(settings.messageScale)||100)/100));
   const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
   document.documentElement.dataset.theme = settings.mode || 'dark';
   document.documentElement.style.setProperty('--accent', preset.accent);
@@ -1303,11 +1380,15 @@ function renderAppearance(win) {
       </div>
       <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
+      <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${Number(settings.uiScale)||100}"><output class="ui-scale-value">${Number(settings.uiScale)||100}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${Number(settings.messageScale)||100}"><output class="message-scale-value">${Number(settings.messageScale)||100}%</output></label><p class="appearance-hint">Масштаб сохраняется в этом браузере и применяется ко всем окнам.</p></section>
     </div>`;
   const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); api('/api/profile',{method:'PUT',body:JSON.stringify({appearance:next})}).catch(e=>showToast('Не удалось сохранить тему в аккаунте: '+e.message,'warning')); };
   $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ save({preset:btn.dataset.preset}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
   $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
   $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  const applyScales=()=>{const ui=Number($('.ui-scale-control',body)?.value||100),msg=Number($('.message-scale-control',body)?.value||100);document.documentElement.style.setProperty('--ui-scale',String(ui/100));document.documentElement.style.setProperty('--message-scale',String(msg/100));$('.ui-scale-value',body).textContent=ui+'%';$('.message-scale-value',body).textContent=msg+'%';};
+  const persistScales=()=>save({uiScale:Number($('.ui-scale-control',body).value),messageScale:Number($('.message-scale-control',body).value)});
+  $('.ui-scale-control',body)?.addEventListener('input',applyScales);$('.message-scale-control',body)?.addEventListener('input',applyScales);$('.ui-scale-control',body)?.addEventListener('change',persistScales);$('.message-scale-control',body)?.addEventListener('change',persistScales);
   $('.custom-wallpaper-input',body).addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showToast('Файл обоев должен быть меньше 2 МБ.','warning');return;}const reader=new FileReader();reader.onload=()=>{save({customWallpaper:reader.result});showToast('Свои обои применены.','success');};reader.readAsDataURL(file);});
   $('.reset-wallpaper',body).addEventListener('click',()=>{save({customWallpaper:null,wallpaper:'aurora'});showToast('Обои сброшены.');});
 }
@@ -1467,41 +1548,30 @@ function renderPeople(win) {
     }
   }
 
-  function appendMessage(item) {
+  function appendMessage(item, animate = false) {
     const list = $('.people-message-list', chatPane);
     if (!list) return null;
     const existing = list.querySelector(`[data-timeline-key="message:${item.id}"]`);
     if (existing) {
       const bubble = $('.people-bubble', existing);
+      const mediaNodes = [...bubble.querySelectorAll('.chat-media-placeholder')];
       bubble.innerHTML = renderMarkdown(item.content || '');
-      if (item.image_data && !bubble.querySelector('.chat-attachment-image')) {
-        const image = document.createElement('img');
-        image.className = 'chat-attachment-image'; image.src = item.image_data;
-        image.alt = 'Изображение в сообщении'; image.loading = 'lazy'; bubble.append(image);
-      }
-      if (item.video_data && !bubble.querySelector('.chat-attachment-video')) { const video=document.createElement('video'); video.className='chat-attachment-video'; video.src=item.video_data; video.controls=true; video.preload='metadata'; video.playsInline=true; bubble.append(video); }
+      mediaNodes.forEach(node => bubble.append(node));
+      if ((item.has_image || item.image_data) && !bubble.querySelector('.image-placeholder')) addLazyMedia(bubble, 'image', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/image`);
+      if ((item.has_video || item.video_data) && !bubble.querySelector('.video-placeholder')) addLazyMedia(bubble, 'video', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/video`);
       lastId = Math.max(lastId, Number(item.id) || 0);
       return existing;
     }
     const own = Number(item.sender_id) === Number(currentUser?.id) || item.sender === currentUser?.username;
     const row = document.createElement('div');
-    row.className = `people-message ${own ? 'mine' : ''}`;
+    row.className = `people-message ${own ? 'mine' : ''}${animate ? ' is-new-message' : ''}`;
     row.dataset.messageId = String(item.id);
     row.dataset.timelineKey = `message:${item.id}`;
     const bubble = document.createElement('div');
     bubble.className = 'people-bubble';
     bubble.innerHTML = renderMarkdown(item.content || '');
-    if (item.image_data) {
-      const image = document.createElement('img');
-      image.className = 'chat-attachment-image';
-      image.src = item.image_data;
-      image.alt = 'Изображение в сообщении';
-      image.loading = 'lazy';
-      bubble.append(image);
-    }
-    if (item.video_data) {
-      const video=document.createElement('video'); video.className='chat-attachment-video'; video.src=item.video_data; video.controls=true; video.preload='metadata'; video.playsInline=true; bubble.append(video);
-    }
+    if (item.has_image || item.image_data) addLazyMedia(bubble, 'image', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/image`);
+    if (item.has_video || item.video_data) addLazyMedia(bubble, 'video', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/video`);
     const meta = document.createElement('small');
     meta.textContent = `${own ? 'Вы' : item.sender}${item.sender_is_admin ? ' ♛ АДМИН' : ''} · ${new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     row.append(bubble, meta);
@@ -1613,7 +1683,7 @@ function renderPeople(win) {
         const key = `${item.timelineType}:${item.id}`;
         received.add(key);
         if (item.timelineType === 'gift') appendGift(item);
-        else appendMessage(item);
+        else appendMessage(item, !initial && !list.querySelector(`[data-timeline-key="message:${item.id}"]`));
       }
       for (const row of [...list.querySelectorAll('[data-timeline-key]')]) {
         if (!received.has(row.dataset.timelineKey)) row.remove();
@@ -1812,15 +1882,15 @@ function renderPeople(win) {
     };
     imageInput.addEventListener('change', async () => {
       const file = imageInput.files?.[0]; if (!file) return;
-      const attachButton = $('.chat-image-attach', form); attachButton.classList.add('loading');
+      const attachButton = $('.chat-image-attach', form); attachButton.classList.add('loading'); setMediaProgress(form, 'Сжимаю фото…', null);
       try {
         selectedImageData = await prepareChatImage(file);
         $('img', imagePreview).src = selectedImageData;
-        imagePreview.classList.remove('hidden');
+        imagePreview.classList.remove('hidden'); setMediaProgress(form, 'Фото готово', 100);
       } catch (error) { clearSelectedImage(); showToast(error.message, 'warning'); }
-      finally { attachButton.classList.remove('loading'); }
+      finally { attachButton.classList.remove('loading'); setTimeout(()=>hideMediaProgress(form),900); }
     });
-    videoInput.addEventListener('change', async () => { const file=videoInput.files?.[0]; if(!file)return; const attachButton=videoInput.closest('.chat-image-attach'); attachButton.classList.add('loading'); try { selectedVideoData=await prepareChatVideo(file); videoPreview.src=selectedVideoData; videoPreview.classList.remove('hidden'); imagePreview.classList.remove('hidden'); } catch(error) { clearSelectedImage(); showToast(error.message,'warning'); } finally { attachButton.classList.remove('loading'); } });
+    videoInput.addEventListener('change', async () => { const file=videoInput.files?.[0]; if(!file)return; const attachButton=videoInput.closest('.chat-image-attach'); attachButton.classList.add('loading'); setMediaProgress(form,'Сжимаю видео…',null); try { selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p)); videoPreview.src=selectedVideoData; videoPreview.classList.remove('hidden'); imagePreview.classList.remove('hidden'); } catch(error) { clearSelectedImage(); showToast(error.message,'warning'); } finally { attachButton.classList.remove('loading'); setTimeout(()=>hideMediaProgress(form),900); } });
     $('.chat-image-remove', imagePreview).addEventListener('click', clearSelectedImage);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -1833,7 +1903,7 @@ function renderPeople(win) {
       pendingSend = sendRecord;
       field.disabled = true;
       try {
-        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, imageData, videoData, clientId }) });
+        setMediaProgress(form, 'Отправляю…', 0); const data = await apiWithProgress(`/api/people/messages/${encodeURIComponent(destination)}`, { content, imageData, videoData, clientId }, p=>setMediaProgress(form, `Отправка: ${p}%`, p));
         if (pendingSend === sendRecord) pendingSend = null;
         field.value = ''; clearSelectedImage();
         if (data.requestPending) {
@@ -1848,7 +1918,7 @@ function renderPeople(win) {
         }
         await drawConversations();
       } catch (error) { showToast(error.message, 'error'); }
-      finally { field.disabled = false; field.focus(); }
+      finally { hideMediaProgress(form); field.disabled = false; field.focus(); }
     });
     field.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
@@ -2008,11 +2078,11 @@ function renderPeople(win) {
     const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), videoInput=$('.favorites-video-input',form), preview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
     let imageData=null,videoData=null, loading=false;
     const clearImage=()=>{imageData=null;videoData=null;input.value='';videoInput.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
-    input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;try{imageData=await prepareChatImage(file);$('img',preview).src=imageData;preview.classList.remove('hidden');}catch(e){clearImage();showToast(e.message,'warning');}});
-    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{videoData=await prepareChatVideo(file);videoPreview.src=videoData;videoPreview.classList.remove('hidden');preview.classList.remove('hidden');}catch(e){clearImage();showToast(e.message,'warning');}});
+    input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;try{setMediaProgress(form,'Сжимаю фото…',null);imageData=await prepareChatImage(file);$('img',preview).src=imageData;preview.classList.remove('hidden');setMediaProgress(form,'Фото готово',100);setTimeout(()=>hideMediaProgress(form),900);}catch(e){clearImage();showToast(e.message,'warning');}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{setMediaProgress(form,'Сжимаю видео…',null);videoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));videoPreview.src=videoData;videoPreview.classList.remove('hidden');preview.classList.remove('hidden');setTimeout(()=>hideMediaProgress(form),900);}catch(e){clearImage();showToast(e.message,'warning');}});
     $('.chat-image-remove',preview).addEventListener('click',clearImage);
-    const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Сохранённое изображение';image.loading='lazy';bubble.append(image);}if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData,videoAttachment=videoData;if(!content&&!attachment&&!videoAttachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{await api('/api/saved-messages',{method:'POST',body:JSON.stringify({content,imageData:attachment,videoData:videoAttachment})});field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{submit.disabled=false;}});
+    const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.has_image||m.image_data)addLazyMedia(bubble,'image',`/api/saved-messages/${m.id}/media/image`,'Сохранённое изображение');if(m.has_video||m.video_data)addLazyMedia(bubble,'video',`/api/saved-messages/${m.id}/media/video`);const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData,videoAttachment=videoData;if(!content&&!attachment&&!videoAttachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{setMediaProgress(form,'Отправляю…',0);await apiWithProgress('/api/saved-messages',{content,imageData:attachment,videoData:videoAttachment},p=>setMediaProgress(form,`Отправка: ${p}%`,p));field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{hideMediaProgress(form);submit.disabled=false;}});
     field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
     await draw();poll=setInterval(()=>{if(!win.isConnected||peer!=='__favorites__'){stop();return;}draw();},3000);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);
   }
@@ -2069,6 +2139,7 @@ function renderPeople(win) {
     const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
     const settingsPanel=$('.room-settings-panel',chatPane), membersPanel=$('.room-members-panel',chatPane);
     let selectedImageData=null,selectedVideoData=null,currentRoomRole='',currentRoomName='',currentRoomDescription='',currentMembers=[];
+    let roomHasLoaded=false;
     const clearSelectedImage=()=>{selectedImageData=null;selectedVideoData=null;imageInput.value='';videoInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
     const closePanels=()=>{settingsPanel.classList.add('hidden');membersPanel.classList.add('hidden');};
     const showRoomProfile=async username=>{
@@ -2112,9 +2183,6 @@ function renderPeople(win) {
       if(!await confirmDialog({title:'Удалить комнату?',message:'Комната и её сообщения будут удалены для всех участников. Это действие нельзя отменить.',confirmText:'Удалить',danger:true}))return;
       try{await api(`/api/rooms/${id}`,{method:'DELETE'});showToast('Комната удалена.','success');openRooms(roomType);}catch(e){showToast(e.message,'error');}
     });
-    imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
-    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{selectedVideoData=await prepareChatVideo(file);videoPreview.src=selectedVideoData;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
-    $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
     const renderMembers=members=>{
       const holder=$('.room-member-list',chatPane);holder.replaceChildren();$('.room-member-count',chatPane).textContent=`Всего: ${members.length}`;
       members.forEach(member=>{
@@ -2147,11 +2215,13 @@ function renderPeople(win) {
         $('.room-owner-note',chatPane).textContent=data.myRole==='owner'?'Ты владелец: можешь назначать администраторов и удалять комнату.':data.myRole==='admin'?'Ты администратор: можешь приглашать и удалять обычных участников.':'Ты участник: можешь покинуть комнату.';
         renderMembers(data.members||[]);
         const roomMemberMap=new Map((data.members||[]).map(member=>[member.username.toLowerCase(),member]));
-        const keepScroll=list.scrollHeight-list.scrollTop-list.clientHeight<120;
-        list.replaceChildren();
+        const oldRoomScroll=list.scrollTop;const keepScroll=list.scrollHeight-list.scrollTop-list.clientHeight<120;
+        const previousRoomIds=new Set([...list.querySelectorAll('[data-room-message-id]')].map(node=>node.dataset.roomMessageId));
+        if(!roomHasLoaded)list.replaceChildren();
         data.messages.forEach(m=>{
+          if(roomHasLoaded&&previousRoomIds.has(String(m.id)))return;
           const senderProfile=roomMemberMap.get(String(m.sender||'').toLowerCase())||{};
-          const row=document.createElement('article');row.className='room-message-row';
+          const row=document.createElement('article');row.className=`room-message-row${roomHasLoaded&&!previousRoomIds.has(String(m.id))?' is-new-message':''}`;row.dataset.roomMessageId=String(m.id);
           const avatar=document.createElement('button');avatar.type='button';avatar.className='room-message-avatar';avatar.setAttribute('aria-label',`Открыть профиль @${m.sender}`);
           if(senderProfile.avatar){const img=document.createElement('img');img.src=senderProfile.avatar;img.alt='';img.loading='lazy';avatar.append(img);}else avatar.textContent=String(senderProfile.display_name||m.sender||'?').slice(0,1).toUpperCase();
           avatar.addEventListener('click',()=>showRoomProfile(m.sender));
@@ -2160,16 +2230,19 @@ function renderPeople(win) {
           const author=document.createElement('button');author.type='button';author.className='room-message-author';author.textContent=senderProfile.display_name||m.sender;author.addEventListener('click',()=>showRoomProfile(m.sender));
           bubble.append(author);
           if(m.content){const text=document.createElement('div');text.className='room-message-text';text.innerHTML=renderMarkdown(m.content);bubble.append(text);}
-          if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}
-          if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}
+          if(m.has_image||m.image_data)addLazyMedia(bubble,'image',`/api/rooms/${id}/messages/${m.id}/media/image`);
+          if(m.has_video||m.video_data)addLazyMedia(bubble,'video',`/api/rooms/${id}/messages/${m.id}/media/video`);
           const meta=document.createElement('small');meta.className='room-message-time';const date=new Date(String(m.created_at).replace(' ','T')+'Z');meta.textContent=Number.isNaN(date.getTime())?'':date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
           body.append(bubble,meta);row.append(avatar,body);list.append(row);
         });
         const canPost=data.room.room_type==='group'||['owner','admin'].includes(data.myRole);textarea.disabled=!canPost;imageInput.disabled=!canPost;videoInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';
-        if(keepScroll)list.scrollTop=list.scrollHeight;
+        if(keepScroll)list.scrollTop=list.scrollHeight;else list.scrollTop=oldRoomScroll;roomHasLoaded=true;
       }catch(e){list.textContent=e.message;}
     };
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content,imageData,videoData})});textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}});
+    imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;setMediaProgress(form,'Сжимаю фото…',null);try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}finally{hideMediaProgress(form);}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;setMediaProgress(form,'Сжимаю видео…',null);try{selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));videoPreview.src=selectedVideoData;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}finally{hideMediaProgress(form);}});
+    $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{setMediaProgress(form,'Отправляю…',0);await apiWithProgress(`/api/rooms/${id}/messages`,{content,imageData,videoData},p=>setMediaProgress(form,`Отправка: ${p}%`,p));textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}finally{hideMediaProgress(form);}});
     await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
   }
 
@@ -2753,7 +2826,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.24.5 beta — группы, управление участниками, профили в сообщениях и встроенные окна</span></div>
+        <div><strong>Версия</strong><span>v1.24.7 beta — сжатие медиа, загрузка по запросу, прогресс отправки и масштабирование</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
