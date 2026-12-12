@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.23.8-beta-build-20261212-18';
+const FRONTEND_BUILD_ID = '1.23.9-beta-build-20261212-19';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1681,7 +1681,7 @@ function renderPeople(win) {
       }
     });
 
-    $('.people-send-gift', chatPane).addEventListener('click', openGiftPicker);
+    $('.people-send-gift', chatPane).addEventListener('click', () => openGiftPicker());
     const form = $('.people-composer', chatPane);
     const field = $('textarea', form);
     const imageInput = $('.people-image-input', form);
@@ -2269,7 +2269,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.23.8 beta — скрытие ошибочного диалога с самим собой</span></div>
+        <div><strong>Версия</strong><span>v1.23.9 beta — исправление отправки подарков</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
