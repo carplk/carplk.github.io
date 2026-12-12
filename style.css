@@ -1577,3 +1577,103 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .mine-cell:not(:disabled):hover{filter:brightness(1.15)}
 .mine-cell.open{cursor:pointer}
 @media(max-width:650px){.chess-board{width:min(100%,92vw);border-width:4px;border-radius:9px}.chess-square{font-size:clamp(20px,8vw,38px)}.chess-square.selected{box-shadow:inset 0 0 0 3px #e9c74b}}
+
+
+/* v1.28.1 beta — readable game tiles, smooth motion and compact phone layouts */
+.game-stage:not(.hidden) .game-content{animation:game-content-in .32s cubic-bezier(.2,.75,.25,1) both;transform-origin:top center}
+@keyframes game-content-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes game-tile-pop{0%{opacity:.45;transform:scale(.84)}65%{transform:scale(1.045)}100%{opacity:1;transform:scale(1)}}
+@keyframes game-cell-open{0%{opacity:.35;transform:scale(.86)}70%{transform:scale(1.035)}100%{opacity:1;transform:scale(1)}}
+@keyframes game-mark-in{0%{opacity:0;transform:scale(.5) rotate(-10deg)}75%{opacity:1;transform:scale(1.12) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes chess-piece-arrive{0%{opacity:.2;transform:translateY(-7px) scale(.68)}70%{opacity:1;transform:translateY(1px) scale(1.08)}100%{transform:translateY(0) scale(1)}}
+@keyframes chess-square-flash{0%{filter:brightness(1.28)}100%{filter:brightness(1)}}
+.game-card,.ttt-mode-chooser button,.game-head button,.game-pad button,.merge-pad button,.mines-flag{transition:transform .2s cubic-bezier(.2,.75,.25,1),box-shadow .2s,border-color .2s,background-color .2s,filter .2s}
+.game-card:active,.ttt-mode-chooser button:active{transform:scale(.975)}
+.ttt-mode-chooser button:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 9px 24px color-mix(in srgb,var(--text) 10%,transparent)}
+.mine-cell{transition:background-color .18s,border-color .18s,color .18s,transform .16s,box-shadow .16s;touch-action:manipulation}
+.mine-cell:active:not(:disabled){transform:scale(.92)}
+.mine-cell.open{background:var(--md-surface-3,var(--panel-strong));border-color:transparent}
+.mine-cell.mine-just-opened{animation:game-cell-open .24s cubic-bezier(.2,.75,.25,1) both}
+.merge-board{width:min(100%,360px);grid-template-columns:repeat(4,minmax(0,1fr));}
+.merge-cell{min-width:0;transition:transform .16s,filter .16s;}
+.merge-cell.tile-arrive{animation:game-tile-pop .2s cubic-bezier(.2,.75,.25,1) both}
+/* These 2048 cells use golden/light fills, so their labels need dark ink. */
+.merge-cell.v2,.merge-cell.v4,.merge-cell.v8,.merge-cell.v16,.merge-cell.v32,.merge-cell.v64,.merge-cell.v128,.merge-cell.v256,.merge-cell.v512,.merge-cell.v1024,.merge-cell.v2048{color:#21150e}
+.ttt-board{width:min(100%,300px);grid-template-columns:repeat(3,minmax(0,1fr))}
+.ttt-cell{width:100%;aspect-ratio:1;transition:transform .16s,background-color .18s,border-color .18s,box-shadow .18s}
+.ttt-cell:active:not(:disabled){transform:scale(.94)}
+.ttt-cell.mark-arrive{animation:game-mark-in .25s cubic-bezier(.2,.75,.25,1) both}
+html[data-theme="light"] .ttt-cell.mark-x{color:#3f559f}
+html[data-theme="light"] .ttt-cell.mark-o{color:#843f91}
+html[data-theme="light"] .mine-cell[data-n="1"]{color:#155889}
+html[data-theme="light"] .mine-cell[data-n="2"]{color:#17623e}
+html[data-theme="light"] .mine-cell[data-n="3"]{color:#a02e3a}
+html[data-theme="light"] .mine-cell[data-n="4"]{color:#59428e}
+.chess-match{display:grid;justify-items:center;gap:10px;width:100%;min-width:0}
+.chess-player-card{display:flex;align-items:center;gap:10px;width:min(100%,520px);min-width:0;min-height:49px;padding:8px 12px;border:1px solid var(--md-outline-variant,var(--line));border-radius:15px;background:var(--md-surface-2,var(--panel-soft));color:var(--text);box-shadow:0 3px 12px color-mix(in srgb,var(--text) 5%,transparent);}
+.chess-player-avatar{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:var(--md-primary-container,var(--panel-soft));color:var(--md-on-primary-container,var(--text));font-size:22px;line-height:1}
+.chess-player-info{display:grid;gap:2px;min-width:0}
+.chess-player-info b{overflow:hidden;color:var(--text);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.chess-player-info small{color:var(--muted);font-size:10px}
+.chess-player-opponent{border-color:color-mix(in srgb,var(--md-primary) 30%,var(--md-outline-variant,var(--line)))}
+.chess-player-self{margin-top:1px}
+.chess-status{max-width:100%;margin:0;color:var(--text);font-size:13px;font-weight:800;text-align:center;overflow-wrap:anywhere}
+.chess-toolbar{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;width:min(100%,520px)}
+.chess-board{width:min(100%,min(70vh,520px));max-width:100%;aspect-ratio:1;}
+.chess-square{overflow:hidden;transition:filter .16s,box-shadow .16s,background-color .16s}
+.chess-square.piece-changed{animation:chess-square-flash .3s ease-out both}
+.chess-piece{display:block;line-height:1;pointer-events:none}
+.chess-piece.piece-arrive{animation:chess-piece-arrive .24s cubic-bezier(.2,.75,.25,1) both}
+.chess-promotion{max-width:100%;justify-content:center}
+.chess-promotion button{transition:transform .16s,filter .16s}
+.chess-promotion button:active{transform:scale(.95)}
+
+@media(max-width:760px){
+  .games-app{width:100%;max-width:100%}
+  .game-content{width:100%;padding:12px 0;gap:10px}
+  .games-grid{gap:9px}
+  .game-card{min-width:0;min-height:105px;padding:12px;border-radius:17px}
+  .ttt-mode-chooser{width:100%;gap:9px}
+  .ttt-mode-chooser button{min-height:92px;padding:13px 15px;gap:5px;border-radius:17px}
+  .ttt-mode-chooser button>span{font-size:22px}
+  .ttt-online{width:100%}
+  .chess-match{gap:8px}
+  .chess-board{width:min(100%,min(70vh,calc(100vw - 42px)));border-width:4px;border-radius:9px}
+  .chess-square{font-size:clamp(18px,8.6vw,40px)}
+  .chess-square.selected{box-shadow:inset 0 0 0 3px #e9c74b}
+  .chess-player-card{width:min(100%,520px);min-height:45px;padding:7px 10px;border-radius:13px}
+  .chess-player-avatar{width:31px;height:31px;flex-basis:31px}
+  .chess-toolbar{justify-content:space-between}
+  .chess-color-choice{font-size:11px}
+  .chess-color-choice select{max-width:150px}
+  .mines-board{width:min(100%,360px);padding:7px;gap:3px}
+  .merge-board{width:min(100%,min(350px,calc(100vw - 48px)));gap:5px;padding:7px}
+  .merge-cell{font-size:clamp(16px,5vw,21px)}
+  .ttt-board{width:min(100%,min(300px,calc(100vw - 48px)));gap:6px}
+  .ttt-cell{font-size:clamp(28px,10vw,36px);border-radius:12px}
+  .snake-canvas{width:100%;max-width:560px}
+}
+@media(max-width:430px){
+  .game-head{gap:5px}
+  .game-head>div{gap:5px;min-width:0}
+  .game-head>div b{font-size:12px}
+  .game-head .secondary{min-height:33px;padding:6px 8px;font-size:10px}
+  .games-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .game-card{min-height:98px;padding:10px}
+  .game-card>span{font-size:24px}
+  .game-card b{font-size:12px}
+  .game-card small{font-size:10px}
+  .chess-board{width:min(100%,calc(100vw - 34px));border-width:3px}
+  .chess-square{font-size:clamp(17px,8.3vw,34px)}
+  .chess-player-card{min-height:42px}
+  .chess-status{font-size:12px}
+  .mines-board{width:min(100%,calc(100vw - 34px));gap:2px;padding:5px}
+  .mine-cell{width:100%;height:auto;aspect-ratio:1;border-radius:5px;font-size:clamp(12px,4.5vw,17px)}
+  .merge-board{width:min(100%,calc(100vw - 34px));gap:4px;padding:6px}
+  .merge-cell{font-size:clamp(15px,5vw,19px)}
+  .ttt-board{width:min(100%,calc(100vw - 48px))}
+}
+@media(prefers-reduced-motion:reduce){
+  .game-stage:not(.hidden) .game-content,.mine-cell.mine-just-opened,.merge-cell.tile-arrive,.ttt-cell.mark-arrive,.chess-piece.piece-arrive,.chess-square.piece-changed{animation:none!important}
+  .game-card,.ttt-mode-chooser button,.mine-cell,.merge-cell,.ttt-cell,.chess-square,.chess-promotion button{transition:none!important}
+}
