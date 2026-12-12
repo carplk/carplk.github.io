@@ -1,0 +1,1532 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
+const FRONTEND_BUILD_ID = '1.10.0-beta-build-20261212-3';
+const apiUrl = path => `${API_BASE}${path}`;
+
+function isTouchGameDevice() {
+  return window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+}
+
+async function checkFrontendBuildVersion() {
+  const banner = document.getElementById('pagesUpdateBanner');
+  if (!banner) return;
+
+  const message = banner.querySelector('[data-banner-message]');
+  const icon = banner.querySelector('.pages-update-icon');
+  const showBanner = (state, title, detail) => {
+    banner.dataset.state = state;
+    if (icon) icon.textContent = state === 'outdated' ? '↻' : '!';
+    if (message) message.innerHTML = `<strong>${title}</strong> ${detail}`;
+    banner.classList.remove('hidden');
+  };
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const url = `${apiUrl('/api/version')}?check=${Date.now()}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const data = await response.json();
+    if (typeof data.buildId !== 'string' || !data.buildId) {
+      throw new Error('В ответе сервера нет buildId');
+    }
+
+    if (data.buildId !== FRONTEND_BUILD_ID) {
+      showBanner(
+        'outdated',
+        'GitHub Pages ещё обновляется.',
+        'Сейчас открыта предыдущая версия сайта. Обнови страницу немного позже.'
+      );
+    } else {
+      banner.classList.add('hidden');
+      delete banner.dataset.state;
+    }
+  } catch (error) {
+    const detail = error?.name === 'AbortError'
+      ? 'Сервер не ответил за 8 секунд.'
+      : 'Не удалось получить версию backend. Проверь адрес API, доступ к порту и настройку ALLOWED_ORIGINS.';
+    showBanner('error', 'Не удалось проверить обновление.', detail);
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+function getStoredApiToken() {
+  return localStorage.getItem('ai2000.apiToken') || sessionStorage.getItem('ai2000.apiToken');
+}
+function saveApiToken(token, rememberMe) {
+  localStorage.removeItem('ai2000.apiToken');
+  sessionStorage.removeItem('ai2000.apiToken');
+  if (!API_BASE || !token) return;
+  (rememberMe ? localStorage : sessionStorage).setItem('ai2000.apiToken', token);
+}
+function clearApiToken() {
+  localStorage.removeItem('ai2000.apiToken');
+  sessionStorage.removeItem('ai2000.apiToken');
+}
+
+const providers = {
+  deepseek: { name: 'DeepSeek', model: 'deepseek-flash', hint: 'sk-…', url: 'https://platform.deepseek.com/' },
+  openai: { name: 'ChatGPT / OpenAI', model: 'gpt-6-luna', hint: 'sk-…', url: 'https://platform.openai.com/api-keys' },
+  grok: { name: 'Grok / xAI', model: 'grok-4.7', hint: 'xai-…', url: 'https://console.x.ai/' },
+  gemini: { name: 'Gemini', model: 'gemini-3.8-flash', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' },
+  custom: { name: 'Универсальный API', model: 'gpt-4o-mini', hint: 'API-ключ', url: '' }
+};
+
+// Remember the last used provider/model separately for each signed-in account.
+function lastChatConfigKey() {
+  const username = String(currentUser?.username || 'default').trim().toLowerCase();
+  return `ai2000.lastChatConfig.${encodeURIComponent(username)}`;
+}
+function getLastChatConfig() {
+  try {
+    const value = JSON.parse(localStorage.getItem(lastChatConfigKey()) || 'null');
+    if (!value || !providers[value.provider] || typeof value.model !== 'string') return null;
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(value.model)) return null;
+    return { provider: value.provider, model: value.model };
+  } catch { return null; }
+}
+function rememberLastChatConfig(provider, model) {
+  if (!providers[provider] || typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(model)) return;
+  try { localStorage.setItem(lastChatConfigKey(), JSON.stringify({ provider, model })); } catch { /* Storage may be disabled by the browser. */ }
+}
+
+let authMode = 'login';
+let currentUser = null;
+
+function updateCurrentUserDisplay() {
+  const username = String(currentUser?.username || '—');
+  const name = $('#currentUser');
+  const avatar = $('#userAvatar');
+  const badge = $('#adminBadge');
+  if (name) name.textContent = username;
+  if (avatar) avatar.textContent = username === '—' ? 'U' : username.slice(0, 1).toUpperCase();
+  if (badge) badge.classList.toggle('hidden', currentUser?.isAdmin !== true);
+}
+let keyStatus = {};
+let customApiConfig = null;
+let chats = [];
+let zTop = 20;
+let toastTimer;
+let windowOffset = 0;
+const MAX_DESKTOP_WINDOWS = 5;
+const appMeta = { chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], youtube: ['▶','YouTube'], photo: ['▧','Фото'], games: ['🎮','Игры'], python: ['⌘','Python'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+function addLog() {}
+
+// Check once on page load; no polling.
+void checkFrontendBuildVersion();
+
+async function api(url, options = {}) {
+  const response = await fetch(apiUrl(url), {
+    cache: 'no-store',
+    credentials: API_BASE ? 'omit' : 'same-origin',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(API_BASE && getStoredApiToken() ? { Authorization: `Bearer ${getStoredApiToken()}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Ошибка сервера (${response.status})`);
+  return data;
+}
+
+function showToast(message, type = 'info') {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.dataset.type = type;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'ai-reply') showToast(`Новый ответ: ${event.data.title || 'ИИ завершил сообщение'}`, 'success');
+  });
+}
+
+function confirmDialog({ title = 'Подтверждение', message = 'Продолжить?', confirmText = 'Подтвердить', danger = true } = {}) {
+  const layer = $('#dialogLayer');
+  $('#dialogTitle').textContent = title;
+  $('#dialogMessage').textContent = message;
+  $('#dialogConfirm').textContent = confirmText;
+  $('#dialogIcon').textContent = danger ? '!' : '?';
+  $('#dialogConfirm').classList.toggle('danger-button', danger);
+  layer.classList.remove('hidden');
+  const cancelButton = $('#dialogCancel');
+  const confirmButton = $('#dialogConfirm');
+  cancelButton.focus();
+
+  return new Promise(resolve => {
+    const finish = value => {
+      layer.classList.add('hidden');
+      cancelButton.removeEventListener('click', onCancel);
+      confirmButton.removeEventListener('click', onConfirm);
+      layer.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+      resolve(value);
+    };
+    const onCancel = () => finish(false);
+    const onConfirm = () => finish(true);
+    const onBackdrop = event => { if (event.target === layer) finish(false); };
+    const onKeydown = event => {
+      if (event.key === 'Escape') finish(false);
+    };
+    cancelButton.addEventListener('click', onCancel);
+    confirmButton.addEventListener('click', onConfirm);
+    layer.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+  });
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  $$('.tab').forEach(button => button.classList.toggle('active', button.dataset.mode === mode));
+  $('#authSubmit').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+  $('#authForm [name="password"]').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('#authError').textContent = mode === 'register'
+    ? 'Новый аккаунт будет храниться только в этой локальной базе данных.'
+    : '';
+}
+
+$$('.tab').forEach(button => button.addEventListener('click', () => setAuthMode(button.dataset.mode)));
+$('#authForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (API_BASE.includes('YOUR-BACKEND-DOMAIN')) {
+    $('#authError').textContent = 'Сначала укажи настоящий HTTPS-адрес backend в github-pages/config.js.';
+    return;
+  }
+  const form = new FormData(event.currentTarget);
+  const submit = $('#authSubmit');
+  submit.disabled = true;
+  $('#authError').textContent = 'Проверка данных…';
+  try {
+    const result = await api(`/api/${authMode}`, {
+      method: 'POST',
+      body: JSON.stringify({ username: form.get('username'), password: form.get('password'), rememberMe: $('#rememberMe').checked })
+    });
+    currentUser = result.user;
+    saveApiToken(result.token, $('#rememberMe').checked);
+    addLog('success', `${authMode === 'login' ? 'Вход' : 'Регистрация'}: ${currentUser.username}`);
+    updateCurrentUserDisplay();
+    await showDesktop();
+  } catch (error) {
+    addLog('error', `Авторизация: ${error.message}`);
+    $('#authError').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+async function showDesktop() {
+  $('#authScreen').classList.add('hidden');
+  $('#desktop').classList.remove('hidden');
+  applyAppearance();
+  try {
+    await Promise.all([refreshKeys(), refreshChats()]);
+    addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
+    // The workspace opens empty. A chat is opened only when an explicit
+    // notification/deep link includes ?chat=<id>.
+    const requestedChat = new URLSearchParams(location.search).get('chat');
+    if (requestedChat) {
+      openWindow('chat', { id: requestedChat });
+      history.replaceState({}, '', location.pathname + location.hash);
+    }
+    registerServiceWorkerSilently();
+    tickClock();
+    if (!Object.values(keyStatus).some(Boolean)) {
+      setTimeout(() => showToast('Сначала добавь API-ключ в окне «Настройки API».', 'warning'), 400);
+    }
+  } catch (error) {
+    addLog('error', `Не удалось загрузить рабочий стол: ${error.message}`);
+    $('#desktop').classList.add('hidden');
+    $('#authScreen').classList.remove('hidden');
+    $('#authError').textContent = error.message;
+  }
+}
+
+async function refreshKeys() {
+  const data = await api('/api/keys');
+  keyStatus = data.keys;
+  customApiConfig = data.custom || null;
+}
+async function refreshChats() {
+  chats = (await api('/api/chats')).chats;
+}
+
+function openWindow(type, data = {}) {
+  const selector = ['chat','people','music','youtube','photo','games','python','settings','notifications','appearance','about'].includes(type)
+    ? `.window[data-type="${type}"]` : null;
+  const existing = selector ? $(selector) : null;
+  if (existing) {
+    focusWindow(existing);
+    if (type === 'chat' && data.id) existing._selectChat?.(data.id);
+    return existing;
+  }
+
+  const activeWindows = $$('.window').filter(item => !item.classList.contains('is-closing'));
+  if (activeWindows.length >= MAX_DESKTOP_WINDOWS) {
+    showToast(`Можно открыть не более ${MAX_DESKTOP_WINDOWS} окон одновременно.`, 'warning');
+    const first = activeWindows[0]; focusWindow(first); return first;
+  }
+
+  const titles = {
+    chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер',
+    music: 'Музыка', youtube: 'YouTube', photo: 'Редактор фото', games: 'Игры', python: 'Python', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+  };
+  const win = document.createElement('section');
+  win.className = 'window is-entering';
+    win.addEventListener('animationend', event => { if (event.target === win) win.classList.remove('is-entering'); }, { once: true });
+  win.dataset.type = type;
+  if (data.id) win.dataset.chatId = data.id;
+  win.style.zIndex = String(++zTop);
+  const icons = { chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', youtube: '▶', photo: '▧', games: '🎮', python: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  win.innerHTML = `
+    <div class="window-header">
+      <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
+      <div class="window-controls">
+        <button type="button" data-min title="Свернуть" aria-label="Свернуть">−</button>
+        <button type="button" data-close title="Закрыть" aria-label="Закрыть">×</button>
+      </div>
+    </div>
+    <div class="window-body"></div>`;
+  $('#windows').append(win);
+
+  $('[data-close]', win).addEventListener('click', () => {
+    win._cleanup?.(); win.classList.add('is-closing');
+    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 150);
+  });
+  $('[data-min]', win).addEventListener('click', () => {
+    win.classList.add('minimized'); layoutWindows(); renderTaskItems();
+  });
+  win.addEventListener('pointerdown', () => focusWindow(win));
+
+  if (type === 'chat') renderChatWindow(win, data);
+  if (type === 'settings') renderSettings(win);
+  if (type === 'history') renderHistory(win);
+  if (type === 'people') renderPeople(win);
+  if (type === 'music') renderMusic(win);
+  if (type === 'python') renderPython(win);
+  if (type === 'youtube') renderYouTube(win);
+  if (type === 'photo') renderPhotoEditor(win);
+  if (type === 'games') renderGames(win);
+  if (type === 'notifications') renderNotifications(win);
+  if (type === 'appearance') renderAppearance(win);
+  if (type === 'about') renderAbout(win);
+  focusWindow(win);
+  return win;
+}
+
+function layoutWindows() {
+  const area = $('#windows');
+  if (!area) return;
+  const visible = $$('.window', area).filter(win => !win.classList.contains('minimized') && !win.classList.contains('is-closing'));
+  const active = visible.reduce((best, win) => !best || Number(win.style.zIndex || 0) > Number(best.style.zIndex || 0) ? win : best, null);
+  visible.forEach((win, index) => {
+    win.style.setProperty('--window-index', index);
+    win.classList.toggle('mobile-active', win === active);
+  });
+  area.style.setProperty('--window-count', String(Math.max(1, visible.length)));
+}
+
+function focusWindow(win) {
+  if (!win?.isConnected) return;
+  win.classList.remove('minimized');
+  win.style.zIndex = String(++zTop);
+  $$('.window').forEach(item => item.classList.remove('mobile-active'));
+  win.classList.add('mobile-active');
+  layoutWindows();
+  renderTaskItems();
+}
+
+function renderTaskItems() {
+  const area = $('#taskItems');
+  area.replaceChildren();
+  $$('.window').forEach(win => {
+    const button = document.createElement('button');
+    button.className = `task-item${!win.classList.contains('minimized') ? ' active' : ''}`;
+    button.type = 'button';
+    const meta = appMeta[win.dataset.type] || ['◈', 'Приложение'];
+    button.innerHTML = `<span class="task-icon">${meta[0]}</span><span class="task-label"></span>`;
+    $('.task-label', button).textContent = $('.window-title', win).textContent;
+    button.title = $('.window-title', win).textContent;
+    button.addEventListener('click', () => {
+      if (!win.classList.contains('minimized') && win.classList.contains('mobile-active')) win.classList.add('minimized');
+      else focusWindow(win);
+      layoutWindows(); renderTaskItems();
+    });
+    area.append(button);
+  });
+}
+
+function addMessageActions(message, { editable = false, deletable = false } = {}) {
+  if (message.querySelector('.message-actions')) return;
+  const actions = document.createElement('div');
+  actions.className = 'message-actions';
+  const add = (action, label, title) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'message-action';
+    button.dataset.action = action;
+    button.title = title;
+    button.textContent = label;
+    actions.append(button);
+  };
+  add('copy', '⧉', 'Копировать сообщение');
+  if (editable && message.dataset.messageId) add('edit', 'Изменить', 'Изменить сообщение');
+  if (deletable && message.dataset.messageId) add('delete', 'Удалить', 'Удалить сообщение');
+  message.append(actions);
+}
+
+function renderMarkdown(source) {
+  const text = String(source ?? '').replace(/\r\n?/g, '\n');
+  const codeBlocks = [];
+  const withTokens = text.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const token = `\u0000CODE${codeBlocks.length}\u0000`;
+    codeBlocks.push(`<pre class="md-code"><code>${escapeHTML(code.replace(/\n$/, ''))}</code></pre>`);
+    return token;
+  });
+  const inline = value => {
+    let out = escapeHTML(value);
+    out = out.replace(/`([^`\n]+)`/g, '<code class="md-inline-code">$1</code>');
+    out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    out = out.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    out = out.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+    out = out.replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
+    return out;
+  };
+  const lines = withTokens.split('\n');
+  const out=[]; let paragraph=[], listType=null;
+  const flushP=()=>{if(paragraph.length){out.push(`<p>${paragraph.map(inline).join('<br>')}</p>`);paragraph=[];}};
+  const flushL=()=>{if(listType){out.push(`</${listType}>`);listType=null;}};
+  for(const line of lines){
+    const tokenMatch=line.match(/^\u0000CODE(\d+)\u0000$/);
+    if(tokenMatch){flushP();flushL();out.push(codeBlocks[Number(tokenMatch[1])]);continue;}
+    const h=line.match(/^(#{1,3})\s+(.+)$/);
+    const li=line.match(/^\s*([-*+] |\d+\. )(.+)$/);
+    if(h){flushP();flushL();const n=h[1].length;out.push(`<h${n}>${inline(h[2])}</h${n}>`);continue;}
+    if(li){flushP();const type=/^\s*\d/.test(line)?'ol':'ul';if(listType!==type){flushL();listType=type;out.push(`<${type}>`);}out.push(`<li>${inline(li[2])}</li>`);continue;}
+    if(!line.trim()){flushP();flushL();continue;}
+    flushL();paragraph.push(line);
+  }
+  flushP();flushL();
+  return out.join('');
+}
+
+function createMessage(messagesElement, role, content, providerId, options = {}) {
+  const message = document.createElement('article');
+  message.className = `message ${role}`;
+  if (options.id != null) message.dataset.messageId = String(options.id);
+  const who = document.createElement('div');
+  who.className = 'who';
+  who.textContent = role === 'user' ? 'ВЫ' : providers[providerId]?.name || 'AI';
+  const body = document.createElement('div');
+  body.className = 'content';
+  body.innerHTML = renderMarkdown(content);
+  message.append(who, body);
+  if (options.actions) addMessageActions(message, options.actions);
+  messagesElement.append(message);
+  messagesElement.scrollTop = messagesElement.scrollHeight;
+  return message;
+}
+
+async function copyMessageText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Сообщение скопировано.', 'success');
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.style.position = 'fixed'; field.style.opacity = '0';
+    document.body.append(field); field.select();
+    const copied = document.execCommand('copy'); field.remove();
+    showToast(copied ? 'Сообщение скопировано.' : 'Не удалось скопировать сообщение.', copied ? 'success' : 'error');
+  }
+}
+
+async function readEventStream(response, onEvent) {
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || `Ошибка сервера (${response.status})`);
+  }
+  if (!response.body) throw new Error('Браузер не поддерживает потоковый ответ.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', eventName = 'message', dataLines = [];
+  const dispatch = () => {
+    if (!dataLines.length) { eventName = 'message'; return; }
+    const raw = dataLines.join('\n'); dataLines = [];
+    try { onEvent(eventName, JSON.parse(raw)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+    eventName = 'message';
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n'); buffer = lines.pop() || '';
+    for (const rawLine of lines) {
+      const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+      if (!line) dispatch();
+      else if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.startsWith('data:')) dataLines.push(buffer.slice(5).trimStart());
+  dispatch();
+}
+
+function renderChatWindow(win, initial = {}) {
+  const body = $('.window-body', win);
+  const providerOptions = Object.entries(providers)
+    .map(([id, info]) => `<option value="${id}">${escapeHTML(info.name)}</option>`).join('');
+  body.innerHTML = `
+    <div class="ai-workspace">
+      <aside class="ai-sidebar">
+        <div class="ai-sidebar-head"><b>ИИ</b><button class="secondary ai-new-chat" type="button">＋ Новый чат</button></div>
+        <input class="ai-chat-search" type="search" placeholder="Поиск по чатам…" aria-label="Поиск по чатам">
+        <div class="ai-chat-items"><p class="muted">Загружаю диалоги…</p></div>
+        <div class="ai-sidebar-foot">История сохраняется в аккаунте</div>
+      </aside>
+      <section class="ai-main">
+        <div class="chat-top">
+          <button class="secondary ai-sidebar-toggle" type="button" title="Скрыть или показать список чатов" aria-label="Скрыть или показать список чатов">☰</button>
+          <label class="inline-label">Провайдер
+            <select class="provider-select">${providerOptions}</select>
+          </label>
+          <label class="inline-label model-label">Модель ID
+            <input class="model-input" maxlength="120" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="messages" aria-live="polite"></div>
+        <div class="chat-status" role="status">Выбери провайдера и напиши сообщение.</div>
+        <div class="composer">
+          <textarea maxlength="12000" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+          <button class="secondary stop-generation" type="button" hidden>Остановить</button>
+          <button class="primary send" type="button">Отправить</button>
+        </div>
+      </section>
+    </div>`;
+
+  const providerSelect = $('.provider-select', body);
+  const modelInput = $('.model-input', body);
+  const messages = $('.messages', body);
+  const status = $('.chat-status', body);
+  const input = $('textarea', body);
+  const sendButton = $('.send', body);
+  const stopButton = $('.stop-generation', body);
+  let chatId = initial.id || null;
+  let loadSequence = 0;
+  const sidebar = $('.ai-sidebar', body);
+  const sidebarList = $('.ai-chat-items', body);
+  const chatSearch = $('.ai-chat-search', body);
+  const sidebarStateKey = `ai2000.aiSidebar.${String(currentUser?.username || 'default').toLowerCase()}`;
+  sidebar.classList.toggle('collapsed', localStorage.getItem(sidebarStateKey) === 'hidden');
+  const rememberedConfig = getLastChatConfig();
+  let currentProvider = initial.provider || rememberedConfig?.provider || 'deepseek';
+  let currentModel = initial.model || (rememberedConfig?.provider === currentProvider
+    ? rememberedConfig.model
+    : (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model));
+  let busy = false;
+  let generationController = null;
+  let activeClientId = null;
+  providerSelect.value = currentProvider;
+  modelInput.value = currentModel;
+
+  async function saveChatConfig() {
+    const nextProvider = providerSelect.value;
+    const nextModel = modelInput.value.trim();
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(nextModel)) {
+      status.textContent = 'Укажи корректный ID модели (латиница, цифры, точка, дефис или двоеточие).';
+      return false;
+    }
+    if (chatId) {
+      try {
+        await api(`/api/chats/${chatId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ provider: nextProvider, model: nextModel })
+        });
+        await refreshChats();
+      } catch (error) {
+        providerSelect.value = currentProvider;
+        modelInput.value = currentModel;
+        status.textContent = error.message;
+        return false;
+      }
+    }
+    currentProvider = nextProvider;
+    currentModel = nextModel;
+    rememberLastChatConfig(currentProvider, currentModel);
+    return true;
+  }
+
+  async function drawAiSidebar(refresh = true) {
+    try {
+      if (refresh) await refreshChats();
+      const query = chatSearch.value.trim().toLocaleLowerCase('ru');
+      const filtered = chats.filter(item => !query || String(item.title || 'ИИ').toLocaleLowerCase('ru').includes(query));
+      sidebarList.replaceChildren();
+      if (!filtered.length) {
+        const empty = document.createElement('p'); empty.className = 'muted ai-chat-empty';
+        empty.textContent = query ? 'Совпадений нет.' : 'Пока нет сохранённых чатов. Нажми «Новый чат».';
+        sidebarList.append(empty); return;
+      }
+      for (const item of filtered) {
+        const row = document.createElement('div'); row.className = `ai-chat-row${String(item.id) === String(chatId) ? ' active' : ''}`;
+        const open = document.createElement('button'); open.type = 'button'; open.className = 'ai-chat-open';
+        const name = document.createElement('b'); name.textContent = item.title || 'ИИ';
+        const detail = document.createElement('small'); detail.textContent = `${providers[item.provider]?.name || item.provider} · ${item.model || ''}`;
+        open.append(name, detail); open.addEventListener('click', () => selectAiChat(item.id));
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'ai-chat-delete'; remove.title = 'Удалить чат'; remove.setAttribute('aria-label', 'Удалить чат'); remove.textContent = '×';
+        remove.addEventListener('click', async () => {
+          const accepted = await confirmDialog({ title: 'Удалить ИИ-чат?', message: 'Весь диалог будет удалён без возможности восстановления.', confirmText: 'Удалить' });
+          if (!accepted) return;
+          try {
+            await api(`/api/chats/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+            if (String(chatId) === String(item.id)) startNewAiChat();
+            await drawAiSidebar(); showToast('Чат удалён.', 'success');
+          } catch (error) { showToast(error.message, 'error'); }
+        });
+        row.append(open, remove); sidebarList.append(row);
+      }
+    } catch (error) { sidebarList.textContent = error.message; }
+  }
+  function startNewAiChat() {
+    if (busy) { showToast('Сначала останови текущий ответ ИИ.', 'warning'); return; }
+    loadSequence++;
+    chatId = null; delete win.dataset.chatId;
+    messages.replaceChildren();
+    const remembered = getLastChatConfig();
+    currentProvider = remembered?.provider || 'deepseek';
+    currentModel = remembered?.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
+    providerSelect.value = currentProvider; modelInput.value = currentModel;
+    $('.window-title', win).textContent = 'ИИ';
+    status.textContent = keyStatus[currentProvider] ? 'Новый диалог. Напиши первое сообщение.' : 'Добавь API-ключ в настройках, чтобы начать.';
+    drawAiSidebar(); input.focus();
+  }
+  function selectAiChat(id) {
+    if (busy) { showToast('Сначала дождись ответа ИИ или останови генерацию.', 'warning'); return; }
+    if (!id || String(chatId) === String(id)) return;
+    chatId = String(id); win.dataset.chatId = chatId;
+    messages.replaceChildren(); status.textContent = 'Загружаю диалог…';
+    loadChat(); drawAiSidebar();
+  }
+
+  async function loadChat() {
+    const requestedId = chatId;
+    const sequence = ++loadSequence;
+    try {
+      const result = await api(`/api/chats/${encodeURIComponent(requestedId)}`);
+      if (sequence !== loadSequence || chatId !== requestedId) return;
+      if (!result.chat || result.chat.id !== requestedId) throw new Error('Сервер не вернул выбранный диалог.');
+      currentProvider = result.chat.provider;
+      currentModel = result.chat.model;
+      rememberLastChatConfig(currentProvider, currentModel);
+      providerSelect.value = currentProvider;
+      modelInput.value = currentModel;
+      messages.replaceChildren();
+      const savedMessages = Array.isArray(result.chat.messages) ? result.chat.messages : [];
+      for (const item of savedMessages) {
+        if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+        const node = createMessage(messages, item.role, item.content, currentProvider, { id: item.id, actions: { editable: true, deletable: true } });
+      }
+      $('.window-title', win).textContent = 'ИИ';
+      await drawAiSidebar();
+      status.textContent = savedMessages.length
+        ? `История загружена: ${savedMessages.length} сообщ.`
+        : 'В этом диалоге пока нет сохранённых сообщений.';
+      addLog('success', `Загружен диалог: ${result.chat.title} (${savedMessages.length} сообщений)`);
+      renderTaskItems();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  async function sendMessage() {
+    const content = input.value.trim();
+    if (!content || busy) return;
+    if (!await saveChatConfig()) return;
+    input.value = '';
+    busy = true;
+    generationController = new AbortController();
+    input.disabled = true;
+    sendButton.disabled = true;
+    stopButton.hidden = false;
+    status.textContent = 'ИИ анализирует запрос';
+    status.classList.add('busy');
+    addLog('info', `Отправка сообщения → ${providers[currentProvider].name} / ${currentModel}`);
+    let userNode = null;
+    let assistantNode = null;
+    let gotError = false;
+    const clientId = crypto.randomUUID();
+    activeClientId = clientId;
+    try {
+      if (!chatId) {
+        const created = await api('/api/chats', {
+          method: 'POST',
+          body: JSON.stringify({ provider: currentProvider, model: currentModel })
+        });
+        chatId = created.chat.id;
+        win.dataset.chatId = chatId;
+        drawAiSidebar();
+      }
+      const response = await fetch(apiUrl(`/api/chats/${encodeURIComponent(chatId)}/message`), {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: API_BASE ? 'omit' : 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(API_BASE && getStoredApiToken() ? { Authorization: `Bearer ${getStoredApiToken()}` } : {})
+        },
+        body: JSON.stringify({ content, clientId }),
+        signal: generationController.signal
+      });
+      await readEventStream(response, (event, data) => {
+        if (event === 'user') {
+          if (!userNode) userNode = createMessage(messages, 'user', data.message.content, currentProvider, { id: data.message.id, actions: { editable: true, deletable: true } });
+        } else if (event === 'status') {
+          status.textContent = data.text || 'ИИ работает…';
+        } else if (event === 'delta') {
+          if (!assistantNode) {
+            assistantNode = createMessage(messages, 'assistant', '', currentProvider);
+            assistantNode.classList.add('is-streaming');
+          }
+          const fragment = document.createElement('span');
+          fragment.className = 'stream-fragment';
+          fragment.textContent = data.text || '';
+          $('.content', assistantNode).append(fragment);
+          messages.scrollTop = messages.scrollHeight;
+          status.textContent = 'ИИ печатает ответ…';
+        } else if (event === 'done') {
+          if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider);
+          assistantNode.dataset.messageId = String(data.message.id);
+          $('.content', assistantNode).innerHTML = renderMarkdown(data.message.content);
+          assistantNode.classList.remove('is-streaming');
+          addMessageActions(assistantNode, { editable: true, deletable: true });
+          status.textContent = 'Ответ получен и сохранён.';
+          addLog('success', `Получен ответ от ${providers[currentProvider].name}`);
+        } else if (event === 'stopped') {
+          assistantNode?.classList.remove('is-streaming');
+          status.textContent = data.partial ? 'Генерация остановлена. Частичный ответ сохранён.' : 'Генерация остановлена.';
+          if (assistantNode && !assistantNode.dataset.messageId && data.partial) {
+            // The partial response is saved server-side; refresh the conversation to obtain its ID.
+            loadChat();
+          }
+        } else if (event === 'error') {
+          assistantNode?.classList.remove('is-streaming');
+          gotError = true;
+          status.textContent = `Ошибка: ${data.error || 'Не удалось получить ответ.'}`;
+          createMessage(messages, 'assistant error-message', status.textContent, currentProvider);
+        }
+      });
+      if (!gotError) {
+        await refreshChats();
+        await drawAiSidebar();
+        $('.window-title', win).textContent = 'ИИ';
+        renderTaskItems();
+      }
+    } catch (error) {
+      if (error.name === 'AbortError' || generationController?.signal.aborted) {
+        status.textContent = 'Генерация остановлена.';
+        await new Promise(resolve => setTimeout(resolve, 250));
+        await loadChat();
+        status.textContent = 'Генерация остановлена.';
+      } else {
+        addLog('error', `Ошибка запроса к ${providers[currentProvider].name}: ${error.message}`);
+        createMessage(messages, 'assistant error-message', `Не удалось получить ответ: ${error.message}`, currentProvider);
+        status.textContent = 'Произошла ошибка. Проверь API-ключ, ID модели и баланс провайдера.';
+      }
+    } finally {
+      busy = false;
+      generationController = null;
+      activeClientId = null;
+      input.disabled = false;
+      sendButton.disabled = false;
+      stopButton.hidden = true;
+      status.classList.remove('busy');
+      input.focus();
+    }
+  }
+
+  stopButton.addEventListener('click', async () => {
+    if (!busy || !chatId || !activeClientId) return;
+    status.textContent = 'Останавливаю генерацию…';
+    stopButton.disabled = true;
+    try {
+      await api(`/api/chats/${encodeURIComponent(chatId)}/message/${encodeURIComponent(activeClientId)}/stop`, { method: 'POST' });
+    } catch (error) {
+      showToast(`Не удалось остановить генерацию: ${error.message}`, 'error');
+    } finally {
+      stopButton.disabled = false;
+    }
+  });
+
+  messages.addEventListener('click', async event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const article = button.closest('.message');
+    const messageId = article?.dataset.messageId;
+    const content = $('.content', article);
+    const action = button.dataset.action;
+    if (action === 'copy') return copyMessageText(content.textContent);
+    if (!messageId || !chatId) return;
+    if (action === 'edit') {
+      const next = window.prompt('Изменить сообщение:', content.textContent);
+      if (next === null || !next.trim() || next.trim() === content.textContent) return;
+      try {
+        const data = await api(`/api/chats/${encodeURIComponent(chatId)}/messages/${messageId}`, { method: 'PATCH', body: JSON.stringify({ content: next.trim() }) });
+        content.innerHTML = renderMarkdown(data.message.content);
+        showToast('Сообщение изменено.', 'success');
+      } catch (error) { showToast(error.message, 'error'); }
+    } else if (action === 'delete') {
+      const accepted = await confirmDialog({ title: 'Удалить сообщение?', message: 'Сообщение будет удалено из истории этого чата.', confirmText: 'Удалить' });
+      if (!accepted) return;
+      try {
+        await api(`/api/chats/${encodeURIComponent(chatId)}/messages/${messageId}`, { method: 'DELETE' });
+        article.remove();
+        status.textContent = 'Сообщение удалено.';
+      } catch (error) { showToast(error.message, 'error'); }
+    }
+  });
+
+  providerSelect.addEventListener('change', () => {
+    modelInput.value = providerSelect.value === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[providerSelect.value].model;
+    saveChatConfig().then(ok => {
+      if (ok) status.textContent = keyStatus[providerSelect.value]
+        ? 'Провайдер изменён. Модель можно поменять вручную.'
+        : 'Для этого провайдера ещё не сохранён API-ключ.';
+    });
+  });
+  modelInput.addEventListener('change', () => saveChatConfig());
+  modelInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); modelInput.blur(); }
+  });
+  sendButton.addEventListener('click', sendMessage);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+  $('.ai-new-chat', body).addEventListener('click', startNewAiChat);
+  $('.ai-sidebar-toggle', body).addEventListener('click', () => { sidebar.classList.toggle('collapsed'); localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') ? 'hidden' : 'shown'); });
+  chatSearch.addEventListener('input', () => drawAiSidebar(false));
+  win._selectChat = selectAiChat;
+  drawAiSidebar();
+
+  if (chatId) loadChat();
+  else status.textContent = keyStatus[currentProvider]
+    ? 'API-ключ подключён. Можно начинать.'
+    : 'Сначала добавь API-ключ в окне «Настройки API».';
+
+  // Reconcile history after returning to the site while a server-side reply
+  // was finishing in the background. This does not fake/animate completed text.
+  const chatSyncTimer = setInterval(async () => {
+    if (!win.isConnected || busy || !chatId || document.hidden) return;
+    try {
+      const result = await api(`/api/chats/${encodeURIComponent(chatId)}`);
+      const knownIds = new Set([...messages.querySelectorAll('.message[data-message-id]')].map(node => node.dataset.messageId));
+      let added = false;
+      for (const item of (result.chat?.messages || [])) {
+        if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+        if (knownIds.has(String(item.id))) continue;
+        createMessage(messages, item.role, item.content, currentProvider, { id: item.id, actions: { editable: true, deletable: true } });
+        added = true;
+      }
+      if (added) {
+        status.textContent = 'История обновлена — новый ответ ИИ сохранён.';
+        messages.scrollTop = messages.scrollHeight;
+      }
+    } catch { /* Offline or expired session; normal API handling remains available. */ }
+  }, 3500);
+  const previousCleanup = win._cleanup;
+  win._cleanup = () => { clearInterval(chatSyncTimer); previousCleanup?.(); };
+}
+
+function renderSettings(win) {
+  const body = $('.window-body', win);
+  const custom = customApiConfig || {};
+  body.innerHTML = `
+    <div class="settings-intro">
+      <h2>Подключение ИИ-провайдеров</h2>
+      <p>Ключи шифруются на сервере и привязываются к аккаунту. После сохранения сайт не показывает полный ключ повторно.</p>
+    </div>
+    <div class="settings-grid">${Object.entries(providers).filter(([id]) => id !== 'custom').map(([id, info]) => `
+      <section class="provider-card" data-provider="${id}">
+        <div class="provider-heading"><h3>${escapeHTML(info.name)}</h3><span class="provider-mark">${providerStatusMark(id)}</span></div>
+        <div class="key-status">${keyStatus[id] ? '● Ключ сохранён' : '○ Ключ не добавлен'}</div>
+        <input class="key-input" type="password" autocomplete="new-password" placeholder="${escapeHTML(info.hint)}" aria-label="API-ключ ${escapeHTML(info.name)}">
+        <div class="provider-actions">
+          <button class="primary save-key" type="button">Сохранить</button>
+          <button class="secondary test-key" type="button" ${keyStatus[id] ? '' : 'disabled'}>Проверить</button>
+          <button class="secondary delete-key" type="button" ${keyStatus[id] ? '' : 'disabled'}>Удалить</button>
+        </div>
+        <a class="key-help" href="${info.url}" target="_blank" rel="noopener noreferrer">Где получить ключ ↗</a>
+        <div class="provider-result" role="status"></div>
+      </section>`).join('')}</div>
+    <section class="provider-card custom-api-card" data-provider="custom">
+      <div class="provider-heading"><h3>Универсальный API</h3><span class="provider-mark">${providerStatusMark('custom')}</span></div>
+      <p class="custom-api-description">Подключай любой сервис с OpenAI-совместимым API: например, OpenRouter, Groq, Together AI или другой endpoint с методом <code>/chat/completions</code>.</p>
+      <div class="key-status custom-key-status">${keyStatus.custom ? '● Подключение сохранено' : '○ Подключение не настроено'}</div>
+      <div class="custom-api-fields">
+        <label>Base URL API
+          <input class="custom-base-url" type="url" inputmode="url" maxlength="1000" placeholder="https://api.example.com/v1" value="${escapeHTML(custom.baseUrl || '')}">
+        </label>
+        <label>ID модели
+          <input class="custom-model" type="text" maxlength="120" spellcheck="false" placeholder="например, openai/gpt-4o-mini" value="${escapeHTML(custom.model || '')}">
+        </label>
+        <div class="custom-auth-fields">
+          <label>HTTP-заголовок ключа
+            <input class="custom-auth-header" type="text" maxlength="80" value="${escapeHTML(custom.authHeader || 'Authorization')}" placeholder="Authorization">
+          </label>
+          <label>Префикс
+            <input class="custom-auth-prefix" type="text" maxlength="30" value="${escapeHTML(custom.authPrefix ?? 'Bearer')}" placeholder="Bearer">
+          </label>
+        </div>
+        <label>API-ключ
+          <input class="custom-key-input" type="password" autocomplete="new-password" placeholder="${keyStatus.custom ? 'Оставь пустым, чтобы не менять ключ' : 'Вставь API-ключ'}">
+        </label>
+      </div>
+      <div class="provider-actions custom-api-actions">
+        <button class="primary custom-save" type="button">Сохранить подключение</button>
+        <button class="secondary custom-test" type="button" ${keyStatus.custom ? '' : 'disabled'}>Проверить</button>
+        <button class="secondary custom-delete" type="button" ${keyStatus.custom ? '' : 'disabled'}>Удалить</button>
+      </div>
+      <div class="provider-result custom-result" role="status"></div>
+    </section>
+    <div class="settings-note">Универсальный режим поддерживает OpenAI-совместимый REST API: POST на <code>/chat/completions</code> с полями <code>model</code> и <code>messages</code>. Используй публичный HTTPS-адрес. API-ключ хранится зашифрованным на сервере и не отправляется браузером напрямую.</div>`;
+
+  $$('.provider-card[data-provider]:not([data-provider="custom"])', body).forEach(card => {
+    const provider = card.dataset.provider;
+    const keyInput = $('.key-input', card);
+    const keyStatusNode = $('.key-status', card);
+    const result = $('.provider-result', card);
+    const testButton = $('.test-key', card);
+    const deleteButton = $('.delete-key', card);
+
+    $('.save-key', card).addEventListener('click', async () => {
+      const key = keyInput.value.trim();
+      if (!key) { result.textContent = 'Сначала вставь API-ключ.'; return; }
+      const saveButton = $('.save-key', card);
+      saveButton.disabled = true;
+      result.textContent = 'Сохраняю…';
+      try {
+        await api(`/api/keys/${provider}`, { method: 'PUT', body: JSON.stringify({ key }) });
+        keyInput.value = '';
+        keyStatus[provider] = true;
+        addLog('success', `API-ключ ${providers[provider].name} сохранён (значение скрыто)`);
+        keyStatusNode.textContent = '● Ключ сохранён';
+        result.textContent = 'Сохранено. Можно проверить подключение.';
+        testButton.disabled = false;
+        deleteButton.disabled = false;
+      } catch (error) {
+        addLog('error', `Не удалось сохранить ключ ${providers[provider].name}: ${error.message}`);
+        result.textContent = error.message;
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    testButton.addEventListener('click', async () => {
+      testButton.disabled = true;
+      result.textContent = 'Проверяю API…';
+      try {
+        const response = await api(`/api/keys/${provider}/test`, { method: 'POST' });
+        result.textContent = `✓ ${response.message}`;
+        addLog('success', `Проверка API ${providers[provider].name}: ${response.message}`);
+        result.classList.add('success');
+      } catch (error) {
+        addLog('error', `Проверка API ${providers[provider].name}: ${error.message}`);
+        result.textContent = `Ошибка: ${error.message}`;
+        result.classList.remove('success');
+      } finally {
+        testButton.disabled = false;
+      }
+    });
+
+    deleteButton.addEventListener('click', async () => {
+      const accepted = await confirmDialog({ title: 'Удалить API-ключ?', message: `Ключ ${providers[provider].name} будет удалён из хранилища. Это действие нельзя отменить.`, confirmText: 'Удалить' });
+      if (!accepted) return;
+      try {
+        await api(`/api/keys/${provider}`, { method: 'DELETE' });
+        keyStatus[provider] = false;
+        addLog('warn', `API-ключ ${providers[provider].name} удалён`);
+        keyStatusNode.textContent = '○ Ключ не добавлен';
+        result.textContent = 'Ключ удалён.';
+        testButton.disabled = true;
+        deleteButton.disabled = true;
+      } catch (error) {
+        addLog('error', `Не удалось удалить ключ ${providers[provider].name}: ${error.message}`);
+        result.textContent = error.message;
+      }
+    });
+  });
+
+  const customCard = $('.custom-api-card', body);
+  const customResult = $('.custom-result', customCard);
+  const customSave = $('.custom-save', customCard);
+  const customTest = $('.custom-test', customCard);
+  const customDelete = $('.custom-delete', customCard);
+  customSave.addEventListener('click', async () => {
+    const payload = {
+      baseUrl: $('.custom-base-url', customCard).value.trim(),
+      model: $('.custom-model', customCard).value.trim(),
+      authHeader: $('.custom-auth-header', customCard).value.trim() || 'Authorization',
+      authPrefix: $('.custom-auth-prefix', customCard).value.trim(),
+      key: $('.custom-key-input', customCard).value.trim()
+    };
+    if (!payload.baseUrl || !payload.model) { customResult.textContent = 'Укажи Base URL и ID модели.'; return; }
+    customSave.disabled = true;
+    customResult.textContent = 'Сохраняю настройки…';
+    try {
+      await api('/api/keys/custom', { method: 'PUT', body: JSON.stringify(payload) });
+      $('.custom-key-input', customCard).value = '';
+      await refreshKeys();
+      $('.custom-key-status', customCard).textContent = '● Подключение сохранено';
+      customResult.textContent = 'Сохранено. Теперь проверь подключение.';
+      customTest.disabled = false;
+      customDelete.disabled = false;
+      showToast('Универсальный API сохранён.', 'success');
+    } catch (error) {
+      customResult.textContent = error.message;
+    } finally {
+      customSave.disabled = false;
+    }
+  });
+  customTest.addEventListener('click', async () => {
+    customTest.disabled = true;
+    customResult.textContent = 'Отправляю тестовый запрос…';
+    try {
+      const response = await api('/api/keys/custom/test', { method: 'POST' });
+      customResult.textContent = `✓ ${response.message}`;
+      customResult.classList.add('success');
+    } catch (error) {
+      customResult.textContent = `Ошибка: ${error.message}`;
+      customResult.classList.remove('success');
+    } finally {
+      customTest.disabled = false;
+    }
+  });
+  customDelete.addEventListener('click', async () => {
+    const accepted = await confirmDialog({ title: 'Удалить универсальный API?', message: 'Настройки endpoint и зашифрованный API-ключ будут удалены. Сохранённые диалоги останутся в истории.', confirmText: 'Удалить' });
+    if (!accepted) return;
+    try {
+      await api('/api/keys/custom', { method: 'DELETE' });
+      keyStatus.custom = false;
+      customApiConfig = null;
+      $('.custom-key-status', customCard).textContent = '○ Подключение не настроено';
+      customResult.textContent = 'Подключение удалено.';
+      customTest.disabled = true;
+      customDelete.disabled = true;
+      showToast('Универсальный API удалён.');
+    } catch (error) {
+      customResult.textContent = error.message;
+    }
+  });
+}
+
+function providerStatusMark(id) {
+  return keyStatus[id] ? '●' : '○';
+}
+
+async function renderHistory(win) {
+  const body = $('.window-body', win);
+  async function draw() {
+    body.innerHTML = '<div class="history-toolbar"><strong>Сохранённые диалоги</strong><button class="primary create-chat" type="button">＋ Новый чат</button></div><div class="chat-list"><p class="muted">Загружаю список…</p></div>';
+    try {
+      await refreshChats();
+      const list = $('.chat-list', body);
+      if (!chats.length) {
+        list.innerHTML = '<div class="empty-state">Здесь появятся твои сохранённые диалоги.</div>';
+      } else {
+        list.innerHTML = chats.map(chat => `
+          <div class="chat-row" data-id="${escapeHTML(chat.id)}">
+            <div class="chat-row-info"><strong>${escapeHTML(chat.title)}</strong><span>${escapeHTML(providers[chat.provider]?.name || chat.provider)} · ${escapeHTML(chat.model)}</span></div>
+            <div class="chat-row-actions"><button class="secondary open-chat" type="button">Открыть</button><button class="secondary delete-chat" type="button">Удалить</button></div>
+          </div>`).join('');
+        $$('.chat-row', list).forEach(row => {
+          $('.open-chat', row).addEventListener('click', () => openWindow('chat', { id: row.dataset.id }));
+          $('.delete-chat', row).addEventListener('click', async () => {
+            const accepted = await confirmDialog({ title: 'Удалить диалог?', message: 'Переписка и все сохранённые сообщения будут удалены без возможности восстановления.', confirmText: 'Удалить' });
+            if (!accepted) return;
+            try {
+              await api(`/api/chats/${row.dataset.id}`, { method: 'DELETE' });
+              addLog('warn', `Удалён диалог ${row.dataset.id.slice(0, 8)}`);
+              await draw();
+            } catch (error) { showToast(error.message, 'error'); }
+          });
+        });
+      }
+      $('.create-chat', body).addEventListener('click', () => openWindow('chat'));
+    } catch (error) {
+      $('.chat-list', body).textContent = error.message;
+    }
+  }
+  await draw();
+}
+
+const appearancePresets = {
+  lavender: { label: 'Lavender', accent: '#b7a6ff', accent2: '#8b9dff', bg: '#171626', glow: 'rgba(153,125,255,.34)' },
+  ocean: { label: 'Ocean', accent: '#83cfff', accent2: '#66b8c8', bg: '#101d29', glow: 'rgba(67,170,220,.34)' },
+  mint: { label: 'Mint', accent: '#8be2c1', accent2: '#65c8a8', bg: '#10221f', glow: 'rgba(76,194,154,.30)' },
+  rose: { label: 'Rose', accent: '#ffabc5', accent2: '#d994c8', bg: '#251722', glow: 'rgba(225,112,163,.30)' },
+  amber: { label: 'Amber', accent: '#ffd18a', accent2: '#e7a96a', bg: '#241d16', glow: 'rgba(225,164,87,.30)' }
+};
+function getAppearance() {
+  try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
+}
+function applyAppearance(settings = getAppearance()) {
+  const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
+  document.documentElement.dataset.theme = settings.mode || 'dark';
+  document.documentElement.style.setProperty('--accent', preset.accent);
+  document.documentElement.style.setProperty('--accent-2', preset.accent2);
+  document.documentElement.style.setProperty('--wallpaper-glow', preset.glow);
+  document.documentElement.style.setProperty('--desktop-base', preset.bg);
+  const desktop = $('#desktop');
+  if (desktop) {
+    if (settings.customWallpaper) desktop.style.setProperty('--custom-wallpaper', `url("${settings.customWallpaper}")`);
+    else desktop.style.removeProperty('--custom-wallpaper');
+    desktop.dataset.wallpaper = settings.wallpaper || 'aurora';
+  }
+}
+applyAppearance();
+
+function renderAppearance(win) {
+  const body = $('.window-body', win);
+  const settings = getAppearance();
+  const preset = settings.preset || 'lavender';
+  body.innerHTML = `
+    <div class="appearance-page">
+      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой цвета интерфейса и фон рабочего стола.</p></div><span class="appearance-preview-mark">✺</span></div>
+      <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p])=>`<button type="button" class="theme-swatch ${id===preset?'selected':''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.bg}"><span></span><b>${p.label}</b></button>`).join('')}</div></section>
+      <section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
+      <section class="appearance-section"><h3>Обои рабочего стола</h3><div class="wallpaper-options">
+        <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Северное сияние</span></button>
+        <button type="button" data-wallpaper="dusk" class="wallpaper-card wallpaper-dusk ${settings.wallpaper==='dusk'?'selected':''}"><span>Сумерки</span></button>
+        <button type="button" data-wallpaper="waves" class="wallpaper-card wallpaper-waves ${settings.wallpaper==='waves'?'selected':''}"><span>Волны</span></button>
+        <button type="button" data-wallpaper="mesh" class="wallpaper-card wallpaper-mesh ${settings.wallpaper==='mesh'?'selected':''}"><span>Мягкая сетка</span></button>
+      </div>
+      <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
+    </div>`;
+  const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); };
+  $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ save({preset:btn.dataset.preset}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
+  $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  $('.custom-wallpaper-input',body).addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showToast('Файл обоев должен быть меньше 2 МБ.','warning');return;}const reader=new FileReader();reader.onload=()=>{save({customWallpaper:reader.result});showToast('Свои обои применены.','success');};reader.readAsDataURL(file);});
+  $('.reset-wallpaper',body).addEventListener('click',()=>{save({customWallpaper:null,wallpaper:'aurora'});showToast('Обои сброшены.');});
+}
+
+function renderPeople(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<div class="people-layout"><aside class="people-sidebar"><div class="people-sidebar-head"><div><h2>Мессенджер</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div><label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label><div class="people-search-results"></div><div class="people-divider"></div><strong class="people-list-title">Недавние диалоги</strong><div class="people-conversations"><p class="muted">Загружаю…</p></div></aside><section class="people-chat"><div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div></section></div>`;
+  const search=$('.people-search',body), results=$('.people-search-results',body), conversations=$('.people-conversations',body), chatPane=$('.people-chat',body);
+  let peer=null, lastId=0, poll=null, conversationPoll=null, searchTimer=null, pendingSend=null;
+  const stop=()=>{if(poll)clearInterval(poll);if(conversationPoll)clearInterval(conversationPoll);clearTimeout(searchTimer);poll=null;conversationPoll=null;};
+  win._cleanup=stop;
+  async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}${item.is_admin?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
+  async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.innerHTML=`${escapeHTML(user.username)}${user.is_admin?' <span class="admin-badge-mini" title="Администратор">♛</span>':''}`;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
+  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).innerHTML=renderMarkdown(item.content);lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(item.content);const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender}${item.sender_is_admin?' ♛ АДМИН':''} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
+  let loadingMessages=false;
+  async function loadMessages(initial=false){if(!peer||loadingMessages)return;const requestedPeer=peer;const previousLastId=lastId;loadingMessages=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);if(peer!==requestedPeer)return;const list=$('.people-message-list',chatPane);if(initial){list.replaceChildren();lastId=0;}const received=new Set(data.messages.map(item=>String(item.id)));const hasNew=data.messages.some(item=>Number(item.id)>previousLastId);for(const item of data.messages)appendMessage(item);for(const row of [...list.querySelectorAll('.people-message')])if(!received.has(row.dataset.messageId))row.remove();if(initial||hasNew)list.scrollTop=list.scrollHeight;}catch(e){$('.people-chat-status',chatPane).textContent=e.message;}finally{loadingMessages=false;}}
+  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}${username.toLowerCase()==='carplk'?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.innerHTML=renderMarkdown(data.message.content);showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
+  search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
+}
+
+
+function renderMusic(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <section class="music-app">
+      <div class="music-heading"><div><h2>Музыка</h2><p>Spotify и SoundCloud — через официальные плееры.</p></div><span class="music-note">♫</span></div>
+      <form class="music-search-form"><label>Поиск музыки<input class="music-search-query" type="search" placeholder="Название трека или исполнителя" maxlength="180" required></label><label>Сервис<select class="music-search-service"><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option></select></label><button class="primary" type="submit">Найти</button></form>
+      <p class="music-search-note">Поиск откроется в выбранном сервисе. Выбери трек и вставь его ссылку ниже для встроенного воспроизведения.</p>
+      <form class="music-link-form"><label>Ссылка на трек, альбом или плейлист<input class="music-url" type="url" placeholder="Вставь ссылку Spotify или SoundCloud" required></label><button class="primary" type="submit">Открыть</button></form>
+      <div class="music-error" role="status"></div>
+      <div class="music-embed-wrap"><div class="music-empty"><span>♫</span><b>Выбери музыку</b><small>Вставь ссылку Spotify / SoundCloud или открой свой аудиофайл ниже.</small></div></div>
+      <div class="music-source-row"><a class="secondary music-original hidden" target="_blank" rel="noopener noreferrer">Открыть оригинал ↗</a></div>
+      <section class="local-audio-card"><div><strong>Локальные аудиофайлы</strong><p>Воспроизведение файлов с устройства. Можно скачать выбранный собственный файл обратно.</p></div><label class="secondary music-file-label">Выбрать файл<input class="music-file" type="file" accept="audio/*" hidden></label><div class="local-track-name">Файл не выбран</div><audio class="local-audio" controls preload="metadata"></audio><a class="secondary local-download hidden" download>Скачать свой файл</a></section>
+      <p class="music-legal">Spotify не разрешает скачивать музыку из веб-плеера. В SoundCloud скачивание доступно только для треков, где автор включил официальную загрузку — используй кнопку Download на странице трека. Здесь нет обхода DRM или ограничений авторов.</p>
+    </section>`;
+  const searchForm = $('.music-search-form', body);
+  searchForm.addEventListener('submit', event => { event.preventDefault(); const q=$('.music-search-query',body).value.trim(); if(!q)return; const service=$('.music-search-service',body).value; const target=service==='spotify'?`https://open.spotify.com/search/${encodeURIComponent(q)}`:`https://soundcloud.com/search?q=${encodeURIComponent(q)}`; window.open(target,'_blank','noopener,noreferrer'); });
+  const form = $('.music-link-form', body), input = $('.music-url', body), frameWrap = $('.music-embed-wrap', body), error = $('.music-error', body), original = $('.music-original', body);
+  const audio = $('.local-audio', body), fileInput = $('.music-file', body), fileName = $('.local-track-name', body), download = $('.local-download', body);
+  let localObjectUrl = null;
+  win._cleanup = () => { if (localObjectUrl) URL.revokeObjectURL(localObjectUrl); };
+  form.addEventListener('submit', event => {
+    event.preventDefault(); error.textContent = '';
+    let url;
+    try { url = new URL(input.value.trim()); } catch { error.textContent = 'Вставь корректную ссылку.'; return; }
+    let embedUrl = '';
+    if (url.hostname === 'open.spotify.com' || url.hostname === 'www.spotify.com') {
+      const match = url.pathname.match(/\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/);
+      if (!match) { error.textContent = 'Не удалось распознать ссылку Spotify.'; return; }
+      embedUrl = `https://open.spotify.com/embed/${match[1]}/${match[2]}`;
+    } else if (url.hostname === 'soundcloud.com' || url.hostname === 'www.soundcloud.com' || url.hostname === 'm.soundcloud.com') {
+      if (url.pathname === '/' || url.pathname.startsWith('/discover')) { error.textContent = 'Нужна ссылка на конкретный трек или плейлист SoundCloud.'; return; }
+      embedUrl = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.href)}&color=%23a99cff&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=true`;
+    } else { error.textContent = 'Поддерживаются только ссылки open.spotify.com и soundcloud.com.'; return; }
+    const iframe = document.createElement('iframe');
+    iframe.className = 'music-embed'; iframe.src = embedUrl; iframe.title = 'Музыкальный плеер';
+    iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+    iframe.loading = 'lazy'; iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    frameWrap.replaceChildren(iframe);
+    original.href = url.href; original.classList.remove('hidden');
+  });
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0]; if (!file) return;
+    if (!file.type.startsWith('audio/')) { showToast('Выбери аудиофайл.', 'warning'); return; }
+    if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+    localObjectUrl = URL.createObjectURL(file); audio.src = localObjectUrl;
+    fileName.textContent = file.name; download.href = localObjectUrl; download.download = file.name;
+    download.classList.remove('hidden'); audio.load();
+  });
+}
+
+function renderPython(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="python-app"><div class="python-heading"><div><h2>Python</h2><p>Код выполняется локально в браузере через WebAssembly — не на сервере сайта.</p></div><span class="python-mark">Py</span></div><div class="python-toolbar"><span class="python-runtime-status">Среда Python ещё не загружена</span><button class="secondary python-load" type="button">Загрузить Python</button><button class="primary python-run" type="button" disabled>▶ Запустить</button><button class="secondary python-stop" type="button" disabled>Остановить</button></div><textarea class="python-editor" spellcheck="false" autocapitalize="off" autocomplete="off">print("Привет из Python!")
+
+for i in range(5):
+    print("Число:", i)</textarea><div class="python-output-head"><b>Вывод</b><button class="secondary python-clear" type="button">Очистить</button></div><pre class="python-output" aria-live="polite">Нажми «Загрузить Python», затем запусти код.</pre><p class="python-footnote">Первый запуск загружает Pyodide с официального CDN и может занять некоторое время. Код работает в отдельном Web Worker. Не вводи в редактор секретные ключи и пароли.</p></section>`;
+  const status=$('.python-runtime-status',body), editor=$('.python-editor',body), output=$('.python-output',body), load=$('.python-load',body), run=$('.python-run',body), stop=$('.python-stop',body);
+  let worker=null, ready=false, running=false, workerUrl=null;
+  const setOutput=t=>{output.textContent+=t;output.scrollTop=output.scrollHeight;};
+  function terminate(){if(worker){worker.terminate();worker=null;}if(workerUrl){URL.revokeObjectURL(workerUrl);workerUrl=null;}running=false;stop.disabled=true;run.disabled=!ready;}
+  win._cleanup=terminate;
+  load.addEventListener('click',()=>{
+    if(ready||worker)return;
+    status.textContent='Загружаю среду Python…';load.disabled=true;output.textContent='Загрузка Pyodide…\n';
+    const source=`let pyodide; self.onmessage=async e=>{const d=e.data;try{if(d.type==='init'){importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');pyodide=await loadPyodide();postMessage({type:'ready',version:pyodide.version});}else if(d.type==='run'){let out='';pyodide.setStdout({batched:s=>{out+=s+'\\n';postMessage({type:'stdout',text:s+'\\n'});}});pyodide.setStderr({batched:s=>postMessage({type:'stderr',text:s+'\\n'})});await pyodide.runPythonAsync(d.code);postMessage({type:'done'});}}catch(err){postMessage({type:'error',text:String(err)});}};`;
+    workerUrl=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));worker=new Worker(workerUrl);
+    worker.onmessage=e=>{const d=e.data;if(d.type==='ready'){ready=true;status.textContent='Python '+d.version+' готов';load.textContent='Python загружен';load.disabled=true;run.disabled=false;output.textContent='Среда готова.\n';}else if(d.type==='stdout'||d.type==='stderr'){setOutput(d.text);}else if(d.type==='done'){status.textContent='Выполнение завершено';running=false;run.disabled=false;stop.disabled=true;}else if(d.type==='error'){setOutput(d.text+'\n');status.textContent='Ошибка выполнения';running=false;run.disabled=false;stop.disabled=true;}};
+    worker.onerror=e=>{status.textContent='Не удалось загрузить Python';setOutput(e.message+'\n');terminate();load.disabled=false;};worker.postMessage({type:'init'});
+  });
+  run.addEventListener('click',()=>{if(!ready||running)return;output.textContent='';running=true;run.disabled=true;stop.disabled=false;status.textContent='Выполняю код…';worker.postMessage({type:'run',code:editor.value});});
+  stop.addEventListener('click',()=>{terminate();status.textContent='Выполнение остановлено. Нажми «Загрузить Python», чтобы перезапустить среду.';ready=false;load.disabled=false;load.textContent='Перезагрузить Python';});
+  $('.python-clear',body).addEventListener('click',()=>output.textContent='');
+}
+
+
+function renderYouTube(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `<section class="utility-app youtube-app">
+    <div class="utility-hero"><span class="utility-icon">▶</span><div><h2>YouTube</h2><p>Ищи видео и смотри их во встроенном плеере.</p></div></div>
+    <form class="youtube-search"><label>Поиск на YouTube<input class="youtube-query" type="search" placeholder="Название видео или канала" maxlength="180" required></label><button class="primary" type="submit">Найти</button></form>
+    <form class="youtube-open"><label>Ссылка на видео или ID<input class="youtube-url" type="text" placeholder="https://youtu.be/..." required></label><button class="primary" type="submit">Открыть</button></form>
+    <div class="youtube-frame"><div class="utility-empty"><b>Видео появится здесь</b><small>Вставь обычную ссылку YouTube или найди видео и скопируй его адрес.</small></div></div>
+    <div class="youtube-actions"><a class="secondary youtube-original hidden" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a><a class="secondary" href="https://www.youtube.com/premium" target="_blank" rel="noopener noreferrer">YouTube Premium</a></div>
+    <p class="utility-note">Загрузка роликов через сторонний загрузчик или в обход ограничений YouTube здесь не поддерживается. Офлайн-загрузка доступна в самом YouTube там, где этот режим официально предоставляется.</p>
+  </section>`;
+  const search = $('.youtube-search', body), query = $('.youtube-query', body), form = $('.youtube-open', body), input = $('.youtube-url', body), frame = $('.youtube-frame', body), original = $('.youtube-original', body);
+  search.addEventListener('submit', e => { e.preventDefault(); const q=query.value.trim(); if(q) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,'_blank','noopener,noreferrer'); });
+  form.addEventListener('submit', e => {
+    e.preventDefault(); const raw=input.value.trim(); let url;
+    try { url = new URL(raw.startsWith('http') ? raw : `https://www.youtube.com/watch?v=${encodeURIComponent(raw)}`); } catch { showToast('Проверь ссылку или ID видео.','warning'); return; }
+    let id='';
+    if (url.hostname==='youtu.be' || url.hostname==='www.youtu.be') id=url.pathname.split('/').filter(Boolean)[0]||'';
+    else if (['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(url.hostname)) id=url.searchParams.get('v') || (url.pathname.match(/\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{6,})/)||[])[1] || '';
+    if(!/^[A-Za-z0-9_-]{6,}$/.test(id)){showToast('Не удалось распознать ID видео.','warning');return;}
+    const iframe=document.createElement('iframe'); iframe.className='youtube-player'; iframe.src=`https://www.youtube-nocookie.com/embed/${id}`; iframe.title='YouTube видео'; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'; iframe.allowFullscreen=true; iframe.referrerPolicy='strict-origin-when-cross-origin';
+    frame.replaceChildren(iframe); original.href=`https://www.youtube.com/watch?v=${id}`; original.classList.remove('hidden');
+  });
+}
+
+function renderPhotoEditor(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="utility-app photo-app"><div class="utility-hero"><span class="utility-icon">▧</span><div><h2>Редактор фото</h2><p>Простые настройки изображения прямо в браузере.</p></div></div>
+    <div class="photo-toolbar"><label class="secondary photo-pick">Открыть фото<input class="photo-file" type="file" accept="image/*" hidden></label><button class="secondary photo-reset" type="button" disabled>Сбросить</button><button class="primary photo-save" type="button" disabled>Сохранить PNG</button></div>
+    <div class="photo-stage"><canvas class="photo-canvas" aria-label="Предпросмотр изображения"></canvas><div class="photo-placeholder">Выбери изображение, чтобы начать редактирование.</div></div>
+    <div class="photo-controls">
+      <label>Яркость <output class="photo-brightness-value">100%</output><input class="photo-brightness" type="range" min="20" max="200" value="100"></label>
+      <label>Контраст <output class="photo-contrast-value">100%</output><input class="photo-contrast" type="range" min="20" max="200" value="100"></label>
+      <label>Насыщенность <output class="photo-saturation-value">100%</output><input class="photo-saturation" type="range" min="0" max="200" value="100"></label>
+      <div class="photo-extra"><button class="secondary photo-rotate" type="button" disabled>↻ Повернуть</button><button class="secondary photo-flip" type="button" disabled>⇋ Отразить</button></div>
+    </div><p class="utility-note">Фото обрабатывается локально в этой вкладке и не отправляется на сервер.</p></section>`;
+  const file=$('.photo-file',body), canvas=$('.photo-canvas',body), ctx=canvas.getContext('2d'), placeholder=$('.photo-placeholder',body), save=$('.photo-save',body), reset=$('.photo-reset',body), rotate=$('.photo-rotate',body), flip=$('.photo-flip',body);
+  let img=null, objectUrl=null, angle=0, flipped=false;
+  const sliderNames=['brightness','contrast','saturation'];
+  function draw(){ if(!img)return; const brightness=$('.photo-brightness',body).value, contrast=$('.photo-contrast',body).value, saturation=$('.photo-saturation',body).value; sliderNames.forEach(name=>{$(`.photo-${name}-value`,body).textContent=$(`.photo-${name}`,body).value+'%';}); const max=2400, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)); const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale)); const swap=Math.abs(angle)%180===90; canvas.width=swap?h:w; canvas.height=swap?w:h; ctx.save();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(angle*Math.PI/180);ctx.scale(flipped?-1:1,1);ctx.filter=`brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore(); }
+  file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){showToast('Выбери файл изображения.','warning');return;}if(f.size>18*1024*1024){showToast('Для этого редактора файл должен быть меньше 18 МБ.','warning');return;}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);const next=new Image();next.onload=()=>{img=next;angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);placeholder.classList.add('hidden');canvas.classList.add('loaded');[save,reset,rotate,flip].forEach(b=>b.disabled=false);draw();};next.onerror=()=>showToast('Не удалось открыть изображение.','error');next.src=objectUrl;});
+  sliderNames.forEach(n=>$(`.photo-${n}`,body).addEventListener('input',draw));rotate.addEventListener('click',()=>{angle=(angle+90)%360;draw();});flip.addEventListener('click',()=>{flipped=!flipped;draw();});reset.addEventListener('click',()=>{angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);draw();});save.addEventListener('click',()=>{if(!img)return;canvas.toBlob(blob=>{if(!blob){showToast('Не удалось сохранить изображение.','error');return;}const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download='edited-photo.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');});win._cleanup=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};
+}
+
+function renderGames(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
+    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>Локально или по сети с другими игроками</small></button></div></div><div class="game-stage hidden"></div></section>`;
+  const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
+  function goHome(){gameCleanup();gameCleanup=()=>{};stage.classList.add('hidden');stage.replaceChildren();home.classList.remove('hidden');}
+  function startStage(title,icon,markup){home.classList.add('hidden');stage.classList.remove('hidden');stage.innerHTML=`<div class="game-head"><button class="secondary game-back" type="button">← Назад</button><div><span>${icon}</span><b>${title}</b></div><button class="secondary game-restart" type="button">↻ Заново</button></div><div class="game-content">${markup}</div>`;$('.game-back',stage).addEventListener('click',goHome);}
+  function startSnake(){
+    let mode='classic',timer=null,paused=false,score=0,dir={x:1,y:0},next={x:1,y:0},snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}],food={x:18,y:10},obstacles=[];const cols=28,rows=18;
+    const touchControls=isTouchGameDevice();
+    const snakeControls=touchControls?`<div class="game-pad" aria-label="Управление змейкой"><button data-dir="up" aria-label="Вверх">↑</button><div><button data-dir="left" aria-label="Влево">←</button><button data-dir="down" aria-label="Вниз">↓</button><button data-dir="right" aria-label="Вправо">→</button></div></div>`:'';
+    const snakeHint=touchControls?'Управление: кнопки на экране.':'Управление: стрелки или WASD.';
+    const markup=`<div class="snake-toolbar"><label>Режим<select class="snake-mode"><option value="classic">Классика</option><option value="wrap">Сквозь стены</option><option value="obstacles">Препятствия</option></select></label><b class="snake-score">Счёт: 0</b><button class="secondary snake-pause" type="button">Пауза</button></div><canvas class="snake-canvas" width="560" height="360"></canvas>${snakeControls}<p class="game-hint">${snakeHint}</p>`;
+    startStage('Змейка','🐍',markup);const canvas=$('.snake-canvas',stage),ctx=canvas.getContext('2d'),scoreEl=$('.snake-score',stage),pause=$('.snake-pause',stage),modeSelect=$('.snake-mode',stage);
+    function makeFood(){let p;do{p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}while(snake.some(s=>s.x===p.x&&s.y===p.y)||obstacles.some(s=>s.x===p.x&&s.y===p.y));food=p;}
+    function reset(){clearInterval(timer);mode=modeSelect.value;score=0;dir={x:1,y:0};next={x:1,y:0};snake=[{x:8,y:10},{x:7,y:10},{x:6,y:10}];obstacles=[];if(mode==='obstacles'){while(obstacles.length<13){const p={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};if(p.y===10&&p.x>=5&&p.x<=10)continue;if(!obstacles.some(o=>o.x===p.x&&o.y===p.y))obstacles.push(p);}}makeFood();paused=false;pause.textContent='Пауза';scoreEl.textContent='Счёт: 0';draw();timer=setInterval(tick,125);}
+    function draw(){ctx.fillStyle='#111522';ctx.fillRect(0,0,560,360);ctx.strokeStyle='rgba(255,255,255,.035)';for(let x=0;x<=cols;x++) {ctx.beginPath();ctx.moveTo(x*20,0);ctx.lineTo(x*20,360);ctx.stroke();}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*20);ctx.lineTo(560,y*20);ctx.stroke();}ctx.fillStyle='#f18b9a';ctx.beginPath();ctx.arc(food.x*20+10,food.y*20+10,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8b90ab';obstacles.forEach(p=>ctx.fillRect(p.x*20+2,p.y*20+2,16,16));snake.forEach((p,i)=>{ctx.fillStyle=i?'#86d6b2':'#b9a8ff';ctx.fillRect(p.x*20+1,p.y*20+1,18,18);});}
+    function end(){clearInterval(timer);timer=null;ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,560,360);ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.textAlign='center';ctx.fillText('Игра окончена',280,170);ctx.font='16px system-ui';ctx.fillText('Счёт: '+score,280,202);}
+    function tick(){if(paused)return;dir=next;let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(mode==='wrap'){h.x=(h.x+cols)%cols;h.y=(h.y+rows)%rows;}else if(h.x<0||h.y<0||h.x>=cols||h.y>=rows){end();return;}if(snake.some((p,i)=>i>0&&p.x===h.x&&p.y===h.y)||obstacles.some(p=>p.x===h.x&&p.y===h.y)){end();return;}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score+=10;scoreEl.textContent='Счёт: '+score;makeFood();}else snake.pop();draw();}
+    function setDir(d){if(d==='up'&&next.y!==1)next={x:0,y:-1};if(d==='down'&&next.y!==-1)next={x:0,y:1};if(d==='left'&&next.x!==1)next={x:-1,y:0};if(d==='right'&&next.x!==-1)next={x:1,y:0};}
+    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const keys={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};const direction=keys[e.code]||({w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]);if(direction){e.preventDefault();setDir(direction);}};if(!touchControls)document.addEventListener('keydown',key);stage.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDir(b.dataset.dir)));pause.addEventListener('click',()=>{paused=!paused;pause.textContent=paused?'Продолжить':'Пауза';});modeSelect.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{clearInterval(timer);if(!touchControls)document.removeEventListener('keydown',key);};
+  }
+  function startMines(){
+    const size=9,mines=10;let board=[],revealed=0,flags=0,ended=false,flagMode=false;
+    startStage('Сапёр','💣',`<div class="mines-toolbar"><b class="mines-status">Найди ${mines} мин</b><button class="secondary mines-flag" type="button">⚑ Режим флажков: выкл.</button></div><div class="mines-board"></div><p class="game-hint">Нажми клетку, чтобы открыть. Включи режим флажков или используй правую кнопку мыши.</p>`);
+    const grid=$('.mines-board',stage),status=$('.mines-status',stage),flag=$('.mines-flag',stage);
+    function init(){board=Array.from({length:size*size},()=>({mine:false,open:false,flag:false,n:0}));revealed=0;flags=0;ended=false;while(board.filter(c=>c.mine).length<mines){const i=Math.floor(Math.random()*board.length);board[i].mine=true;}board.forEach((c,i)=>{if(c.mine)return;const x=i%size,y=Math.floor(i/size);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<size&&ny<size&&board[ny*size+nx].mine)c.n++;}});render();}
+    function render(){grid.replaceChildren();board.forEach((c,i)=>{const b=document.createElement('button');b.className='mine-cell'+(c.open?' open':'');b.type='button';b.textContent=c.flag?'⚑':c.open?(c.mine?'✹':(c.n||'')):'';b.dataset.index=i;if(c.open&&c.n)b.dataset.n=c.n;b.disabled=c.open||ended;b.addEventListener('click',()=>{const cell=board[i];if(ended)return;if(flagMode){toggleFlag(i);return;}reveal(i);});b.addEventListener('contextmenu',e=>{e.preventDefault();toggleFlag(i);});grid.append(b);});status.textContent=ended?(board.some(c=>c.mine&&c.open)?'Игра окончена — попробуй ещё раз!':'Победа! Все безопасные клетки открыты.'): `Мины: ${mines} · Флажки: ${flags}`;}
+    function toggleFlag(i){if(ended||board[i].open)return;board[i].flag=!board[i].flag;flags+=board[i].flag?1:-1;render();}
+    function reveal(i){if(ended||board[i].open||board[i].flag)return;const stack=[i];while(stack.length){const k=stack.pop(),c=board[k];if(c.open||c.flag)continue;c.open=true;revealed++;if(c.mine){ended=true;board.forEach(x=>{if(x.mine)x.open=true;});break;}if(c.n===0){const x=k%size,y=Math.floor(k/size);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy,ni=ny*size+nx;if(nx>=0&&ny>=0&&nx<size&&ny<size&&!board[ni].open&&!board[ni].mine)stack.push(ni);}}}if(revealed===size*size-mines)ended=true;render();}
+    flag.addEventListener('click',()=>{flagMode=!flagMode;flag.textContent=`⚑ Режим флажков: ${flagMode?'вкл.':'выкл.'}`;flag.classList.toggle('active',flagMode);});$('.game-restart',stage).addEventListener('click',init);init();gameCleanup=()=>{};
+  }
+  function start2048(){
+    let board=Array(16).fill(0),score=0;
+    const touchControls=isTouchGameDevice();
+    const mergeControls=touchControls?`<div class="merge-pad" aria-label="Управление 2048"><button data-move="up" aria-label="Вверх">↑</button><div><button data-move="left" aria-label="Влево">←</button><button data-move="down" aria-label="Вниз">↓</button><button data-move="right" aria-label="Вправо">→</button></div></div>`:'';
+    const mergeHint=touchControls?'Управление: кнопки на экране.':'Управление: стрелки на клавиатуре.';
+    startStage('2048','🔢',`<div class="merge-toolbar"><b class="merge-score">Счёт: 0</b><span>Объедини одинаковые числа</span></div><div class="merge-board"></div>${mergeControls}<p class="game-hint">${mergeHint}</p>`);
+    const grid=$('.merge-board',stage),scoreEl=$('.merge-score',stage);
+    function addTile(){const empty=board.map((v,i)=>v?null:i).filter(v=>v!==null);if(empty.length)board[empty[Math.floor(Math.random()*empty.length)]]=Math.random()<.9?2:4;}
+    function render(){grid.replaceChildren();board.forEach(v=>{const cell=document.createElement('div');cell.className='merge-cell'+(v?' v'+Math.min(v,2048):'');cell.textContent=v||'';grid.append(cell);});scoreEl.textContent='Счёт: '+score;}
+    function move(dir){const before=board.join(',');for(let line=0;line<4;line++){let ids=Array.from({length:4},(_,k)=>dir==='left'?line*4+k:dir==='right'?line*4+(3-k):dir==='up'?k*4+line:(3-k)*4+line);let vals=ids.map(i=>board[i]).filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++;}else out.push(vals[i]);}while(out.length<4)out.push(0);ids.forEach((id,i)=>board[id]=out[i]);}if(before!==board.join(',')){addTile();render();}}
+    const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();move(m[e.key]);}};if(!touchControls)document.addEventListener('keydown',key);stage.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));$('.game-restart',stage).addEventListener('click',()=>{board=Array(16).fill(0);score=0;addTile();addTile();render();});addTile();addTile();render();gameCleanup=()=>{if(!touchControls)document.removeEventListener('keydown',key);};
+  }
+  function startTtt(){
+    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди на одном экране</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>С другими игроками</b><small>Приглашение по логину или из списка чатов</small></button></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    $('.ttt-local-mode',stage).addEventListener('click',startLocalTtt);
+    $('.ttt-online-mode',stage).addEventListener('click',startOnlineLobby);
+  }
+  function startLocalTtt(){
+    let board=Array(9).fill(''),turn='X',done=false;
+    startStage('Крестики-нолики','⭕',`<div class="ttt-status">Ходит: X</div><div class="ttt-board"></div><p class="game-hint">Локальная игра на двоих за одним устройством.</p>`);const grid=$('.ttt-board',stage),status=$('.ttt-status',stage);
+    function check(){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];const winner=lines.find(line=>board[line[0]]&&board[line[0]]===board[line[1]]&&board[line[1]]===board[line[2]]);if(winner){done=true;status.textContent=`Победили ${board[winner[0]]}!`;return;}if(board.every(Boolean)){done=true;status.textContent='Ничья!';return;}status.textContent=`Ходит: ${turn}`;}
+    function render(){grid.replaceChildren();board.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='ttt-cell';b.textContent=v;b.disabled=!!v||done;b.addEventListener('click',()=>{board[i]=turn;turn=turn==='X'?'O':'X';check();render();});grid.append(b);});}
+    function reset(){board=Array(9).fill('');turn='X';done=false;check();render();}$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{};
+  }
+  async function startOnlineLobby(){
+    startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по логину<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    const searchForm=$('.ttt-search-form',stage), searchInput=$('.ttt-search-input',stage), searchResults=$('.ttt-search-results',stage);
+    const contactList=$('.ttt-contact-list',stage), incomingList=$('.ttt-incoming-list',stage), outgoingList=$('.ttt-outgoing-list',stage), activeList=$('.ttt-active-list',stage), lobbyStatus=$('.ttt-lobby-status',stage);
+    let lobbyTimer=null,searchTimer=null,refreshing=false;
+    const stop=()=>{if(lobbyTimer)clearInterval(lobbyTimer);if(searchTimer)clearTimeout(searchTimer);lobbyTimer=null;searchTimer=null;};
+    function empty(parent,text){const note=document.createElement('small');note.className='muted';note.textContent=text;parent.replaceChildren(note);}
+    function userRow(parent,username,detail,buttonText,handler,isAdmin=false){
+      const row=document.createElement('div');row.className='ttt-list-row';
+      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+username;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=buttonText;button.addEventListener('click',handler);row.append(copy,button);parent.append(row);return button;
+    }
+    async function sendInvite(username,button){
+      if(button)button.disabled=true;
+      try{const data=await api('/api/games/ttt/invites',{method:'POST',body:JSON.stringify({username})});showToast(data.existing?'Приглашение уже ожидает ответа.':`Приглашение отправлено игроку ${data.username}.`,'success');await refreshLobby();}
+      catch(error){showToast(error.message,'warning');if(button)button.disabled=false;}
+    }
+    async function loadContacts(){
+      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по логину выше.');return;}
+        for(const item of data.conversations)userRow(contactList,item.username,'Есть личный чат','Играть',event=>sendInvite(item.username,event.currentTarget),Boolean(item.is_admin));
+      }catch(error){empty(contactList,error.message);}
+    }
+    async function searchPlayers(query){
+      searchResults.replaceChildren();if(query.length<2)return;
+      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь логин.');return;}
+        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin));}
+      }catch(error){empty(searchResults,error.message);}
+    }
+    async function refreshLobby(){
+      if(refreshing||!stage.isConnected)return;refreshing=true;
+      try{const data=await api('/api/games/ttt/lobby');
+        incomingList.replaceChildren();if(!data.incoming.length)empty(incomingList,'Пока нет приглашений.');
+        for(const item of data.incoming){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Приглашает сыграть';copy.append(name,note);const actions=document.createElement('div');actions.className='ttt-row-actions';const accept=document.createElement('button');accept.className='primary';accept.type='button';accept.textContent='Принять';accept.addEventListener('click',async()=>{accept.disabled=true;try{const result=await api(`/api/games/ttt/invites/${item.id}/accept`,{method:'POST'});openOnlineGame(result.game);}catch(error){showToast(error.message,'error');accept.disabled=false;await refreshLobby();}});const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Отклонить';decline.addEventListener('click',async()=>{try{await api(`/api/games/ttt/invites/${item.id}/decline`,{method:'POST'});await refreshLobby();}catch(error){showToast(error.message,'error');}});actions.append(accept,decline);row.append(copy,actions);incomingList.append(row);}
+        outgoingList.replaceChildren();if(!data.outgoing.length)empty(outgoingList,'Нет ожидающих приглашений.');
+        for(const item of data.outgoing){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Ожидает ответа';copy.append(name,note);row.append(copy);outgoingList.append(row);}
+        activeList.replaceChildren();if(!data.games.length)empty(activeList,'Активных игр пока нет.');
+        for(const game of data.games){const opponent=game.player_x===currentUser?.username?game.player_o:game.player_x;userRow(activeList,opponent,'Игра не завершена','Продолжить',async()=>{try{const result=await api(`/api/games/ttt/${encodeURIComponent(game.id)}`);openOnlineGame(result.game);}catch(error){showToast(error.message,'error');}},game.player_x===currentUser?.username?Boolean(game.player_o_is_admin):Boolean(game.player_x_is_admin));}
+        lobbyStatus.textContent='Приглашение действует 15 минут. Ходы обновляются автоматически.';
+      }catch(error){lobbyStatus.textContent=`Не удалось обновить список: ${error.message}`;}
+      finally{refreshing=false;}
+    }
+    function openOnlineGame(initialGame){
+      gameCleanup();gameCleanup=()=>{};
+      const gameId=initialGame.id;
+      startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online-match"><p class="ttt-status"></p><div class="ttt-match-players"></div><div class="ttt-board"></div><p class="game-hint ttt-match-hint">Игра синхронизируется с сервером.</p></div>`);
+      $('.game-restart',stage).classList.add('hidden');
+      const grid=$('.ttt-board',stage),status=$('.ttt-status',stage),players=$('.ttt-match-players',stage),hint=$('.ttt-match-hint',stage);
+      let game=initialGame,pollTimer=null,loadingMove=false,renderedKey='';
+      function render(){
+        const key=[game.board.join(''),game.status,game.turnUsername,game.winnerUsername,game.youAre].join('|');if(key===renderedKey)return;renderedKey=key;
+        players.textContent=`X — @${game.playerX}${game.playerXIsAdmin?' ♛':''} · O — @${game.playerO}${game.playerOIsAdmin?' ♛':''} · Ты играешь за ${game.youAre}`;
+        if(game.status==='won')status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;
+        else if(game.status==='draw')status.textContent='Ничья!';
+        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход (${game.youAre})`:`Ходит @${game.turnUsername}.`;
+        hint.textContent=game.status==='active'?'Поле обновляется автоматически на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к списку игр.';
+        grid.replaceChildren();game.board.forEach((value,index)=>{const cell=document.createElement('button');cell.type='button';cell.className='ttt-cell'+(value==='X'?' mark-x':value==='O'?' mark-o':'');cell.textContent=value||'';cell.disabled=Boolean(value)||game.status!=='active'||game.turnUsername!==currentUser?.username||loadingMove;cell.addEventListener('click',async()=>{if(loadingMove)return;loadingMove=true;renderedKey='';render();try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({cell:index})});game=result.game;}catch(error){showToast(error.message,'warning');try{const latest=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=latest.game;}catch{/* Game may have been removed. */}}finally{loadingMove=false;renderedKey='';render();}});grid.append(cell);});
+      }
+      async function pollGame(){if(!stage.isConnected)return; if(loadingMove)return;try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить игру: ${error.message}`;}}
+      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
+    }
+    searchForm.addEventListener('submit',event=>{event.preventDefault();const query=searchInput.value.trim();if(query.length<2){showToast('Введи минимум 2 символа логина.','warning');return;}searchPlayers(query);});
+    searchInput.addEventListener('input',()=>{if(searchTimer)clearTimeout(searchTimer);const query=searchInput.value.trim();searchTimer=setTimeout(()=>searchPlayers(query),250);});
+    await loadContacts();await refreshLobby();lobbyTimer=setInterval(refreshLobby,2200);gameCleanup=stop;
+  }
+  const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt};
+  $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
+  win._cleanup=()=>{gameCleanup();};
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function registerServiceWorkerSilently() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
+  try { return await navigator.serviceWorker.register(new URL('sw.js', document.baseURI)); }
+  catch (error) { console.warn('Service Worker недоступен:', error); return null; }
+}
+
+async function renderNotifications(win) {
+  const body = $('.window-body', win);
+  body.innerHTML = `
+    <div class="notifications-page">
+      <div class="notifications-hero"><span class="notifications-icon">♢</span><div><h2>Уведомления</h2><p>Получай уведомление, когда ИИ завершит ответ — даже если вкладка закрыта.</p></div></div>
+      <div class="notifications-status" aria-live="polite">Проверяю поддержку браузера…</div>
+      <div class="notifications-actions"><button class="primary enable-push" type="button">Включить уведомления</button><button class="secondary disable-push" type="button">Отключить</button></div>
+      <p class="notifications-note">Для этого нужны HTTPS, разрешение браузера на уведомления и работающий сервер. Ответ ИИ продолжает генерироваться на сервере, даже если ты закроешь вкладку.</p>
+    </div>`;
+  const status = $('.notifications-status', body);
+  const enable = $('.enable-push', body);
+  const disable = $('.disable-push', body);
+  const capability = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+  async function refresh() {
+    if (!capability) {
+      status.textContent = 'Этот браузер не поддерживает push-уведомления или сайт открыт не по HTTPS.';
+      enable.disabled = true; disable.disabled = true; return;
+    }
+    try {
+      const [serverState, registration] = await Promise.all([api('/api/push/status'), registerServiceWorkerSilently()]);
+      const subscription = await registration?.pushManager.getSubscription();
+      status.textContent = Notification.permission === 'denied'
+        ? 'Уведомления запрещены в настройках браузера.'
+        : subscription && serverState.subscribed ? 'Уведомления включены на этом устройстве.'
+        : serverState.enabled ? 'Уведомления пока выключены.'
+        : 'Сервер ещё не настроен для push-уведомлений. Нужен пакет web-push.';
+      enable.disabled = !serverState.enabled || Notification.permission === 'denied';
+      disable.disabled = !subscription;
+    } catch (error) { status.textContent = error.message; enable.disabled = true; disable.disabled = true; }
+  }
+  enable.addEventListener('click', async () => {
+    enable.disabled = true; status.textContent = 'Подключаю уведомления…';
+    try {
+      const keyData = await api('/api/push/public-key');
+      if (!keyData.enabled || !keyData.publicKey) throw new Error(keyData.error || 'Push-уведомления не настроены на сервере.');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Разрешение на уведомления не выдано.');
+      const registration = await navigator.serviceWorker.register(new URL('sw.js', document.baseURI));
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) });
+      await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(subscription.toJSON()) });
+      showToast('Push-уведомления включены.', 'success');
+    } catch (error) { showToast(error.message, 'error'); }
+    await refresh();
+  });
+  disable.addEventListener('click', async () => {
+    disable.disabled = true;
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(new URL('sw.js', document.baseURI));
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await api('/api/push/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }) });
+        await subscription.unsubscribe();
+      }
+      showToast('Push-уведомления отключены.');
+    } catch (error) { showToast(error.message, 'error'); }
+    await refresh();
+  });
+  await refresh();
+}
+
+function renderAbout(win) {
+  $('.window-body', win).innerHTML = `
+    <div class="about">
+      <h2>Чат</h2>
+      <div class="about-list">
+        <div><strong>Версия</strong><span>1.10.0 beta — ИИ, мессенджер, фото, игры и YouTube</span></div>
+        <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
+        <div><strong>Сервер</strong><span>Node.js · Express</span></div>
+        <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
+        <div><strong>Провайдеры</strong><span>DeepSeek · OpenAI · xAI · Gemini · Универсальный API</span></div>
+      </div>
+    </div>`;
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+$$('[data-open]').forEach(button => button.addEventListener('click', () => {
+  openWindow(button.dataset.open);
+  $('#startMenu').classList.add('hidden');
+}));
+$('#startButton').addEventListener('click', () => $('#startMenu').classList.toggle('hidden'));
+window.addEventListener('resize', layoutWindows);
+$('#logoutButton').addEventListener('click', async () => {
+  $('#startMenu').classList.add('hidden');
+  const accepted = await confirmDialog({ title: 'Выйти из аккаунта?', message: 'Текущая сессия будет завершена. Сохранённые чаты и API-ключи останутся на этом компьютере.', confirmText: 'Выйти', danger: false });
+  if (!accepted) return;
+  try {
+    await api('/api/logout', { method: 'POST' });
+    clearApiToken();
+    addLog('info', 'Пользователь завершил сессию');
+    location.reload();
+  } catch (error) { addLog('error', `Ошибка выхода: ${error.message}`); showToast(error.message, 'error'); }
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('#startMenu') && !event.target.closest('#startButton')) $('#startMenu').classList.add('hidden');
+});
+document.addEventListener('contextmenu', event => {
+  if ($('#desktop').classList.contains('hidden')) return;
+  if (event.target.closest('.window, .taskbar, .start-menu')) return;
+  event.preventDefault();
+  $('#startMenu').classList.remove('hidden');
+});
+function tickClock() {
+  $('#clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+setInterval(tickClock, 15000);
+
+(async function boot() {
+  try {
+    const result = await api('/api/me', {}, { silent: true });
+    currentUser = result.user;
+    addLog('success', `Восстановлена сессия: ${currentUser.username}`);
+    updateCurrentUserDisplay();
+    await showDesktop();
+  } catch {
+    // Not signed in yet; show the login screen.
+  }
+})();
