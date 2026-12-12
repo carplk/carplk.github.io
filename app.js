@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.5-beta-build-20261212-39';
+const FRONTEND_BUILD_ID = '1.28.6-beta-build-20261212-40';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -111,43 +111,6 @@ function modelOptionsFor(provider, selected = '') {
   if (defaultId && !models.some(item => item.id === defaultId)) models.unshift({ id: defaultId, name: defaultId });
   if (selected && !models.some(item => item.id === selected)) models.unshift({ id: selected, name: selected });
   return models.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name && item.name !== item.id ? `${item.name} · ${item.id}` : item.id)}</option>`).join('');
-}
-
-const GEMINI_IMAGE_DEFAULT = 'gemini-3.1-flash-image';
-const GEMINI_IMAGE_MODELS = [
-  { id: 'gemini-3.1-flash-image', name: 'Nano Banana 2 · быстро' },
-  { id: 'gemini-3.1-flash-lite-image', name: 'Nano Banana 2 Lite · быстрее' },
-  { id: 'gemini-3-pro-image', name: 'Nano Banana Pro · детально' },
-  { id: 'gemini-nano-banana-2.1', name: 'Nano Banana 2.1' },
-  { id: 'gemini-nano-banana-3', name: 'Nano Banana 3' },
-];
-function imageModelChoiceKey() {
-  const username = String(currentUser?.username || 'default').trim().toLowerCase();
-  return `ai2000.imageModel.${encodeURIComponent(username)}`;
-}
-function getGeminiImageModels() {
-  const discovered = getAvailableModels('gemini').filter(item => /(?:image|nano-banana)/i.test(item.id) && !/2\.5-flash-image/i.test(item.id));
-  const models = discovered.map(item => {
-    const known = GEMINI_IMAGE_MODELS.find(entry => entry.id === item.id);
-    return { id: item.id, name: known?.name || item.name || item.id };
-  });
-  if (!models.some(item => item.id === GEMINI_IMAGE_DEFAULT)) {
-    const fallback = GEMINI_IMAGE_MODELS.find(item => item.id === GEMINI_IMAGE_DEFAULT);
-    models.unshift({ ...fallback });
-  }
-  return models.sort((a, b) => {
-    const ai = GEMINI_IMAGE_MODELS.findIndex(x => x.id === a.id);
-    const bi = GEMINI_IMAGE_MODELS.findIndex(x => x.id === b.id);
-    return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a.id.localeCompare(b.id);
-  });
-}
-function imageModelOptionsFor(selected = '') {
-  const models = getGeminiImageModels();
-  if (selected && !models.some(item => item.id === selected)) {
-    const fallback = GEMINI_IMAGE_MODELS.find(item => item.id === selected);
-    if (fallback) models.unshift({ ...fallback });
-  }
-  return models.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name || item.id)}</option>`).join('');
 }
 
 // Remember the last used provider/model separately for each signed-in account.
@@ -830,7 +793,6 @@ function renderMarkdown(source) {
   const inline = value => {
     let out = escapeHTML(value);
     out = out.replace(/`([^`\n]+)`/g, '<code class="md-inline-code">$1</code>');
-    out = out.replace(/!\[([^\]\n]*)\]\((\/api\/ai-images\/[a-f0-9-]{36})\)/gi, (_, alt, src) => `<img class="ai-generated-image" data-src="${src}" alt="${alt}" loading="lazy" decoding="async">`);
     out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
     out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
@@ -857,49 +819,6 @@ function renderMarkdown(source) {
   return out.join('');
 }
 
-const aiImageBlobCache = new Map();
-async function hydrateAiGeneratedImages(container) {
-  if (!container) return;
-  for (const image of container.querySelectorAll('.ai-generated-image[data-src]')) {
-    if (image.dataset.loading === '1') continue;
-    image.dataset.loading = '1';
-    const endpoint = image.dataset.src;
-    try {
-      const cacheKey = `${String(currentUser?.username || 'default').toLowerCase()}:${endpoint}`;
-      let objectUrl = aiImageBlobCache.get(cacheKey);
-      if (!objectUrl) {
-        const response = await fetch(apiUrl(endpoint), {
-          cache: 'no-store',
-          credentials: API_BASE ? 'omit' : 'same-origin',
-          headers: API_BASE && getStoredApiToken() ? { Authorization: `Bearer ${getStoredApiToken()}` } : {}
-        });
-        if (!response.ok) throw new Error(`Ошибка загрузки изображения (${response.status})`);
-        const blob = await response.blob();
-        if (!/^image\/(png|jpeg|webp)$/i.test(blob.type)) throw new Error('Сервер вернул неподдерживаемый формат изображения.');
-        objectUrl = URL.createObjectURL(blob);
-        aiImageBlobCache.set(cacheKey, objectUrl);
-        if (aiImageBlobCache.size > 24) {
-          const oldest = aiImageBlobCache.keys().next().value;
-          URL.revokeObjectURL(aiImageBlobCache.get(oldest));
-          aiImageBlobCache.delete(oldest);
-        }
-      }
-      image.src = objectUrl;
-      image.removeAttribute('data-src');
-      image.dataset.loading = '0';
-    } catch (error) {
-      image.dataset.loading = '0';
-      image.alt = 'Не удалось загрузить сгенерированное изображение';
-      image.title = error.message;
-      image.classList.add('media-load-error');
-    }
-  }
-}
-window.addEventListener('pagehide', () => {
-  for (const objectUrl of aiImageBlobCache.values()) URL.revokeObjectURL(objectUrl);
-  aiImageBlobCache.clear();
-});
-
 function createMessage(messagesElement, role, content, providerId, options = {}) {
   const message = document.createElement('article');
   message.className = `message ${role}${options.animate ? ' is-new-message' : ''}`;
@@ -913,7 +832,6 @@ function createMessage(messagesElement, role, content, providerId, options = {})
   message.append(who, body);
   if (options.actions) addMessageActions(message, options.actions);
   messagesElement.append(message);
-  hydrateAiGeneratedImages(body);
   messagesElement.scrollTop = messagesElement.scrollHeight;
   return message;
 }
@@ -988,18 +906,10 @@ function renderChatWindow(win, initial = {}) {
         </div>
         <div class="messages" aria-live="polite"></div>
         <div class="chat-status" role="status">Выбери провайдера и напиши сообщение.</div>
-        <div class="composer ai-composer">
+        <div class="composer">
           <textarea maxlength="12000" placeholder="Напиши сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea>
-          <label class="ai-image-model-wrap" title="Выбор модели Gemini Nano Banana. Генерация может тарифицироваться Google API.">
-            <span class="ai-image-model-caption">🍌 Модель изображения</span>
-            <select class="ai-image-model" aria-label="Модель генерации изображений"></select>
-            <small class="ai-image-cost-note">Генерация может быть платной</small>
-          </label>
-          <div class="ai-composer-actions">
-            <button class="secondary ai-generate-image" type="button" title="Создать изображение через Gemini Nano Banana. Может взиматься плата Google API.">🍌 Создать фото</button>
-            <button class="secondary stop-generation" type="button" hidden>Остановить</button>
-            <button class="primary send" type="button">Отправить</button>
-          </div>
+          <button class="secondary stop-generation" type="button" hidden>Остановить</button>
+          <button class="primary send" type="button">Отправить</button>
         </div>
       </section>
     </div>`;
@@ -1011,8 +921,6 @@ function renderChatWindow(win, initial = {}) {
   const input = $('textarea', body);
   const sendButton = $('.send', body);
   const stopButton = $('.stop-generation', body);
-  const imageButton = $('.ai-generate-image', body);
-  const imageModelSelect = $('.ai-image-model', body);
   let chatId = initial.id || null;
   let loadSequence = 0;
   const sidebar = $('.ai-sidebar', body);
@@ -1031,9 +939,6 @@ function renderChatWindow(win, initial = {}) {
   providerSelect.value = currentProvider;
   modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel);
   modelSelect.value = currentModel;
-  const rememberedImageModel = localStorage.getItem(imageModelChoiceKey()) || GEMINI_IMAGE_DEFAULT;
-  imageModelSelect.innerHTML = imageModelOptionsFor(rememberedImageModel);
-  imageModelSelect.value = rememberedImageModel;
 
   async function saveChatConfig() {
     const nextProvider = providerSelect.value;
@@ -1130,8 +1035,7 @@ function renderChatWindow(win, initial = {}) {
       const savedMessages = Array.isArray(result.chat.messages) ? result.chat.messages : [];
       for (const item of savedMessages) {
         if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
-        const messageProvider = item.role === 'assistant' && item.content.includes('/api/ai-images/') ? 'gemini' : currentProvider;
-        createMessage(messages, item.role, item.content, messageProvider, { id: item.id, actions: { editable: true, deletable: true } });
+        const node = createMessage(messages, item.role, item.content, currentProvider, { id: item.id, actions: { editable: true, deletable: true } });
       }
       $('.window-title', win).textContent = 'ИИ';
       await drawAiSidebar();
@@ -1205,75 +1109,6 @@ function renderChatWindow(win, initial = {}) {
     if (outcome === 'timeout') status.textContent = `Не удалось подтвердить ответ. Он мог сохраниться на сервере. ${result.error || ''}`.trim();
     else status.textContent = 'Соединение с сервером потеряно. Проверь подключение и открой этот чат повторно.';
     return outcome;
-  }
-
-  async function sendAiImage() {
-    const prompt = input.value.trim();
-    if (!prompt || busy) return;
-    if (!keyStatus.gemini) {
-      showToast('Добавь API-ключ Gemini в настройках API, чтобы использовать Nano Banana.', 'warning');
-      status.textContent = 'Для генерации изображений нужен сохранённый ключ Gemini.';
-      return;
-    }
-    const imageModel = imageModelSelect.value || GEMINI_IMAGE_DEFAULT;
-    busy = true;
-    input.disabled = true;
-    sendButton.disabled = true;
-    imageButton.disabled = true;
-    imageModelSelect.disabled = true;
-    status.textContent = 'Nano Banana создаёт изображение… Это может занять немного времени.';
-    status.classList.add('busy');
-    addLog('info', `Генерация изображения → Gemini / ${imageModel}`);
-    try {
-      if (!chatId) {
-        const chatProvider = keyStatus[currentProvider] ? currentProvider : 'gemini';
-        const chatModel = chatProvider === currentProvider ? currentModel : providers.gemini.model;
-        const created = await api('/api/chats', {
-          method: 'POST',
-          body: JSON.stringify({ provider: chatProvider, model: chatModel })
-        });
-        chatId = created.chat.id;
-        win.dataset.chatId = chatId;
-        if (chatProvider !== currentProvider) {
-          currentProvider = chatProvider;
-          currentModel = chatModel;
-          providerSelect.value = currentProvider;
-          modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel);
-          modelSelect.value = currentModel;
-          rememberLastChatConfig(currentProvider, currentModel);
-        }
-      }
-      const result = await api(`/api/chats/${encodeURIComponent(chatId)}/image`, {
-        method: 'POST',
-        body: JSON.stringify({ prompt, model: imageModel })
-      });
-      input.value = '';
-      createMessage(messages, 'user', result.user.content, currentProvider, { id: result.user.id, animate: true, actions: { editable: true, deletable: true } });
-      const assistantNode = createMessage(messages, 'assistant', result.message.content, 'gemini', { id: result.message.id, animate: true, actions: { editable: true, deletable: true } });
-      assistantNode.querySelectorAll('.ai-generated-image').forEach(image => image.addEventListener('load', () => { messages.scrollTop = messages.scrollHeight; }, { once: true }));
-      status.textContent = `Изображение создано · ${imageModel}`;
-      showToast('Изображение готово и сохранено в истории чата.', 'success');
-      addLog('success', `Gemini создал изображение (${imageModel})`);
-      await refreshChats();
-      await drawAiSidebar(false);
-      $('.window-title', win).textContent = 'ИИ';
-      renderTaskItems();
-    } catch (error) {
-      status.textContent = `Не удалось создать изображение: ${error.message}`;
-      showToast(error.message, 'error');
-      addLog('error', `Nano Banana: ${error.message}`);
-      if (chatId) {
-        try { await loadChat(); } catch {}
-      }
-    } finally {
-      busy = false;
-      input.disabled = false;
-      sendButton.disabled = false;
-      imageButton.disabled = false;
-      imageModelSelect.disabled = false;
-      status.classList.remove('busy');
-      input.focus();
-    }
   }
 
   async function sendMessage() {
@@ -1448,27 +1283,13 @@ function renderChatWindow(win, initial = {}) {
     });
   });
   modelSelect.addEventListener('change', () => saveChatConfig());
-  imageModelSelect.addEventListener('change', () => {
-    try { localStorage.setItem(imageModelChoiceKey(), imageModelSelect.value); } catch {}
-  });
   window.addEventListener('ai-models-updated', event => {
-    if (event.detail?.provider === currentProvider) {
-      const selected = modelSelect.value || currentModel;
-      modelSelect.innerHTML = modelOptionsFor(currentProvider, selected);
-      modelSelect.value = selected;
-    }
-    if (event.detail?.provider === 'gemini') {
-      const selected = imageModelSelect.value || GEMINI_IMAGE_DEFAULT;
-      imageModelSelect.innerHTML = imageModelOptionsFor(selected);
-      imageModelSelect.value = selected;
-    }
+    if (event.detail?.provider !== currentProvider) return;
+    const selected = modelSelect.value || currentModel;
+    modelSelect.innerHTML = modelOptionsFor(currentProvider, selected);
+    modelSelect.value = selected;
   });
   sendButton.addEventListener('click', sendMessage);
-  imageButton.addEventListener('click', sendAiImage);
-  messages.addEventListener('click', event => {
-    const image = event.target.closest('.ai-generated-image');
-    if (image) openMediaViewer(image.src, image.alt || 'Изображение, созданное ИИ');
-  });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -3423,7 +3244,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.5 beta — генерация изображений Gemini Nano Banana и мобильная панель ИИ</span></div>
+        <div><strong>Версия</strong><span>v1.28.6 beta — Telegram-бот Gemini и меню чатов</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
