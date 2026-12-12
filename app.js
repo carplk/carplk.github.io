@@ -2,12 +2,20 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.23.9-beta-build-20261212-19';
+const FRONTEND_BUILD_ID = '1.24.0-beta-build-20261212-21';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
-  return window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+  return window.matchMedia('(pointer: coarse) and (hover: none)').matches || Number(navigator.maxTouchPoints || 0) > 0;
 }
+function updateDeviceClass() {
+  document.documentElement.classList.toggle('is-touch-device', isTouchGameDevice());
+  document.documentElement.classList.toggle('is-small-screen', window.matchMedia('(max-width: 760px)').matches);
+}
+updateDeviceClass();
+window.matchMedia('(pointer: coarse)').addEventListener?.('change', updateDeviceClass);
+window.matchMedia('(max-width: 760px)').addEventListener?.('change', updateDeviceClass);
+window.addEventListener('resize', updateDeviceClass, { passive: true });
 
 async function checkFrontendBuildVersion() {
   const banner = document.getElementById('pagesUpdateBanner');
@@ -202,6 +210,42 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+async function prepareChatVideo(file) {
+  if (!file || !file.type.startsWith('video/')) throw new Error('Выбери видеофайл.');
+  if (file.size > 100 * 1024 * 1024) throw new Error('Исходное видео должно быть меньше 100 МБ.');
+  const captureMethod = HTMLVideoElement.prototype.captureStream || HTMLVideoElement.prototype.mozCaptureStream;
+  if (!('MediaRecorder' in window) || !captureMethod) throw new Error('Сжатие видео не поддерживается этим браузером. Попробуй Chrome или Edge.');
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  let stream = null, recorder = null;
+  video.muted = true; video.playsInline = true; video.preload = 'metadata';
+  try {
+    const metadata = new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Не удалось открыть видео.')),{once:true});});
+    video.src = url;
+    await metadata;
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 60) throw new Error('Длительность видео — не более 60 секунд.');
+    const sourceStream = captureMethod.call(video);
+    const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw new Error('Браузер не поддерживает сжатие видео WebM.');
+    stream = sourceStream;
+    recorder = new MediaRecorder(stream,{mimeType,videoBitsPerSecond:650000,audioBitsPerSecond:96000});
+    const chunks=[];
+    const finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=()=>reject(new Error('Не удалось сжать видео.'));recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));});
+    const playbackFinished=new Promise(resolve=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',resolve,{once:true});});
+    recorder.start(250);
+    await video.play();
+    await playbackFinished;
+    if (recorder.state!=='inactive') recorder.stop();
+    const blob=await finished;
+    if (!blob.size || blob.size > 7*1024*1024) throw new Error('После сжатия видео должно быть не больше 7 МБ. Выбери более короткое видео.');
+    return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Не удалось прочитать сжатое видео.'));reader.readAsDataURL(blob);});
+  } finally {
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch {} }
+    stream?.getTracks().forEach(track=>track.stop());
+    video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url);
+  }
+}
+
 function confirmDialog({ title = 'Подтверждение', message = 'Продолжить?', confirmText = 'Подтвердить', danger = true } = {}) {
   const layer = $('#dialogLayer');
   $('#dialogTitle').textContent = title;
@@ -355,11 +399,9 @@ function openWindow(type, data = {}) {
 
   $('[data-close]', win).addEventListener('click', () => {
     win._cleanup?.(); win.classList.add('is-closing');
-    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 150);
+    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 190);
   });
-  $('[data-min]', win).addEventListener('click', () => {
-    win.classList.add('minimized'); layoutWindows(); renderTaskItems();
-  });
+  $('[data-min]', win).addEventListener('click', () => minimizeWindow(win));
   win.addEventListener('pointerdown', () => focusWindow(win));
 
   if (type === 'chat') renderChatWindow(win, data);
@@ -376,6 +418,17 @@ function openWindow(type, data = {}) {
   if (type === 'about') renderAbout(win);
   focusWindow(win);
   return win;
+}
+
+function minimizeWindow(win) {
+  if (!win?.isConnected || win.classList.contains('minimized') || win.classList.contains('is-minimizing')) return;
+  win.classList.add('is-minimizing');
+  window.setTimeout(() => {
+    if (!win.isConnected) return;
+    win.classList.remove('is-minimizing');
+    win.classList.add('minimized');
+    layoutWindows(); renderTaskItems();
+  }, 170);
 }
 
 function layoutWindows() {
@@ -412,7 +465,7 @@ function renderTaskItems() {
     $('.task-label', button).textContent = $('.window-title', win).textContent;
     button.title = $('.window-title', win).textContent;
     button.addEventListener('click', () => {
-      if (!win.classList.contains('minimized') && win.classList.contains('mobile-active')) win.classList.add('minimized');
+      if (!win.classList.contains('minimized') && win.classList.contains('mobile-active')) minimizeWindow(win);
       else focusWindow(win);
       layoutWindows(); renderTaskItems();
     });
@@ -1367,6 +1420,7 @@ function renderPeople(win) {
         image.className = 'chat-attachment-image'; image.src = item.image_data;
         image.alt = 'Изображение в сообщении'; image.loading = 'lazy'; bubble.append(image);
       }
+      if (item.video_data && !bubble.querySelector('.chat-attachment-video')) { const video=document.createElement('video'); video.className='chat-attachment-video'; video.src=item.video_data; video.controls=true; video.preload='metadata'; video.playsInline=true; bubble.append(video); }
       lastId = Math.max(lastId, Number(item.id) || 0);
       return existing;
     }
@@ -1385,6 +1439,9 @@ function renderPeople(win) {
       image.alt = 'Изображение в сообщении';
       image.loading = 'lazy';
       bubble.append(image);
+    }
+    if (item.video_data) {
+      const video=document.createElement('video'); video.className='chat-attachment-video'; video.src=item.video_data; video.controls=true; video.preload='metadata'; video.playsInline=true; bubble.append(video);
     }
     const meta = document.createElement('small');
     meta.textContent = `${own ? 'Вы' : item.sender}${item.sender_is_admin ? ' ♛ АДМИН' : ''} · ${new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
@@ -1626,8 +1683,8 @@ function renderPeople(win) {
       </div>
       <div class="people-message-list"></div>
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
-      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
-      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
+      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -1685,10 +1742,12 @@ function renderPeople(win) {
     const form = $('.people-composer', chatPane);
     const field = $('textarea', form);
     const imageInput = $('.people-image-input', form);
+    const videoInput = $('.people-video-input', form);
+    const videoPreview = $('.chat-video-preview', chatPane);
     const imagePreview = $('.chat-image-preview', chatPane);
-    let selectedImageData = null;
+    let selectedImageData = null, selectedVideoData = null;
     const clearSelectedImage = () => {
-      selectedImageData = null; imageInput.value = '';
+      selectedImageData = null; selectedVideoData = null; imageInput.value = ''; videoInput.value = ''; videoPreview.pause(); videoPreview.removeAttribute('src'); videoPreview.classList.add('hidden');
       imagePreview.classList.add('hidden');
       $('img', imagePreview).removeAttribute('src');
     };
@@ -1702,19 +1761,20 @@ function renderPeople(win) {
       } catch (error) { clearSelectedImage(); showToast(error.message, 'warning'); }
       finally { attachButton.classList.remove('loading'); }
     });
+    videoInput.addEventListener('change', async () => { const file=videoInput.files?.[0]; if(!file)return; const attachButton=videoInput.closest('.chat-image-attach'); attachButton.classList.add('loading'); try { selectedVideoData=await prepareChatVideo(file); videoPreview.src=selectedVideoData; videoPreview.classList.remove('hidden'); imagePreview.classList.remove('hidden'); } catch(error) { clearSelectedImage(); showToast(error.message,'warning'); } finally { attachButton.classList.remove('loading'); } });
     $('.chat-image-remove', imagePreview).addEventListener('click', clearSelectedImage);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const content = field.value.trim();
-      if (!content && !selectedImageData) return;
+      if (!content && !selectedImageData && !selectedVideoData) return;
       const destination = peer;
-      const imageData = selectedImageData;
-      const clientId = pendingSend?.destination === destination && pendingSend.content === content && pendingSend.imageData === imageData ? pendingSend.clientId : crypto.randomUUID();
-      const sendRecord = { destination, content, imageData, clientId };
+      const imageData = selectedImageData, videoData=selectedVideoData;
+      const clientId = pendingSend?.destination === destination && pendingSend.content === content && pendingSend.imageData === imageData && pendingSend.videoData===videoData ? pendingSend.clientId : crypto.randomUUID();
+      const sendRecord = { destination, content, imageData, videoData, clientId };
       pendingSend = sendRecord;
       field.disabled = true;
       try {
-        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, imageData, clientId }) });
+        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, imageData, videoData, clientId }) });
         if (pendingSend === sendRecord) pendingSend = null;
         field.value = ''; clearSelectedImage();
         if (data.requestPending) {
@@ -1866,8 +1926,8 @@ function renderPeople(win) {
       </div>
       <div class="people-message-list favorites-message-list" aria-live="polite"><p class="muted">Загружаю сообщения…</p></div>
       <div class="people-chat-status">Сохраняй здесь сообщения, заметки и изображения.</div>
-      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
-      <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
+      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div>
+      <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="favorites-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
     $('.people-back-chats',chatPane).addEventListener('click',showChatList);
     const menuToggle=$('.favorites-menu-toggle',chatPane), menu=$('.favorites-chat-menu',chatPane);
     menuToggle.addEventListener('click',()=>{const isOpen=menu.classList.toggle('hidden')===false;menuToggle.setAttribute('aria-expanded',String(isOpen));});
@@ -1886,13 +1946,14 @@ function renderPeople(win) {
       try{await api('/api/saved-messages/chat',{method:'DELETE'});showChatList();showToast('Чат «Избранное» удалён.','success');}
       catch(error){showToast(error.message,'error');}
     });
-    const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), preview=$('.chat-image-preview',chatPane);
-    let imageData=null, loading=false;
-    const clearImage=()=>{imageData=null;input.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');};
+    const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), videoInput=$('.favorites-video-input',form), preview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
+    let imageData=null,videoData=null, loading=false;
+    const clearImage=()=>{imageData=null;videoData=null;input.value='';videoInput.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
     input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;try{imageData=await prepareChatImage(file);$('img',preview).src=imageData;preview.classList.remove('hidden');}catch(e){clearImage();showToast(e.message,'warning');}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{videoData=await prepareChatVideo(file);videoPreview.src=videoData;videoPreview.classList.remove('hidden');preview.classList.remove('hidden');}catch(e){clearImage();showToast(e.message,'warning');}});
     $('.chat-image-remove',preview).addEventListener('click',clearImage);
-    const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Сохранённое изображение';image.loading='lazy';bubble.append(image);}const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData;if(!content&&!attachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{await api('/api/saved-messages',{method:'POST',body:JSON.stringify({content,imageData:attachment})});field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{submit.disabled=false;}});
+    const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Сохранённое изображение';image.loading='lazy';bubble.append(image);}if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData,videoAttachment=videoData;if(!content&&!attachment&&!videoAttachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{await api('/api/saved-messages',{method:'POST',body:JSON.stringify({content,imageData:attachment,videoData:videoAttachment})});field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{submit.disabled=false;}});
     field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
     await draw();poll=setInterval(()=>{if(!win.isConnected||peer!=='__favorites__'){stop();return;}draw();},3000);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);
   }
@@ -1901,7 +1962,7 @@ function renderPeople(win) {
     stop(); peer=null; setTab('requests');
     chatPane.innerHTML='<section class="messenger-gifts"><div class="people-sidebar-head"><h2>Запросы на переписку</h2><button class="secondary requests-refresh" type="button">↻</button></div><div class="request-list"><p class="muted">Загружаю…</p></div></section>';
     const list=$('.request-list',chatPane);
-    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content||(req.image_data?'Отправлено изображение':'');const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg);if(req.image_data){const preview=document.createElement('img');preview.className='chat-attachment-image request-image-preview';preview.src=req.image_data;preview.alt='Изображение в запросе';info.append(preview);}info.append(date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
+    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content||(req.image_data?'Отправлено изображение':'');const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg);if(req.image_data){const preview=document.createElement('img');preview.className='chat-attachment-image request-image-preview';preview.src=req.image_data;preview.alt='Изображение в запросе';info.append(preview);}if(req.video_data){const preview=document.createElement('video');preview.className='chat-attachment-video';preview.src=req.video_data;preview.controls=true;preview.preload='metadata';preview.playsInline=true;info.append(preview);}info.append(date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
     $('.requests-refresh',chatPane).addEventListener('click',draw);await draw();
   }
 
@@ -1925,16 +1986,20 @@ function renderPeople(win) {
   }
 
   async function openRoom(id,roomType='group') {
-    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><h2>Комната</h2><p class="muted"></p></div><div class="room-messages people-message-list"></div><div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit">Отправить</button></form></section>';
+    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><div><h2>Комната</h2><p class="muted"></p></div><div class="room-actions"><button class="secondary room-add-member" type="button">＋ Участник</button><button class="secondary room-edit" type="button">✎ Изменить</button></div></div><div class="room-members muted"></div><div class="room-messages people-message-list"></div><div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form></section>';
     $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
-    const imageInput=$('.room-image-input',form), imagePreview=$('.chat-image-preview',chatPane);
-    let selectedImageData=null;
-    const clearSelectedImage=()=>{selectedImageData=null;imageInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');};
+    const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
+    let selectedImageData=null,selectedVideoData=null;
+    const clearSelectedImage=()=>{selectedImageData=null;selectedVideoData=null;imageInput.value='';videoInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
     imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{selectedVideoData=await prepareChatVideo(file);videoPreview.src=selectedVideoData;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
     $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
-    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(m.content||'');if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||data.myRole==='owner';textarea.disabled=!canPost;imageInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData;if(!content&&!imageData)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content,imageData})});textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}});
+    $('.room-add-member',chatPane).addEventListener('click',async()=>{const username=window.prompt('Логин пользователя, которого нужно добавить (можно с @):');if(!username?.trim())return;try{const result=await api(`/api/rooms/${id}/members`,{method:'POST',body:JSON.stringify({username:username.trim()})});showToast(`@${result.username} добавлен(а).`,'success');await load();}catch(e){showToast(e.message,'error');}});
+    $('.room-edit',chatPane).addEventListener('click',async()=>{if(!['owner','admin'].includes(currentRoomRole))return;const name=window.prompt('Название группы/канала:',currentRoomName);if(name===null)return;const description=window.prompt('Описание:',currentRoomDescription||'');if(description===null)return;try{await api(`/api/rooms/${id}`,{method:'PUT',body:JSON.stringify({name,description})});showToast('Настройки обновлены.','success');await load();}catch(e){showToast(e.message,'error');}});
+    let currentRoomRole='',currentRoomName='',currentRoomDescription='';
+    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');currentRoomRole=data.myRole;currentRoomName=data.room.name;currentRoomDescription=data.room.description||'';$('.room-add-member',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));$('.room-edit',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));$('.room-members',chatPane).textContent=`Участники (${data.members.length}): `+data.members.map(m=>'@'+m.username+(m.role==='owner'?' · владелец':m.role==='admin'?' · администратор':'')).join(', ');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(m.content||'');if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}if(m.video_data){const video=document.createElement('video');video.className='chat-attachment-video';video.src=m.video_data;video.controls=true;video.preload='metadata';video.playsInline=true;bubble.append(video);}const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||['owner','admin'].includes(data.myRole);textarea.disabled=!canPost;imageInput.disabled=!canPost;videoInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content,imageData,videoData})});textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}});
     await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
   }
 
@@ -1957,7 +2022,7 @@ function renderMusic(win) {
   const body = $('.window-body', win);
   body.innerHTML = `
     <section class="music-app">
-      <div class="music-heading"><div><h2>Музыка</h2><p>Spotify и SoundCloud — через официальные плееры.</p></div><span class="music-note">♫</span></div>
+      <div class="music-heading"><div><h2>Музыка</h2><p>Spotify и SoundCloud — через официальные плееры.</p></div><span class="music-note">♫</span></div><nav class="music-tabs"><button class="music-tab active" type="button" data-music-tab="player">Плеер</button><button class="music-tab" type="button" data-music-tab="youtube">Скачать с YouTube</button></nav><section class="music-youtube hidden"><h3>Загрузка видео по ссылке</h3><p>Откроется внешний сайт SaveFrom. Используй его только для собственных видео или материалов, для которых у тебя есть разрешение на скачивание.</p><a class="primary music-savefrom-link" href="https://en.savefrom.net/" target="_blank" rel="noopener noreferrer">Открыть SaveFrom ↗</a><p class="music-legal">Это внешний сервис, он не связан с приложением. Соблюдай авторские права и правила YouTube.</p></section><div class="music-player-panel">
       <form class="music-search-form"><label>Поиск музыки<input class="music-search-query" type="search" placeholder="Название трека или исполнителя" maxlength="180" required></label><label>Сервис<select class="music-search-service"><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option></select></label><button class="primary" type="submit">Найти</button></form>
       <p class="music-search-note">Поиск откроется в выбранном сервисе. Выбери трек и вставь его ссылку ниже для встроенного воспроизведения.</p>
       <form class="music-link-form"><label>Ссылка на трек, альбом или плейлист<input class="music-url" type="url" placeholder="Вставь ссылку Spotify или SoundCloud" required></label><button class="primary" type="submit">Открыть</button></form>
@@ -1966,7 +2031,8 @@ function renderMusic(win) {
       <div class="music-source-row"><a class="secondary music-original hidden" target="_blank" rel="noopener noreferrer">Открыть оригинал ↗</a></div>
       <section class="local-audio-card"><div><strong>Локальные аудиофайлы</strong><p>Воспроизведение файлов с устройства. Можно скачать выбранный собственный файл обратно.</p></div><label class="secondary music-file-label">Выбрать файл<input class="music-file" type="file" accept="audio/*" hidden></label><div class="local-track-name">Файл не выбран</div><audio class="local-audio" controls preload="metadata"></audio><a class="secondary local-download hidden" download>Скачать свой файл</a></section>
       <p class="music-legal">Spotify не разрешает скачивать музыку из веб-плеера. В SoundCloud скачивание доступно только для треков, где автор включил официальную загрузку — используй кнопку Download на странице трека. Здесь нет обхода DRM или ограничений авторов.</p>
-    </section>`;
+    </div></section>`;
+  $$('[data-music-tab]',body).forEach(btn=>btn.addEventListener('click',()=>{const youtube=btn.dataset.musicTab==='youtube';$$('[data-music-tab]',body).forEach(x=>x.classList.toggle('active',x===btn));$('.music-youtube',body).classList.toggle('hidden',!youtube);$('.music-player-panel',body).classList.toggle('hidden',youtube);}));
   const searchForm = $('.music-search-form', body);
   searchForm.addEventListener('submit', event => { event.preventDefault(); const q=$('.music-search-query',body).value.trim(); if(!q)return; const service=$('.music-search-service',body).value; const target=service==='spotify'?`https://open.spotify.com/search/${encodeURIComponent(q)}`:`https://soundcloud.com/search?q=${encodeURIComponent(q)}`; window.open(target,'_blank','noopener,noreferrer'); });
   const form = $('.music-link-form', body), input = $('.music-url', body), frameWrap = $('.music-embed-wrap', body), error = $('.music-error', body), original = $('.music-original', body);
@@ -2046,7 +2112,7 @@ for i in range(5):
 
 function renderPhotoEditor(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="utility-app photo-app"><div class="utility-hero"><span class="utility-icon">▧</span><div><h2>Редактор фото</h2><p>Простые настройки изображения прямо в браузере.</p></div></div>
+  body.innerHTML=`<section class="utility-app photo-app"><div class="utility-hero"><span class="utility-icon">▧</span><div><h2>Редактор фото</h2><p>Настройки, поворот и рисование прямо на изображении.</p></div></div>
     <div class="photo-toolbar"><label class="secondary photo-pick">Открыть фото<input class="photo-file" type="file" accept="image/*" hidden></label><button class="secondary photo-reset" type="button" disabled>Сбросить</button><button class="primary photo-save" type="button" disabled>Сохранить PNG</button></div>
     <div class="photo-stage"><canvas class="photo-canvas" aria-label="Предпросмотр изображения"></canvas><div class="photo-placeholder">Выбери изображение, чтобы начать редактирование.</div></div>
     <div class="photo-controls">
@@ -2054,13 +2120,37 @@ function renderPhotoEditor(win) {
       <label>Контраст <output class="photo-contrast-value">100%</output><input class="photo-contrast" type="range" min="20" max="200" value="100"></label>
       <label>Насыщенность <output class="photo-saturation-value">100%</output><input class="photo-saturation" type="range" min="0" max="200" value="100"></label>
       <div class="photo-extra"><button class="secondary photo-rotate" type="button" disabled>↻ Повернуть</button><button class="secondary photo-flip" type="button" disabled>⇋ Отразить</button></div>
-    </div><p class="utility-note">Фото обрабатывается локально в этой вкладке и не отправляется на сервер.</p></section>`;
+    </div>
+    <div class="photo-draw-tools"><button class="secondary photo-draw-toggle" type="button" disabled>✎ Рисование: выкл.</button><label>Цвет <input class="photo-draw-color" type="color" value="#ff3b6b"></label><label>Толщина <input class="photo-draw-size" type="range" min="1" max="36" value="6"></label><button class="secondary photo-draw-clear" type="button" disabled>Очистить рисунок</button></div>
+    <p class="utility-note">Фото обрабатывается локально на устройстве. Рисование сохраняется вместе с изображением.</p></section>`;
   const file=$('.photo-file',body), canvas=$('.photo-canvas',body), ctx=canvas.getContext('2d'), placeholder=$('.photo-placeholder',body), save=$('.photo-save',body), reset=$('.photo-reset',body), rotate=$('.photo-rotate',body), flip=$('.photo-flip',body);
-  let img=null, objectUrl=null, angle=0, flipped=false;
+  const drawToggle=$('.photo-draw-toggle',body),drawClear=$('.photo-draw-clear',body),drawColor=$('.photo-draw-color',body),drawSize=$('.photo-draw-size',body);
+  let img=null, objectUrl=null, angle=0, flipped=false, drawing=false, activeStroke=null, strokes=[];
   const sliderNames=['brightness','contrast','saturation'];
-  function draw(){ if(!img)return; const brightness=$('.photo-brightness',body).value, contrast=$('.photo-contrast',body).value, saturation=$('.photo-saturation',body).value; sliderNames.forEach(name=>{$(`.photo-${name}-value`,body).textContent=$(`.photo-${name}`,body).value+'%';}); const max=2400, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)); const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale)); const swap=Math.abs(angle)%180===90; canvas.width=swap?h:w; canvas.height=swap?w:h; ctx.save();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(angle*Math.PI/180);ctx.scale(flipped?-1:1,1);ctx.filter=`brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore(); }
-  file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){showToast('Выбери файл изображения.','warning');return;}if(f.size>18*1024*1024){showToast('Для этого редактора файл должен быть меньше 18 МБ.','warning');return;}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);const next=new Image();next.onload=()=>{img=next;angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);placeholder.classList.add('hidden');canvas.classList.add('loaded');[save,reset,rotate,flip].forEach(b=>b.disabled=false);draw();};next.onerror=()=>showToast('Не удалось открыть изображение.','error');next.src=objectUrl;});
-  sliderNames.forEach(n=>$(`.photo-${n}`,body).addEventListener('input',draw));rotate.addEventListener('click',()=>{angle=(angle+90)%360;draw();});flip.addEventListener('click',()=>{flipped=!flipped;draw();});reset.addEventListener('click',()=>{angle=0;flipped=false;sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);draw();});save.addEventListener('click',()=>{if(!img)return;canvas.toBlob(blob=>{if(!blob){showToast('Не удалось сохранить изображение.','error');return;}const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download='edited-photo.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');});win._cleanup=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  function draw(){
+    if(!img)return;
+    const brightness=$('.photo-brightness',body).value, contrast=$('.photo-contrast',body).value, saturation=$('.photo-saturation',body).value;
+    sliderNames.forEach(name=>{$(`.photo-${name}-value`,body).textContent=$(`.photo-${name}`,body).value+'%';});
+    const max=2400, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+    const swap=Math.abs(angle)%180===90; canvas.width=swap?h:w; canvas.height=swap?w:h;
+    ctx.save();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(angle*Math.PI/180);ctx.scale(flipped?-1:1,1);ctx.filter=`brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();
+    ctx.save();ctx.filter='none';ctx.lineCap='round';ctx.lineJoin='round';
+    for(const stroke of strokes){if(!stroke.points.length)continue;ctx.strokeStyle=stroke.color;ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);for(let i=1;i<stroke.points.length;i++)ctx.lineTo(stroke.points[i].x,stroke.points[i].y);if(stroke.points.length===1){ctx.lineTo(stroke.points[0].x+.1,stroke.points[0].y+.1);}ctx.stroke();}
+    ctx.restore(); drawClear.disabled=!strokes.length;
+  }
+  function pointFromEvent(event){const rect=canvas.getBoundingClientRect();return {x:(event.clientX-rect.left)*(canvas.width/rect.width),y:(event.clientY-rect.top)*(canvas.height/rect.height)};}
+  canvas.addEventListener('pointerdown',event=>{if(!drawing||!img)return;event.preventDefault();canvas.setPointerCapture?.(event.pointerId);activeStroke={color:drawColor.value,size:Number(drawSize.value),points:[pointFromEvent(event)]};strokes.push(activeStroke);draw();});
+  canvas.addEventListener('pointermove',event=>{if(!activeStroke)return;activeStroke.points.push(pointFromEvent(event));draw();});
+  const stopDrawing=()=>{activeStroke=null;};canvas.addEventListener('pointerup',stopDrawing);canvas.addEventListener('pointercancel',stopDrawing);canvas.addEventListener('lostpointercapture',stopDrawing);
+  file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){showToast('Выбери файл изображения.','warning');return;}if(f.size>18*1024*1024){showToast('Для этого редактора файл должен быть меньше 18 МБ.','warning');return;}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);const next=new Image();next.onload=()=>{img=next;angle=0;flipped=false;strokes=[];sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);placeholder.classList.add('hidden');canvas.classList.add('loaded');[save,reset,rotate,flip,drawToggle].forEach(b=>b.disabled=false);draw();};next.onerror=()=>showToast('Не удалось открыть изображение.','error');next.src=objectUrl;});
+  sliderNames.forEach(n=>$(`.photo-${n}`,body).addEventListener('input',draw));
+  rotate.addEventListener('click',()=>{angle=(angle+90)%360;draw();});flip.addEventListener('click',()=>{flipped=!flipped;draw();});
+  reset.addEventListener('click',()=>{angle=0;flipped=false;strokes=[];drawing=false;drawToggle.textContent='✎ Рисование: выкл.';drawToggle.classList.remove('active');sliderNames.forEach(n=>$(`.photo-${n}`,body).value=100);draw();});
+  drawToggle.addEventListener('click',()=>{drawing=!drawing;drawToggle.textContent=drawing?'✎ Рисование: вкл.':'✎ Рисование: выкл.';drawToggle.classList.toggle('active',drawing);canvas.classList.toggle('drawing-mode',drawing);});
+  drawClear.addEventListener('click',()=>{strokes=[];draw();});
+  save.addEventListener('click',()=>{if(!img)return;canvas.toBlob(blob=>{if(!blob){showToast('Не удалось сохранить изображение.','error');return;}const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download='edited-photo.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');});
+  win._cleanup=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};
 }
 
 function renderGames(win) {
@@ -2269,7 +2359,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.23.9 beta — исправление отправки подарков</span></div>
+        <div><strong>Версия</strong><span>v1.24.0 beta — группы, видео, рисование и анимации</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

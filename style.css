@@ -1115,3 +1115,70 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .favorites-chat-menu button:hover{background:var(--md-surface-3,var(--panel-soft))}
 .favorites-chat-menu button.danger{color:var(--danger,#c33)}
 .favorites-create-contact .favorites-avatar{background:var(--md-surface-2,var(--panel-soft))!important;color:var(--md-primary,var(--accent))!important;box-shadow:none}
+
+
+/* v1.24.0: richer motion, responsive controls and photo drawing */
+:root { --motion-expressive: cubic-bezier(.2,.8,.2,1); }
+button, a, .people-result, .room-card, .game-card, .gift-choice, .task-item, .start-menu button {
+  transition: transform .18s var(--motion-expressive), box-shadow .18s ease, background-color .18s ease, border-color .18s ease, opacity .18s ease;
+}
+button:not(:disabled):active, .game-card:active, .gift-choice:active { transform: scale(.97); }
+.people-message, .message, .room-card, .received-gift { animation: message-in .22s ease both; }
+.start-menu:not(.hidden), .music-youtube:not(.hidden), .favorites-chat-menu:not(.hidden) { animation: menu-in .2s var(--motion-expressive) both; }
+.dialog-layer:not(.hidden) .dialog-card { animation: dialog-in .22s var(--motion-expressive) both; }
+#windows .window.is-entering { animation: workspace-window-in .34s var(--motion-expressive) both; }
+#windows .window.is-closing, #windows .window.is-minimizing { animation: workspace-window-out .18s ease both; pointer-events:none; }
+@keyframes workspace-window-out { to { opacity:0; transform:translateY(10px) scale(.985); filter:blur(3px); } }
+.window-controls button[data-close]:hover { color:#fff; background:#d94d67; }
+.window-controls button[data-min]:hover { background:var(--md-primary-container,rgba(160,140,255,.2)); }
+.photo-draw-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; border:1px solid var(--md-outline-variant,var(--line)); border-radius:16px; background:var(--md-surface-1,rgba(255,255,255,.025)); }
+.photo-draw-tools label { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; }
+.photo-draw-color { width:38px; height:34px; padding:2px; border:1px solid var(--line); border-radius:9px; background:transparent; }
+.photo-draw-size { width:100px; }
+.photo-draw-toggle.active { background:var(--md-primary-container); color:var(--md-on-primary-container); }
+.photo-canvas.drawing-mode { cursor:crosshair; touch-action:none; }
+.chat-attachment-video { display:block; width:min(100%,520px); max-height:340px; margin-top:8px; border-radius:13px; background:#000; }
+.chat-video-preview { display:block; width:min(100%,420px); max-height:240px; border-radius:12px; background:#000; }
+.room-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.room-members { margin:8px 0 12px; padding:9px 11px; border-radius:12px; background:var(--md-surface-1,rgba(255,255,255,.03)); font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.music-tabs { display:flex; gap:7px; padding:4px; border-radius:14px; background:var(--md-surface-2,rgba(255,255,255,.05)); width:max-content; max-width:100%; }
+.music-tab { border:0; border-radius:10px; padding:9px 13px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+.music-tab.active { background:var(--md-primary-container); color:var(--md-on-primary-container); box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.music-youtube { padding:17px; border:1px solid var(--md-outline-variant,var(--line)); border-radius:18px; background:var(--md-surface-1,rgba(255,255,255,.03)); }
+.music-youtube h3 { margin:0 0 8px; }.music-youtube p { color:var(--muted); font-size:12px; line-height:1.5; }
+.music-savefrom-link { display:inline-flex; align-items:center; text-decoration:none; padding:11px 16px; border-radius:12px; }
+@media (max-width:760px) {
+  .photo-draw-tools { gap:8px; }
+  .photo-draw-tools > * { flex:1 1 auto; }
+  .photo-draw-tools button { min-height:42px; }
+  .room-heading { align-items:flex-start; gap:10px; flex-wrap:wrap; }
+  .room-actions { width:100%; }
+  .room-actions button { flex:1 1 130px; }
+  .room-members { max-height:90px; overflow:auto; }
+  .people-composer { gap:6px; }
+  .people-composer .chat-image-attach { width:39px; height:39px; flex:0 0 39px; }
+  .people-composer button { min-height:40px; }
+  .music-tabs { width:100%; }
+  .music-tab { flex:1; padding:9px 7px; font-size:12px; }
+  #windows .window.is-closing, #windows .window.is-minimizing { animation: mobile-window-out .16s ease both; }
+  @keyframes mobile-window-out { to { opacity:0; transform:translateY(14px) scale(.985); } }
+}
+@media (max-width:430px) {
+  .photo-toolbar { flex-wrap:wrap; }
+  .photo-toolbar > * { flex:1 1 30%; }
+  .photo-draw-tools { padding:9px; }
+  .photo-draw-tools label { font-size:11px; }
+  .photo-draw-size { width:80px; }
+  .chat-attachment-video { max-height:230px; }
+  .people-chat-head { gap:7px; }
+  .people-chat-head .people-profile-peer { padding:7px 9px; font-size:11px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .room-card:hover, .received-gift:hover { transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.09); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+}
+
+html.is-touch-device .people-composer button, html.is-touch-device .chat-image-attach, html.is-touch-device .window-controls button, html.is-touch-device .room-actions button { min-height:42px; }
+@media(max-width:760px){ #windows{bottom:calc(66px + env(safe-area-inset-bottom));} .taskbar{padding-bottom:calc(6px + env(safe-area-inset-bottom));} }
