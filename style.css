@@ -137,7 +137,6 @@ input:focus, textarea:focus, select:focus { border-color: rgba(169,156,255,.68);
   backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
   animation: window-in .28s cubic-bezier(.2,.8,.2,1) both;
 }
-.window.maximized { left: 10px !important; top: 76px !important; transform: none !important; width: calc(100vw - 20px) !important; height: calc(100vh - 146px) !important; resize: none; }
 .window.minimized { display: none; }
 .window.is-closing { animation: window-out .18s ease forwards; pointer-events: none; }
 .window-header { flex: 0 0 54px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 15px 0 20px; cursor: grab; user-select: none; touch-action: none; border-bottom: 1px solid rgba(225,225,255,.09); background: rgba(255,255,255,.025); }
@@ -268,7 +267,6 @@ input:focus, textarea:focus, select:focus { border-color: rgba(169,156,255,.68);
   .desktop-icon { width: 76px; font-size: 10px; }
   .icon-tile { width: 42px; height: 42px; border-radius: 14px; }
   .window { width: calc(100vw - 18px); height: calc(100vh - 165px); min-width: 290px; }
-  .window.maximized { left: 5px !important; top: 68px !important; width: calc(100vw - 10px) !important; height: calc(100vh - 145px) !important; }
   .window-body { padding: 13px; }
   .settings-grid { grid-template-columns: 1fr; }
   .taskbar { bottom: 8px; height: 54px; }
@@ -653,7 +651,6 @@ html[data-theme="light"] .start-menu button:hover { color: var(--md-on-surface);
   .desktop-icon { flex: 0 0 76px; width: 76px; min-width: 76px; padding: 7px 4px; font-size: 10px; }
   .icon-tile { width: 38px; height: 38px; border-radius: 13px; font-size: 20px; }
   .window { width: calc(100vw - 16px); height: calc(100vh - 164px); min-width: 0; min-height: 250px; }
-  .window.maximized { left: 8px !important; top: 128px !important; width: calc(100vw - 16px) !important; height: calc(100vh - 206px) !important; }
   .window-body { padding: 14px; }
   .taskbar { bottom: 7px; width: calc(100% - 14px); height: 58px; border-radius: 19px; }
   .start-button { width: 44px; height: 44px; justify-content: center; padding: 0; }
@@ -1000,7 +997,6 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .start-menu { top:auto !important; bottom:88px !important; left:12px !important; }
 .user-avatar { overflow:hidden; }
 .user-avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; }
-.window.maximized { top:10px !important; height:calc(100vh - 108px) !important; }
 
 .chat-image-attach { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; margin:0; border:1px solid var(--md-outline-variant,var(--line)); border-radius:50%; background:var(--md-primary-container,var(--panel-soft)); color:var(--md-on-primary-container,var(--text)); font-size:20px; cursor:pointer; user-select:none; }
 .chat-image-attach:hover { filter:brightness(1.08); }
@@ -1025,7 +1021,6 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
   #windows { top:7px !important; bottom:74px !important; left:6px !important; right:6px !important; }
   #windows .window { inset:0 !important; }
   .start-menu { top:auto !important; bottom:70px !important; left:7px !important; }
-  .window.maximized { left:5px !important; top:5px !important; width:calc(100vw - 10px) !important; height:calc(100vh - 80px) !important; }
   .people-message { max-width:94%; }
   .people-composer .chat-image-attach { flex-basis:38px; width:38px; height:38px; }
   .chat-attachment-image { max-width:min(74vw,360px); max-height:300px; }
@@ -1444,7 +1439,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   #windows { position:absolute!important; top:calc(6px + env(safe-area-inset-top))!important; right:6px!important; bottom:calc(78px + env(safe-area-inset-bottom))!important; left:6px!important; display:block!important; min-height:0!important; overflow:hidden; }
   #windows .window { position:absolute!important; inset:0!important; display:none; width:auto!important; height:auto!important; min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important; border-radius:26px!important; transform:none!important; resize:none!important; overflow:hidden!important; }
   #windows .window.mobile-active:not(.minimized) { display:flex!important; }
-  #windows .window.maximized { left:0!important; top:0!important; right:0!important; bottom:0!important; width:auto!important; height:auto!important; }
   #windows .window-header { flex:0 0 58px!important; min-height:58px; padding:0 14px!important; }
   #windows .window-body { flex:1 1 auto!important; width:100%; min-width:0!important; min-height:0!important; height:auto!important; padding:12px!important; overflow-x:hidden!important; overflow-y:auto!important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
   .desktop-topline { position:absolute!important; top:auto!important; right:6px!important; bottom:calc(6px + env(safe-area-inset-bottom))!important; left:6px!important; width:auto!important; height:64px!important; min-height:64px; padding:7px 9px!important; border-radius:24px!important; }
@@ -1546,11 +1540,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .ai-workspace:has(.ai-sidebar.collapsed){grid-template-columns:0 minmax(0,1fr);gap:0}
 .start-menu.is-closing{animation:menu-out .16s ease forwards;pointer-events:none}
 @keyframes menu-out{to{opacity:0;transform:translateY(9px) scale(.97);filter:blur(2px)}}
-.window.is-maximizing{animation:window-expand .24s cubic-bezier(.2,.8,.2,1)}
-@keyframes window-expand{0%{filter:brightness(.9);opacity:.85}100%{filter:brightness(1);opacity:1}}
 .people-message-list{scroll-behavior:smooth;scrollbar-gutter:stable}
 @media(max-width:760px){.ai-sidebar.collapsed{display:flex;max-height:0;min-height:0;max-width:none;width:auto;padding-top:0;padding-bottom:0;transform:translateY(-8px)}.ai-workspace:has(.ai-sidebar.collapsed){grid-template-columns:minmax(0,1fr);gap:0}.people-poll-card{width:min(96%,430px)}.people-pinned-banner{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){.people-layout.section-switching,.people-message.is-deleting,.people-poll-card,.people-pinned-banner,.start-menu.is-closing,.window.is-maximizing{animation:none!important}.ai-sidebar,.people-layout{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.people-layout.section-switching,.people-message.is-deleting,.people-poll-card,.people-pinned-banner,.start-menu.is-closing{animation:none!important}.ai-sidebar,.people-layout{transition:none!important}}
 
 
 /* v1.28.0: chess modes, synchronized chessboard and classic Minesweeper interactions */
@@ -1676,4 +1668,55 @@ html[data-theme="light"] .mine-cell[data-n="4"]{color:#59428e}
 @media(prefers-reduced-motion:reduce){
   .game-stage:not(.hidden) .game-content,.mine-cell.mine-just-opened,.merge-cell.tile-arrive,.ttt-cell.mark-arrive,.chess-piece.piece-arrive,.chess-square.piece-changed{animation:none!important}
   .game-card,.ttt-mode-chooser button,.mine-cell,.merge-cell,.ttt-cell,.chess-square,.chess-promotion button{transition:none!important}
+}
+
+
+/* v1.28.2 beta — corrected AI workspace reflow and removed maximize control */
+.ai-workspace {
+  min-width: 0;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  transition: grid-template-columns .26s cubic-bezier(.2,.8,.2,1), gap .26s cubic-bezier(.2,.8,.2,1);
+}
+.ai-sidebar.collapsed {
+  display: none !important;
+}
+.ai-workspace:has(.ai-sidebar.collapsed) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.ai-sidebar.collapsed + .ai-main {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+.window[data-type="chat"] > .window-body {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.window[data-type="chat"] .ai-workspace {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.window[data-type="chat"] .ai-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .ai-workspace,
+  .ai-workspace:has(.ai-sidebar.collapsed) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ai-sidebar.collapsed + .ai-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
 }

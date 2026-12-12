@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.1-beta-build-20261212-35';
+const FRONTEND_BUILD_ID = '1.28.2-beta-build-20261212-36';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -656,7 +656,6 @@ function openWindow(type, data = {}) {
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
       <div class="window-controls">
         <button type="button" data-min title="Свернуть" aria-label="Свернуть">−</button>
-        <button type="button" data-max title="Развернуть" aria-label="Развернуть">□</button>
         <button type="button" data-close title="Закрыть" aria-label="Закрыть">×</button>
       </div>
     </div>
@@ -668,8 +667,6 @@ function openWindow(type, data = {}) {
     setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 190);
   });
   $('[data-min]', win).addEventListener('click', () => minimizeWindow(win));
-  $('[data-max]', win).addEventListener('click', () => toggleMaximize(win));
-  $('.window-header',win).addEventListener('dblclick',event=>{if(!event.target.closest('.window-controls'))toggleMaximize(win);});
   win.addEventListener('pointerdown', () => focusWindow(win));
 
   if (type === 'chat') renderChatWindow(win, data);
@@ -688,7 +685,6 @@ function openWindow(type, data = {}) {
   return win;
 }
 
-function toggleMaximize(win){if(!win?.isConnected)return;win.classList.toggle('maximized');win.classList.remove('is-maximizing');void win.offsetWidth;win.classList.add('is-maximizing');setTimeout(()=>win.classList.remove('is-maximizing'),260);const button=$('[data-max]',win);if(button){const maximized=win.classList.contains('maximized');button.textContent=maximized?'❐':'□';button.title=maximized?'Восстановить':'Развернуть';button.setAttribute('aria-label',button.title);}layoutWindows();}
 
 function minimizeWindow(win) {
   if (!win?.isConnected || win.classList.contains('minimized') || win.classList.contains('is-minimizing')) return;
@@ -3143,7 +3139,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.1 beta — анимации и мобильные игры</span></div>
+        <div><strong>Версия</strong><span>v1.28.2 beta — исправления окон и панели ИИ</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
