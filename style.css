@@ -629,7 +629,7 @@ html[data-theme="light"] .auth-screen { background: radial-gradient(ellipse at 5
 html[data-theme="light"] .auth-window, html[data-theme="light"] .glass-card,
 html[data-theme="light"] .desktop-topline, html[data-theme="light"] .taskbar, html[data-theme="light"] .start-menu,
 html[data-theme="light"] .window { color: var(--md-on-surface); background: var(--md-surface-2); border-color: var(--md-outline-variant); }
-html[data-theme="light"] .desktop { background: radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--md-primary) 10%, transparent), transparent 45%), var(--md-bg); }
+html[data-theme="light"] .desktop { background-color: var(--md-bg); }
 html[data-theme="light"] .desktop-icon, html[data-theme="light"] .desktop-brand, html[data-theme="light"] .user-chip,
 html[data-theme="light"] .window-title, html[data-theme="light"] .window-heading, html[data-theme="light"] .history-toolbar,
 html[data-theme="light"] .provider-heading h3, html[data-theme="light"] .settings-intro h2 { color: var(--md-on-surface); text-shadow: none; }
@@ -1359,8 +1359,8 @@ body { font-size: calc(14px * var(--ui-scale, 1)); }
 }
 html, body { font-family: Roboto, "Google Sans", "Segoe UI", system-ui, sans-serif; }
 body { background:var(--md-bg); color:var(--md-on-surface); letter-spacing:0; }
-#desktop { height:var(--app-height,100dvh); min-height:var(--app-height,100dvh); background:var(--md-bg); }
-.desktop { background:var(--md-bg) !important; }
+#desktop { height:var(--app-height,100dvh); min-height:var(--app-height,100dvh); background-color:var(--md-bg); }
+.desktop { background-color:var(--md-bg); }
 .desktop::before { opacity:0 !important; }
 .auth-screen { background:var(--md-bg) !important; }
 .auth-window, .glass-card { background:var(--md-surface-2); border:1px solid var(--md-outline-variant); border-radius:28px; box-shadow:0 8px 24px rgba(0,0,0,.16); backdrop-filter:none; -webkit-backdrop-filter:none; }
