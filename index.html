@@ -4,15 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11131d">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
     <title>Чат</title>
-  <link rel="stylesheet" href="./style.css">
-  <script src="./config.js"></script>
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=1.23.2-beta-12">
+  <script src="./config.js?v=1.23.2-beta-12"></script>
+  <script src="./app.js?v=1.23.2-beta-12" defer></script>
 </head>
 <body>
   <div id="pagesUpdateBanner" class="pages-update-banner hidden" role="status" aria-live="polite">
     <span class="pages-update-icon" aria-hidden="true">↻</span>
-    <span data-banner-message><strong>GitHub Pages ещё обновляется.</strong> Сейчас открыта предыдущая версия сайта. Обнови страницу немного позже.</span>
+    <span data-banner-message>Доступна другая версия сайта.</span>
+    <button type="button" class="pages-update-reload" data-banner-reload>Обновить</button>
+    <button type="button" class="pages-update-dismiss" data-banner-dismiss aria-label="Закрыть">×</button>
   </div>
   <main id="authScreen" class="auth-screen">
     <div class="ambient ambient-one"></div>
@@ -44,10 +49,9 @@
     <div class="ambient ambient-one"></div>
     <div class="ambient ambient-two"></div>
     <header class="desktop-topline glass-panel">
-      <div class="desktop-brand"><span>Чат</span></div>
       <button class="start-button" id="startButton" type="button"><span class="start-symbol">✳</span><span>Меню</span></button>
       <div id="taskItems" class="task-items"></div>
-      <div class="topline-center" aria-label="Версия приложения">v1.22.0 beta</div>
+      <div class="topline-center" aria-label="Версия приложения">v1.23.2 beta</div>
       <div class="tray"><span id="clock"></span></div>
       <div class="user-chip"><span class="user-avatar" id="userAvatar">U</span><span id="currentUser">—</span><span class="admin-badge hidden" id="adminBadge" title="Администратор">♛ АДМИН</span></div>
     </header>
@@ -59,8 +63,7 @@
 
 
     <aside id="startMenu" class="start-menu glass-panel hidden">
-      <div class="start-banner"><strong>Чат</strong></div>
-      <button data-open="chat" type="button"><span>✧</span> ИИ</button>
+          <button data-open="chat" type="button"><span>✧</span> ИИ</button>
       <button data-open="people" type="button"><span>♡</span> Мессенджер</button>
       <button data-open="clicker" type="button"><span>🪙</span> Кликер монеток</button>
       <button data-open="music" type="button"><span>♫</span> Музыка</button>

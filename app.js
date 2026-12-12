@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.22.0-beta-build-20261212-8';
+const FRONTEND_BUILD_ID = '1.23.2-beta-build-20261212-12';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -12,51 +12,39 @@ function isTouchGameDevice() {
 async function checkFrontendBuildVersion() {
   const banner = document.getElementById('pagesUpdateBanner');
   if (!banner) return;
-
   const message = banner.querySelector('[data-banner-message]');
-  const icon = banner.querySelector('.pages-update-icon');
-  const showBanner = (state, title, detail) => {
-    banner.dataset.state = state;
-    if (icon) icon.textContent = state === 'outdated' ? '↻' : '!';
-    if (message) message.innerHTML = `<strong>${title}</strong> ${detail}`;
-    banner.classList.remove('hidden');
+  const reloadButton = banner.querySelector('[data-banner-reload]');
+  const dismissButton = banner.querySelector('[data-banner-dismiss]');
+  let hideTimer = null;
+  const hideBanner = () => {
+    banner.classList.add('hidden');
+    delete banner.dataset.state;
+    if (hideTimer) window.clearTimeout(hideTimer);
+    hideTimer = null;
   };
-
+  dismissButton?.addEventListener('click', hideBanner);
+  reloadButton?.addEventListener('click', () => window.location.reload());
+  if (!API_BASE) { hideBanner(); return; }
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 8000);
   try {
     const url = `${apiUrl('/api/version')}?check=${Date.now()}`;
     const response = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      mode: 'cors',
-      credentials: 'omit',
-      redirect: 'error',
-      signal: controller.signal,
-      headers: { Accept: 'application/json' }
+      method: 'GET', cache: 'no-store', mode: 'cors', credentials: 'omit',
+      redirect: 'error', signal: controller.signal, headers: { Accept: 'application/json' }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
     const data = await response.json();
-    if (typeof data.buildId !== 'string' || !data.buildId) {
-      throw new Error('В ответе сервера нет buildId');
-    }
-
+    if (typeof data.buildId !== 'string' || !data.buildId) throw new Error('Missing buildId');
     if (data.buildId !== FRONTEND_BUILD_ID) {
-      showBanner(
-        'outdated',
-        'GitHub Pages ещё обновляется.',
-        'Сейчас открыта предыдущая версия сайта. Обнови страницу немного позже.'
-      );
-    } else {
-      banner.classList.add('hidden');
-      delete banner.dataset.state;
-    }
-  } catch (error) {
-    const detail = error?.name === 'AbortError'
-      ? 'Сервер не ответил за 8 секунд.'
-      : 'Не удалось получить версию backend. Проверь адрес API, доступ к порту и настройку ALLOWED_ORIGINS.';
-    showBanner('error', 'Не удалось проверить обновление.', detail);
+      banner.dataset.state = 'outdated';
+      if (message) message.textContent = 'Доступна другая версия сайта. Обнови страницу, чтобы загрузить последние файлы.';
+      banner.classList.remove('hidden');
+      hideTimer = window.setTimeout(hideBanner, 10000);
+    } else hideBanner();
+  } catch (_) {
+    // A temporary backend/CORS failure must not leave a permanent warning on screen.
+    hideBanner();
   } finally {
     window.clearTimeout(timeoutId);
   }
@@ -150,6 +138,62 @@ function showToast(message, type = 'info') {
   toast.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+}
+
+async function prepareChatImage(file) {
+  if (!file || !/^image\/(png|jpeg|webp)$/i.test(file.type)) throw new Error('Выбери изображение PNG, JPEG или WebP.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('Исходное изображение должно быть меньше 12 МБ.');
+  let image;
+  let bitmap = null;
+  let objectUrl = null;
+  try {
+    if ('createImageBitmap' in window) {
+      bitmap = await createImageBitmap(file);
+      image = bitmap;
+    } else {
+      objectUrl = URL.createObjectURL(file);
+      image = await new Promise((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error('Не удалось открыть изображение.'));
+        element.src = objectUrl;
+      });
+    }
+    const sourceWidth = image.width || image.naturalWidth;
+    const sourceHeight = image.height || image.naturalHeight;
+    if (!sourceWidth || !sourceHeight) throw new Error('Не удалось прочитать изображение.');
+    const canvas = document.createElement('canvas');
+    const sizes = [1440, 1200, 1000, 800];
+    const qualities = [0.82, 0.74, 0.66, 0.58];
+    let blob = null;
+    for (const maxEdge of sizes) {
+      const scale = Math.min(1, maxEdge / Math.max(sourceWidth, sourceHeight));
+      canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+      canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Не удалось обработать изображение.');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of qualities) {
+        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+        if (blob && blob.size <= 1_650_000) break;
+        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob && blob.size <= 1_650_000) break;
+      }
+      if (blob && blob.size <= 1_650_000) break;
+    }
+    if (!blob || blob.size > 1_700_000) throw new Error('Не удалось достаточно сжать изображение. Выбери файл поменьше.');
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Не удалось подготовить изображение.'));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    bitmap?.close?.();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
 }
 
 if ('serviceWorker' in navigator) {
@@ -1304,7 +1348,13 @@ function renderPeople(win) {
     if (!list) return null;
     const existing = list.querySelector(`[data-timeline-key="message:${item.id}"]`);
     if (existing) {
-      $('.people-bubble', existing).innerHTML = renderMarkdown(item.content);
+      const bubble = $('.people-bubble', existing);
+      bubble.innerHTML = renderMarkdown(item.content || '');
+      if (item.image_data && !bubble.querySelector('.chat-attachment-image')) {
+        const image = document.createElement('img');
+        image.className = 'chat-attachment-image'; image.src = item.image_data;
+        image.alt = 'Изображение в сообщении'; image.loading = 'lazy'; bubble.append(image);
+      }
       lastId = Math.max(lastId, Number(item.id) || 0);
       return existing;
     }
@@ -1315,7 +1365,15 @@ function renderPeople(win) {
     row.dataset.timelineKey = `message:${item.id}`;
     const bubble = document.createElement('div');
     bubble.className = 'people-bubble';
-    bubble.innerHTML = renderMarkdown(item.content);
+    bubble.innerHTML = renderMarkdown(item.content || '');
+    if (item.image_data) {
+      const image = document.createElement('img');
+      image.className = 'chat-attachment-image';
+      image.src = item.image_data;
+      image.alt = 'Изображение в сообщении';
+      image.loading = 'lazy';
+      bubble.append(image);
+    }
     const meta = document.createElement('small');
     meta.textContent = `${own ? 'Вы' : item.sender}${item.sender_is_admin ? ' ♛ АДМИН' : ''} · ${new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     row.append(bubble, meta);
@@ -1534,7 +1592,8 @@ function renderPeople(win) {
       </div>
       <div class="people-message-list"></div>
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
-      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="secondary people-send-gift" type="button">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
+      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -1591,22 +1650,47 @@ function renderPeople(win) {
     $('.people-send-gift', chatPane).addEventListener('click', openGiftPicker);
     const form = $('.people-composer', chatPane);
     const field = $('textarea', form);
+    const imageInput = $('.people-image-input', form);
+    const imagePreview = $('.chat-image-preview', chatPane);
+    let selectedImageData = null;
+    const clearSelectedImage = () => {
+      selectedImageData = null; imageInput.value = '';
+      imagePreview.classList.add('hidden');
+      $('img', imagePreview).removeAttribute('src');
+    };
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files?.[0]; if (!file) return;
+      const attachButton = $('.chat-image-attach', form); attachButton.classList.add('loading');
+      try {
+        selectedImageData = await prepareChatImage(file);
+        $('img', imagePreview).src = selectedImageData;
+        imagePreview.classList.remove('hidden');
+      } catch (error) { clearSelectedImage(); showToast(error.message, 'warning'); }
+      finally { attachButton.classList.remove('loading'); }
+    });
+    $('.chat-image-remove', imagePreview).addEventListener('click', clearSelectedImage);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const content = field.value.trim();
-      if (!content) return;
+      if (!content && !selectedImageData) return;
       const destination = peer;
-      const clientId = pendingSend?.destination === destination && pendingSend.content === content ? pendingSend.clientId : crypto.randomUUID();
-      const sendRecord = { destination, content, clientId };
+      const imageData = selectedImageData;
+      const clientId = pendingSend?.destination === destination && pendingSend.content === content && pendingSend.imageData === imageData ? pendingSend.clientId : crypto.randomUUID();
+      const sendRecord = { destination, content, imageData, clientId };
       pendingSend = sendRecord;
       field.disabled = true;
       try {
-        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, clientId }) });
+        const data = await api(`/api/people/messages/${encodeURIComponent(destination)}`, { method: 'POST', body: JSON.stringify({ content, imageData, clientId }) });
         if (pendingSend === sendRecord) pendingSend = null;
-        if (peer === destination) {
+        field.value = ''; clearSelectedImage();
+        if (data.requestPending) {
+          showToast(data.message || 'Запрос на переписку отправлен.', 'success');
+          await drawConversations();
+          return;
+        }
+        if (peer === destination && data.message) {
           appendMessage(data.message);
           lastId = Math.max(lastId, data.message.id);
-          field.value = '';
           $('.people-message-list', chatPane).scrollTop = $('.people-message-list', chatPane).scrollHeight;
         }
         await drawConversations();
@@ -1728,7 +1812,7 @@ function renderPeople(win) {
     stop(); peer=null; setTab('requests');
     chatPane.innerHTML='<section class="messenger-gifts"><div class="people-sidebar-head"><h2>Запросы на переписку</h2><button class="secondary requests-refresh" type="button">↻</button></div><div class="request-list"><p class="muted">Загружаю…</p></div></section>';
     const list=$('.request-list',chatPane);
-    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content;const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg,date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
+    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content||(req.image_data?'Отправлено изображение':'');const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg);if(req.image_data){const preview=document.createElement('img');preview.className='chat-attachment-image request-image-preview';preview.src=req.image_data;preview.alt='Изображение в запросе';info.append(preview);}info.append(date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
     $('.requests-refresh',chatPane).addEventListener('click',draw);await draw();
   }
 
@@ -1751,11 +1835,16 @@ function renderPeople(win) {
   }
 
   async function openRoom(id,roomType='group') {
-    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><h2>Комната</h2><p class="muted"></p></div><div class="room-messages people-message-list"></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…" required></textarea><button class="primary" type="submit">Отправить</button></form></section>';
+    stop(); peer=null; chatPane.innerHTML='<section class="people-room-chat"><button class="secondary room-back" type="button">← Назад</button><div class="room-heading"><h2>Комната</h2><p class="muted"></p></div><div class="room-messages people-message-list"></div><div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div><form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit">Отправить</button></form></section>';
     $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
-    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.textContent=m.content;const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||data.myRole==='owner';textarea.disabled=!canPost;form.querySelector('button').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim();if(!content)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content})});textarea.value='';await load();}catch(err){showToast(err.message,'error');}});
+    const imageInput=$('.room-image-input',form), imagePreview=$('.chat-image-preview',chatPane);
+    let selectedImageData=null;
+    const clearSelectedImage=()=>{selectedImageData=null;imageInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');};
+    imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}});
+    $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
+    const load=async()=>{try{const data=await api(`/api/rooms/${id}/messages`);$('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа');list.replaceChildren();data.messages.forEach(m=>{const row=document.createElement('article');row.className='people-message';const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(m.content||'');if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Изображение в сообщении';image.loading='lazy';bubble.append(image);}const meta=document.createElement('small');meta.textContent=`${m.sender} · ${new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);list.append(row);});const canPost=data.room.room_type==='group'||data.myRole==='owner';textarea.disabled=!canPost;imageInput.disabled=!canPost;form.querySelector('button[type="submit"]').disabled=!canPost;textarea.placeholder=canPost?'Сообщение…':'Публиковать может только владелец канала';list.scrollTop=list.scrollHeight;}catch(e){list.textContent=e.message;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData;if(!content&&!imageData)return;try{await api(`/api/rooms/${id}/messages`,{method:'POST',body:JSON.stringify({content,imageData})});textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}});
     await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
   }
 
@@ -2090,7 +2179,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.22.0 beta — никнеймы, монеты, обмен подарков и темы аккаунта</span></div>
+        <div><strong>Версия</strong><span>v1.23.0 beta — панель снизу, обновление интерфейса и изображения в чатах</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

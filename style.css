@@ -979,3 +979,53 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 .profile-gift-item { display:flex;align-items:center;gap:10px; }
 .profile-gift-item > div { min-width:0;flex:1; }
 @media(max-width:700px){.desktop-topline{left:6px;right:6px;top:6px;height:58px;gap:6px;padding:6px 8px}.desktop-topline .desktop-brand{display:none}.desktop-topline .topline-center{display:none}.desktop-topline .task-item{max-width:120px;flex-basis:110px}.desktop-topline .user-chip{max-width:120px}.desktop-topline #currentUser{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.desktop-topline .tray{font-size:9px}#windows{top:72px!important;bottom:8px!important}.start-menu{top:70px;left:7px}}
+
+
+/* v1.23.1 beta: SQL binding fix and interface polish */
+.pages-update-banner { width:min(760px,calc(100vw - 24px)); }
+.pages-update-banner [data-banner-message] { flex:1; min-width:0; }
+.pages-update-reload,.pages-update-dismiss { flex:0 0 auto; border:0; border-radius:999px; padding:8px 12px; color:#292315; background:#f2ce83; font-weight:800; font-size:11px; }
+.pages-update-dismiss { width:30px; height:30px; padding:0; color:#fff2d6; background:rgba(255,255,255,.12); font-size:19px; }
+
+/* The app navigation bar is docked to the bottom on every screen. */
+.desktop-topline { top:auto !important; bottom:14px !important; left:12px !important; right:12px !important; height:66px !important; z-index:1000 !important; padding:8px 13px !important; border-radius:22px !important; }
+.desktop-topline .desktop-brand { display:none !important; }
+.desktop-topline .task-items { flex:1 1 auto; min-width:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.desktop-topline .task-item { flex:0 1 170px; min-width:50px; }
+.desktop-topline .topline-center { position:static; flex:0 0 auto; margin:0 4px; }
+.desktop-topline .tray { flex:0 0 auto; }
+.desktop-topline .user-chip { flex:0 0 auto; }
+#windows { top:12px !important; bottom:90px !important; }
+.start-menu { top:auto !important; bottom:88px !important; left:12px !important; }
+.user-avatar { overflow:hidden; }
+.user-avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; }
+.window.maximized { top:10px !important; height:calc(100vh - 108px) !important; }
+
+.chat-image-attach { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; margin:0; border:1px solid var(--md-outline-variant,var(--line)); border-radius:50%; background:var(--md-primary-container,var(--panel-soft)); color:var(--md-on-primary-container,var(--text)); font-size:20px; cursor:pointer; user-select:none; }
+.chat-image-attach:hover { filter:brightness(1.08); }
+.chat-image-attach.loading { opacity:.55; pointer-events:none; }
+.chat-image-preview { display:flex; align-items:center; gap:10px; min-height:72px; margin:6px 0 0; padding:8px 10px; border:1px solid var(--md-outline-variant,var(--line)); border-radius:15px; background:var(--md-surface-1,var(--panel-soft)); }
+.chat-image-preview img { display:block; max-width:min(190px,55vw); max-height:112px; object-fit:contain; border-radius:10px; }
+.chat-image-remove { display:grid; place-items:center; width:30px; height:30px; margin-left:auto; border:0; border-radius:50%; background:var(--md-surface-3,var(--panel)); color:var(--md-on-surface,var(--text)); font-size:19px; }
+.chat-attachment-image { display:block; width:auto; max-width:min(100%,420px); max-height:390px; margin-top:8px; border-radius:13px; object-fit:contain; background:rgba(0,0,0,.08); }
+.people-bubble .chat-attachment-image:first-child { margin-top:0; }
+.people-message { max-width:min(88%,680px); }
+.people-composer { align-items:end; }
+.room-composer { align-items:end; }
+.room-composer .chat-image-attach { flex:0 0 42px; }
+
+@media(max-width:700px) {
+  .desktop-topline { top:auto !important; bottom:7px !important; left:6px !important; right:6px !important; height:58px !important; gap:6px !important; padding:6px 8px !important; border-radius:19px !important; }
+  .desktop-topline .desktop-brand { display:none !important; }
+  .desktop-topline .topline-center { display:none !important; }
+  .desktop-topline .task-item { max-width:116px; flex:0 1 112px; min-width:42px; padding-inline:8px; }
+  .desktop-topline .user-chip { max-width:120px; gap:6px; }
+  .desktop-topline #currentUser { max-width:62px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #windows { top:7px !important; bottom:74px !important; left:6px !important; right:6px !important; }
+  #windows .window { inset:0 !important; }
+  .start-menu { top:auto !important; bottom:70px !important; left:7px !important; }
+  .window.maximized { left:5px !important; top:5px !important; width:calc(100vw - 10px) !important; height:calc(100vh - 80px) !important; }
+  .people-message { max-width:94%; }
+  .people-composer .chat-image-attach { flex-basis:38px; width:38px; height:38px; }
+  .chat-attachment-image { max-width:min(74vw,360px); max-height:300px; }
+}
