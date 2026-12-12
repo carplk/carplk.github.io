@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.23.7-beta-build-20261212-17';
+const FRONTEND_BUILD_ID = '1.23.8-beta-build-20261212-18';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1296,6 +1296,8 @@ function renderPeople(win) {
       });
       conversations.append(favoritesButton);
       for (const item of data.conversations) {
+        // Self-gifts from older builds could create a broken conversation with the current account.
+        if (String(item.username || '').toLowerCase() === String(currentUser?.username || '').toLowerCase()) continue;
         const button = document.createElement('button');
         button.className = `people-contact ${peer === item.username ? 'selected' : ''}`;
         button.type = 'button';
@@ -2267,7 +2269,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.23.7 beta — управление чатом «Избранное» и исправление открытия собственного логина</span></div>
+        <div><strong>Версия</strong><span>v1.23.8 beta — скрытие ошибочного диалога с самим собой</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
