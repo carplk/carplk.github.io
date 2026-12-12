@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.23.5-beta-build-20261212-15';
+const FRONTEND_BUILD_ID = '1.23.7-beta-build-20261212-17';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1277,16 +1277,24 @@ function renderPeople(win) {
 
   async function drawConversations() {
     try {
-      const data = await api('/api/people/conversations');
+      const [data, favoritesStatus] = await Promise.all([
+        api('/api/people/conversations'),
+        api('/api/saved-messages/status')
+      ]);
       conversations.replaceChildren();
       const favoritesButton = document.createElement('button');
-      favoritesButton.className = `people-contact favorites-contact ${peer === '__favorites__' ? 'selected' : ''}`;
+      const favoritesDeleted = Boolean(favoritesStatus.isDeleted);
+      favoritesButton.className = `people-contact favorites-contact ${favoritesDeleted ? 'favorites-create-contact' : ''} ${peer === '__favorites__' ? 'selected' : ''}`;
       favoritesButton.type = 'button';
-      const favoritesAvatar = document.createElement('span'); favoritesAvatar.className = 'people-avatar favorites-avatar'; favoritesAvatar.textContent = '⭐';
-      const favoritesCopy = document.createElement('span'); const favoritesTitle = document.createElement('b'); favoritesTitle.textContent = 'Избранное';
-      const favoritesPreview = document.createElement('small'); favoritesPreview.textContent = 'Личные заметки и сохранённые сообщения';
+      const favoritesAvatar = document.createElement('span'); favoritesAvatar.className = 'people-avatar favorites-avatar'; favoritesAvatar.textContent = favoritesDeleted ? '＋' : '⭐';
+      const favoritesCopy = document.createElement('span'); const favoritesTitle = document.createElement('b'); favoritesTitle.textContent = favoritesDeleted ? 'Создать «Избранное»' : 'Избранное';
+      const favoritesPreview = document.createElement('small'); favoritesPreview.textContent = favoritesDeleted ? 'Личный чат удалён · нажми, чтобы создать снова' : (favoritesStatus.count ? `${favoritesStatus.count} сохранённых сообщений` : 'Личные заметки и сохранённые сообщения');
       favoritesCopy.append(favoritesTitle, favoritesPreview); favoritesButton.append(favoritesAvatar, favoritesCopy);
-      favoritesButton.addEventListener('click', openSavedMessages); conversations.append(favoritesButton);
+      favoritesButton.addEventListener('click', async () => {
+        await openSavedMessages();
+        if (favoritesDeleted) await drawConversations();
+      });
+      conversations.append(favoritesButton);
       for (const item of data.conversations) {
         const button = document.createElement('button');
         button.className = `people-contact ${peer === item.username ? 'selected' : ''}`;
@@ -1466,7 +1474,7 @@ function renderPeople(win) {
 
   let loadingMessages = false;
   async function loadMessages(initial = false) {
-    if (!peer || loadingMessages) return;
+    if (!peer || peer === '__favorites__' || peer.toLowerCase() === String(currentUser?.username || '').toLowerCase() || loadingMessages) return;
     const requestedPeer = peer;
     loadingMessages = true;
     try {
@@ -1597,6 +1605,9 @@ function renderPeople(win) {
   }
 
   async function openPeer(username) {
+    if (String(username || '').toLowerCase() === String(currentUser?.username || '').toLowerCase()) {
+      return openSavedMessages();
+    }
     peer = username;
     stop();
     lastId = 0;
@@ -1835,18 +1846,44 @@ function renderPeople(win) {
   }
 
   async function openSavedMessages() {
+    try { await api('/api/saved-messages/chat/restore', {method:'POST', body:JSON.stringify({})}); }
+    catch (error) { showToast(error.message, 'error'); return; }
     stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.add('chat-open');
     chatPane.innerHTML=`
       <div class="people-chat-head favorites-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
         <span class="people-avatar large favorites-avatar">⭐</span>
-        <div><b>Избранное</b><small>Личное пространство · видно только тебе</small></div>
+        <div class="favorites-chat-title"><b>Избранное</b><small>Личное пространство · видно только тебе</small></div>
+        <div class="favorites-chat-tools">
+          <button class="secondary favorites-menu-toggle" type="button" aria-label="Действия с чатом" aria-expanded="false">⋮</button>
+          <div class="favorites-chat-menu hidden" role="menu">
+            <button type="button" data-favorites-action="clear" role="menuitem">Очистить чат</button>
+            <button type="button" data-favorites-action="delete" role="menuitem" class="danger">Удалить чат</button>
+          </div>
+        </div>
       </div>
       <div class="people-message-list favorites-message-list" aria-live="polite"><p class="muted">Загружаю сообщения…</p></div>
       <div class="people-chat-status">Сохраняй здесь сообщения, заметки и изображения.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
       <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
     $('.people-back-chats',chatPane).addEventListener('click',showChatList);
+    const menuToggle=$('.favorites-menu-toggle',chatPane), menu=$('.favorites-chat-menu',chatPane);
+    menuToggle.addEventListener('click',()=>{const isOpen=menu.classList.toggle('hidden')===false;menuToggle.setAttribute('aria-expanded',String(isOpen));});
+    chatPane.addEventListener('click',event=>{if(!event.target.closest('.favorites-chat-tools')){menu.classList.add('hidden');menuToggle.setAttribute('aria-expanded','false');}});
+    $('[data-favorites-action="clear"]',menu).addEventListener('click',async()=>{
+      menu.classList.add('hidden');menuToggle.setAttribute('aria-expanded','false');
+      const accepted=await confirmDialog({title:'Очистить «Избранное»?',message:'Все сообщения и изображения будут удалены без возможности восстановления. Сам чат останется в списке.',confirmText:'Очистить'});
+      if(!accepted)return;
+      try{await api('/api/saved-messages',{method:'DELETE'});await draw();await drawConversations();showToast('История «Избранного» очищена.','success');}
+      catch(error){showToast(error.message,'error');}
+    });
+    $('[data-favorites-action="delete"]',menu).addEventListener('click',async()=>{
+      menu.classList.add('hidden');menuToggle.setAttribute('aria-expanded','false');
+      const accepted=await confirmDialog({title:'Удалить чат «Избранное»?',message:'Чат и все сохранённые сообщения будут удалены из списка. Позже его можно будет создать заново.',confirmText:'Удалить'});
+      if(!accepted)return;
+      try{await api('/api/saved-messages/chat',{method:'DELETE'});showChatList();showToast('Чат «Избранное» удалён.','success');}
+      catch(error){showToast(error.message,'error');}
+    });
     const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), preview=$('.chat-image-preview',chatPane);
     let imageData=null, loading=false;
     const clearImage=()=>{imageData=null;input.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');};
@@ -2230,7 +2267,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.23.5 beta — Избранное как личный чат</span></div>
+        <div><strong>Версия</strong><span>v1.23.7 beta — управление чатом «Избранное» и исправление открытия собственного логина</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
