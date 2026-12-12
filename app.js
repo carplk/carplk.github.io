@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.23.4-beta-build-20261212-14';
+const FRONTEND_BUILD_ID = '1.23.5-beta-build-20261212-15';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1202,7 +1202,7 @@ function renderAppearance(win) {
 
 function renderClicker(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="clicker-app"><div class="clicker-head"><div><h2>Кликер монеток</h2><p>Нажимай на монету, собирай баланс и отправляй подарки в мессенджере.</p></div><div class="coin-balance">🪙 <b class="clicker-balance">…</b></div></div><button class="coin-tap" type="button" aria-label="Получить монетку">🪙<small>НАЖМИ</small></button><p class="clicker-status" role="status">За каждое нажатие начисляется 0,1 монеты.</p><div class="clicker-shop"><h3>Подарки</h3><div class="clicker-gift-grid"><div>🌹 <b>Роза</b><small>10 монет</small></div><div>⭐ <b>Звезда</b><small>15 монет</small></div><div>🦆 <b>Утка</b><small>1 000 000 монет</small></div><div>🐉 <b>Дракон</b><small>5 000 монет</small></div></div><p>Каждый подарок имеет свою цену. За обычный подарок можно получить обратно только 10% его стоимости. API-подарки бесплатны и не обмениваются.</p><button class="primary clicker-open-messenger" type="button">Открыть мессенджер</button></div></section>`;
+  body.innerHTML=`<section class="clicker-app"><div class="clicker-head"><div><h2>Кликер монеток</h2><p>Нажимай на монету, собирай баланс и отправляй подарки в мессенджере.</p></div><div class="coin-balance">🪙 <b class="clicker-balance">…</b></div></div><button class="coin-tap" type="button" aria-label="Получить монетку">🪙<small>НАЖМИ</small></button><p class="clicker-status" role="status">За каждое нажатие начисляется 0,1 монеты.</p><div class="clicker-shop"><h3>Подарки</h3><div class="clicker-gift-grid"><div>🌹 <b>Роза</b><small>10 монет</small></div><div>⭐ <b>Звезда</b><small>15 монет</small></div><div>🦆 <b>Утка</b><small>1 000 000 монет</small></div><div>🐉 <b>Дракон</b><small>5 000 монет</small></div></div><p>Каждый подарок имеет свою цену. При обмене обычного подарка возвращается 90% его стоимости (10% удерживается). API-подарки бесплатны и не обмениваются.</p><button class="primary clicker-open-messenger" type="button">Открыть мессенджер</button></div></section>`;
   const balance=$('.clicker-balance',body), status=$('.clicker-status',body), tap=$('.coin-tap',body);
   let infinite=false, coins=0, busy=false;
   async function refresh(){try{const d=await api('/api/profile');infinite=d.infiniteCoins;coins=d.coins||0;balance.textContent=infinite?'∞':coins.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});}catch(e){status.textContent=e.message;}}
@@ -1220,7 +1220,6 @@ function renderPeople(win) {
         <button class="people-tab" type="button" data-people-tab="groups">👥 <span>Группы</span></button>
         <button class="people-tab" type="button" data-people-tab="channels">📢 <span>Каналы</span></button>
         <button class="people-tab" type="button" data-people-tab="requests">✉ <span>Запросы</span></button>
-        <button class="people-tab" type="button" data-people-tab="saved">⭐ <span>Избранное</span></button>
         <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
       </nav>
       <div class="people-layout">
@@ -1280,10 +1279,14 @@ function renderPeople(win) {
     try {
       const data = await api('/api/people/conversations');
       conversations.replaceChildren();
-      if (!data.conversations.length) {
-        conversations.innerHTML = '<p class="muted people-empty">Пока нет переписок.</p>';
-        return;
-      }
+      const favoritesButton = document.createElement('button');
+      favoritesButton.className = `people-contact favorites-contact ${peer === '__favorites__' ? 'selected' : ''}`;
+      favoritesButton.type = 'button';
+      const favoritesAvatar = document.createElement('span'); favoritesAvatar.className = 'people-avatar favorites-avatar'; favoritesAvatar.textContent = '⭐';
+      const favoritesCopy = document.createElement('span'); const favoritesTitle = document.createElement('b'); favoritesTitle.textContent = 'Избранное';
+      const favoritesPreview = document.createElement('small'); favoritesPreview.textContent = 'Личные заметки и сохранённые сообщения';
+      favoritesCopy.append(favoritesTitle, favoritesPreview); favoritesButton.append(favoritesAvatar, favoritesCopy);
+      favoritesButton.addEventListener('click', openSavedMessages); conversations.append(favoritesButton);
       for (const item of data.conversations) {
         const button = document.createElement('button');
         button.className = `people-contact ${peer === item.username ? 'selected' : ''}`;
@@ -1749,7 +1752,7 @@ function renderPeople(win) {
           <label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${profile.balancePublic ? 'checked' : ''}> Показывать баланс другим пользователям</label>
           <button class="primary profile-save" type="button">Сохранить профиль</button>
           <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>
-          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500}[g.gift_type]||0)*.1*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
+          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500}[g.gift_type]||0)*.9*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
           ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
         </section>`;
       $$('[data-profile-section]',chatPane).forEach(btn=>btn.addEventListener('click',()=>{const section=btn.dataset.profileSection;if(section==='gifts')openGifts();else if(section==='privacy')openPrivacy();else openProfile();}));
@@ -1780,7 +1783,7 @@ function renderPeople(win) {
           showToast('Профиль сохранён.', 'success');
         } catch (error) { showToast(error.message, 'error'); }
       });
-      $$('.gift-exchange',chatPane).forEach(button=>button.addEventListener('click',async()=>{if(!await confirmDialog({title:'Обменять подарок?',message:'Подарок исчезнет из профиля, а на баланс поступит 10% его стоимости.',confirmText:'Обменять'}))return;try{const result=await api(`/api/gifts/${button.dataset.giftId}/exchange`,{method:'POST',body:JSON.stringify({})});showToast(`Начислено ${result.coinsEarned} монет.`,'success');openProfile();}catch(e){showToast(e.message,'error');}}));
+      $$('.gift-exchange',chatPane).forEach(button=>button.addEventListener('click',async()=>{if(!await confirmDialog({title:'Обменять подарок?',message:'Подарок исчезнет из профиля, а на баланс вернётся 90% его стоимости (10% удерживается).',confirmText:'Обменять'}))return;try{const result=await api(`/api/gifts/${button.dataset.giftId}/exchange`,{method:'POST',body:JSON.stringify({})});showToast(`Начислено ${result.coinsEarned} монет.`,'success');openProfile();}catch(e){showToast(e.message,'error');}}));
       if (profile.isAdmin) {
         $('.badge-grant', chatPane).addEventListener('click', async () => {
           try {
@@ -1832,13 +1835,27 @@ function renderPeople(win) {
   }
 
   async function openSavedMessages() {
-    stop(); peer=null; setTab('saved'); layout.classList.remove('chat-open');
-    chatPane.innerHTML='<section class="messenger-gifts saved-messages"><div class="people-sidebar-head"><div><h2>⭐ Избранное</h2><p class="muted">Личные сообщения и заметки, видимые только тебе.</p></div></div><div class="saved-message-list"><p class="muted">Загружаю…</p></div><form class="saved-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение себе…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="saved-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit">Сохранить</button></form></section>';
-    const list=$('.saved-message-list',chatPane), form=$('.saved-composer',chatPane), input=$('.saved-image-input',form); let imageData=null;
-    input.addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const bmp=await createImageBitmap(f), scale=Math.min(1,1280/Math.max(bmp.width,bmp.height)), c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);imageData=c.toDataURL('image/jpeg',.82);bmp.close?.();showToast('Изображение добавлено.','success');}catch{showToast('Не удалось обработать изображение.','error');}});
-    const draw=async()=>{const d=await api('/api/saved-messages');list.replaceChildren();if(!d.messages.length){list.innerHTML='<p class="muted">Здесь пока пусто. Напиши себе заметку или сохрани изображение.</p>';return;}for(const m of d.messages){const el=document.createElement('article');el.className='saved-message received-gift';const info=document.createElement('div');info.className='received-gift-info';if(m.content){const t=document.createElement('p');t.textContent=m.content;info.append(t);}if(m.image_data){const im=document.createElement('img');im.className='chat-attachment-image';im.src=m.image_data;im.alt='Сохранённое изображение';info.append(im);}const date=document.createElement('small');date.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(date);const del=document.createElement('button');del.className='secondary';del.textContent='Удалить';del.addEventListener('click',async()=>{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();});el.append(info,del);list.append(el);}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=$('textarea',form).value.trim();if(!content&&!imageData)return;try{await api('/api/saved-messages',{method:'POST',body:JSON.stringify({content,imageData})});$('textarea',form).value='';imageData=null;input.value='';await draw();}catch(err){showToast(err.message,'error');}});
-    try{await draw();}catch(e){list.textContent=e.message;}
+    stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.add('chat-open');
+    chatPane.innerHTML=`
+      <div class="people-chat-head favorites-chat-head">
+        <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
+        <span class="people-avatar large favorites-avatar">⭐</span>
+        <div><b>Избранное</b><small>Личное пространство · видно только тебе</small></div>
+      </div>
+      <div class="people-message-list favorites-message-list" aria-live="polite"><p class="muted">Загружаю сообщения…</p></div>
+      <div class="people-chat-status">Сохраняй здесь сообщения, заметки и изображения.</div>
+      <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
+      <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
+    $('.people-back-chats',chatPane).addEventListener('click',showChatList);
+    const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), preview=$('.chat-image-preview',chatPane);
+    let imageData=null, loading=false;
+    const clearImage=()=>{imageData=null;input.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');};
+    input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;try{imageData=await prepareChatImage(file);$('img',preview).src=imageData;preview.classList.remove('hidden');}catch(e){clearImage();showToast(e.message,'warning');}});
+    $('.chat-image-remove',preview).addEventListener('click',clearImage);
+    const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.image_data){const image=document.createElement('img');image.className='chat-attachment-image';image.src=m.image_data;image.alt='Сохранённое изображение';image.loading='lazy';bubble.append(image);}const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData;if(!content&&!attachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{await api('/api/saved-messages',{method:'POST',body:JSON.stringify({content,imageData:attachment})});field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{submit.disabled=false;}});
+    field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
+    await draw();poll=setInterval(()=>{if(!win.isConnected||peer!=='__favorites__'){stop();return;}draw();},3000);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);
   }
 
   async function openRequests() {
@@ -1885,7 +1902,6 @@ function renderPeople(win) {
   tabs.forEach(tab => tab.addEventListener('click', () => {
     const name = tab.dataset.peopleTab;
     if (name === 'chats') showChatList();
-    else if (name === 'saved') openSavedMessages();
     else if (name === 'gifts') openGifts();
     else if (name === 'groups') openRooms('group');
     else if (name === 'channels') openRooms('channel');
@@ -2214,7 +2230,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.23.4 beta — Избранное и обновлённый профиль</span></div>
+        <div><strong>Версия</strong><span>v1.23.5 beta — Избранное как личный чат</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

@@ -1082,3 +1082,24 @@ button, .chat-row, .people-contact, .provider-card, .wallpaper-card, .theme-swat
 @media(max-width:560px){.gift-inbox-head{align-items:stretch;flex-direction:column}.gift-inbox-head .gift-self-send{width:100%}.gift-recipient-switch button{padding:8px 6px;font-size:11px}}
 
 .profile-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--md-outline-variant,var(--line))}.saved-messages{max-width:900px}.saved-message-list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto;margin:16px 0}.saved-message{align-items:flex-start}.saved-message .received-gift-info{overflow-wrap:anywhere}.saved-composer{display:flex;gap:8px;align-items:flex-end}.saved-composer textarea{flex:1;min-height:48px;max-height:160px}
+
+/* Telegram-inspired personal Saved Messages conversation */
+.favorites-contact{order:-1;background:var(--md-primary-container)!important;border-color:var(--md-outline-variant)!important}
+.favorites-avatar{display:grid!important;place-items:center;background:linear-gradient(145deg,#f8d86b,#e9a92f)!important;color:#60430a!important;border-radius:50%!important;font-size:20px!important;box-shadow:0 2px 8px rgb(0 0 0 / .12)}
+.favorites-chat-head{padding:10px 12px!important;margin:-2px -2px 0;background:var(--md-surface-1);border-radius:16px 16px 0 0}
+.favorites-chat-head .people-avatar.large{width:44px;height:44px;flex-basis:44px}
+.favorites-chat-head b{font-size:14px}.favorites-chat-head small{font-size:11px}
+.favorites-message-list{padding:18px 12px!important;gap:8px!important;background:color-mix(in srgb,var(--md-primary-container) 13%,var(--md-surface));border-radius:0 0 16px 16px}
+.favorites-message{max-width:min(82%,560px);align-self:flex-end;align-items:flex-end}
+.favorites-message .people-bubble{background:var(--md-primary-container);color:var(--md-on-primary-container);border:1px solid color-mix(in srgb,var(--md-primary) 13%,transparent);border-radius:16px 16px 4px 16px;padding:9px 12px;box-shadow:0 1px 2px rgb(0 0 0 / .06)}
+.favorites-message .people-bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.favorites-message>small{font-size:9px;color:var(--muted);padding:0 5px}
+.favorites-message .people-message-actions{opacity:0;transition:opacity .15s}
+.favorites-message:hover .people-message-actions,.favorites-message:focus-within .people-message-actions{opacity:1}
+.favorites-composer{margin-top:8px!important;border-radius:24px!important;align-items:center!important}
+.favorites-composer textarea{min-height:42px!important;max-height:140px!important}
+.favorites-composer button[type=submit]{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;font-size:19px}
+.favorites-empty{margin:auto;display:grid;justify-items:center;gap:8px;text-align:center;color:var(--muted);padding:28px 14px}
+.favorites-empty>span{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:linear-gradient(145deg,#f8d86b,#e9a92f);font-size:27px;color:#60430a}
+.favorites-empty b{color:var(--text);font-size:14px}.favorites-empty small{max-width:260px;line-height:1.5}
+@media(max-width:650px){.favorites-message{max-width:90%}.favorites-chat-head{margin:0 -1px}.favorites-message-list{padding:14px 8px!important}}
