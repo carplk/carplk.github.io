@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.10.0-beta-build-20261212-2';
+const FRONTEND_BUILD_ID = '1.10.0-beta-build-20261212-3';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -104,6 +104,16 @@ function rememberLastChatConfig(provider, model) {
 
 let authMode = 'login';
 let currentUser = null;
+
+function updateCurrentUserDisplay() {
+  const username = String(currentUser?.username || '—');
+  const name = $('#currentUser');
+  const avatar = $('#userAvatar');
+  const badge = $('#adminBadge');
+  if (name) name.textContent = username;
+  if (avatar) avatar.textContent = username === '—' ? 'U' : username.slice(0, 1).toUpperCase();
+  if (badge) badge.classList.toggle('hidden', currentUser?.isAdmin !== true);
+}
 let keyStatus = {};
 let customApiConfig = null;
 let chats = [];
@@ -211,8 +221,7 @@ $('#authForm').addEventListener('submit', async event => {
     currentUser = result.user;
     saveApiToken(result.token, $('#rememberMe').checked);
     addLog('success', `${authMode === 'login' ? 'Вход' : 'Регистрация'}: ${currentUser.username}`);
-    $('#currentUser').textContent = currentUser.username;
-    $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
+    updateCurrentUserDisplay();
     await showDesktop();
   } catch (error) {
     addLog('error', `Авторизация: ${error.message}`);
@@ -1130,12 +1139,12 @@ function renderPeople(win) {
   let peer=null, lastId=0, poll=null, conversationPoll=null, searchTimer=null, pendingSend=null;
   const stop=()=>{if(poll)clearInterval(poll);if(conversationPoll)clearInterval(conversationPoll);clearTimeout(searchTimer);poll=null;conversationPoll=null;};
   win._cleanup=stop;
-  async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
-  async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.textContent=user.username;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
-  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).innerHTML=renderMarkdown(item.content);lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(item.content);const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
+  async function drawConversations(){try{const data=await api('/api/people/conversations');conversations.replaceChildren();if(!data.conversations.length){conversations.innerHTML='<p class="muted people-empty">Пока нет переписок.</p>';return;}for(const item of data.conversations){const b=document.createElement('button');b.className='people-contact';b.type='button';b.innerHTML=`<span class="people-avatar">${escapeHTML(item.username[0].toUpperCase())}</span><span><b>${escapeHTML(item.username)}${item.is_admin?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>${escapeHTML(item.last_message.slice(0,48))}</small></span>`;b.addEventListener('click',()=>openPeer(item.username));conversations.append(b);}}catch(e){conversations.textContent=e.message;}}
+  async function searchUsers(){const q=search.value.trim();results.replaceChildren();if(q.length<2)return;try{const data=await api(`/api/people/search?q=${encodeURIComponent(q)}`);if(!data.users.length){results.innerHTML='<small class="muted">Никого не найдено.</small>';return;}data.users.forEach(user=>{const b=document.createElement('button');b.type='button';b.className='people-result';b.innerHTML=`${escapeHTML(user.username)}${user.is_admin?' <span class="admin-badge-mini" title="Администратор">♛</span>':''}`;b.addEventListener('click',()=>openPeer(user.username));results.append(b);});}catch(e){results.textContent=e.message;}}
+  function appendMessage(item){const list=$('.people-message-list',chatPane);if(!list)return null;const existing=list.querySelector(`[data-message-id="${item.id}"]`);if(existing){$('.people-bubble',existing).innerHTML=renderMarkdown(item.content);lastId=Math.max(lastId,Number(item.id)||0);return existing;}const own=item.sender_id===currentUser?.id||item.sender===currentUser?.username;const row=document.createElement('div');row.className=`people-message ${own?'mine':''}`;row.dataset.messageId=String(item.id);const bubble=document.createElement('div');bubble.className='people-bubble';bubble.innerHTML=renderMarkdown(item.content);const meta=document.createElement('small');meta.textContent=`${own?'Вы':item.sender}${item.sender_is_admin?' ♛ АДМИН':''} · ${new Date(item.created_at+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const addAction=(action,label,title)=>{const b=document.createElement('button');b.type='button';b.className='message-action';b.dataset.action=action;b.title=title;b.textContent=label;actions.append(b);};addAction('copy','⧉','Копировать сообщение');if(own){addAction('edit','Изменить','Изменить сообщение');addAction('delete','Удалить','Удалить сообщение');}row.append(actions);list.append(row);lastId=Math.max(lastId,Number(item.id)||0);return row;}
   let loadingMessages=false;
   async function loadMessages(initial=false){if(!peer||loadingMessages)return;const requestedPeer=peer;const previousLastId=lastId;loadingMessages=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);if(peer!==requestedPeer)return;const list=$('.people-message-list',chatPane);if(initial){list.replaceChildren();lastId=0;}const received=new Set(data.messages.map(item=>String(item.id)));const hasNew=data.messages.some(item=>Number(item.id)>previousLastId);for(const item of data.messages)appendMessage(item);for(const row of [...list.querySelectorAll('.people-message')])if(!received.has(row.dataset.messageId))row.remove();if(initial||hasNew)list.scrollTop=list.scrollHeight;}catch(e){$('.people-chat-status',chatPane).textContent=e.message;}finally{loadingMessages=false;}}
-  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.innerHTML=renderMarkdown(data.message.content);showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
+  async function openPeer(username){peer=username;stop();lastId=0;chatPane.innerHTML=`<div class="people-chat-head"><span class="people-avatar large">${escapeHTML(username[0].toUpperCase())}</span><div><b>${escapeHTML(username)}${username.toLowerCase()==='carplk'?'<span class="admin-badge-mini" title="Администратор">♛</span>':''}</b><small>Личный диалог</small></div></div><div class="people-message-list"></div><div class="people-chat-status">Сообщения обновляются автоматически.</div><form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)" required></textarea><button class="primary" type="submit">Отправить</button></form>`;await loadMessages(true);const list=$('.people-message-list',chatPane);list.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;const row=button.closest('.people-message');const id=row?.dataset.messageId;const bubble=$('.people-bubble',row);const action=button.dataset.action;if(action==='copy')return copyMessageText(bubble.textContent);if(!id||!row.classList.contains('mine'))return;if(action==='edit'){const next=window.prompt('Изменить сообщение:',bubble.textContent);if(next===null||!next.trim()||next.trim()===bubble.textContent)return;try{const data=await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'PATCH',body:JSON.stringify({content:next.trim()})});bubble.innerHTML=renderMarkdown(data.message.content);showToast('Сообщение изменено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}else if(action==='delete'){const accepted=await confirmDialog({title:'Удалить сообщение?',message:'Сообщение будет удалено у обоих участников переписки.',confirmText:'Удалить'});if(!accepted)return;try{await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`,{method:'DELETE'});row.remove();showToast('Сообщение удалено.','success');await drawConversations();}catch(error){showToast(error.message,'error');}}});const form=$('.people-composer',chatPane),field=$('textarea',form);form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim();if(!content)return;const destination=peer;const clientId=pendingSend?.destination===destination&&pendingSend.content===content?pendingSend.clientId:crypto.randomUUID();const sendRecord={destination,content,clientId};pendingSend=sendRecord;field.disabled=true;try{const data=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content,clientId})});if(pendingSend===sendRecord)pendingSend=null;if(peer===destination){appendMessage(data.message);lastId=Math.max(lastId,data.message.id);field.value='';$('.people-message-list',chatPane).scrollTop=$('.people-message-list',chatPane).scrollHeight;}await drawConversations();}catch(err){showToast(err.message,'error');}finally{field.disabled=false;field.focus();}});field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});poll=setInterval(()=>{if(!win.isConnected){stop();return;}loadMessages(false);},2500);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);await drawConversations();}
   search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(searchUsers,250);});$('.people-refresh',body).addEventListener('click',drawConversations);drawConversations();
 }
 
@@ -1261,7 +1270,7 @@ function renderPhotoEditor(win) {
 function renderGames(win) {
   const body=$('.window-body',win);
   body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
-    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>На двоих за одним устройством</small></button></div></div><div class="game-stage hidden"></div></section>`;
+    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>Локально или по сети с другими игроками</small></button></div></div><div class="game-stage hidden"></div></section>`;
   const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
   function goHome(){gameCleanup();gameCleanup=()=>{};stage.classList.add('hidden');stage.replaceChildren();home.classList.remove('hidden');}
   function startStage(title,icon,markup){home.classList.add('hidden');stage.classList.remove('hidden');stage.innerHTML=`<div class="game-head"><button class="secondary game-back" type="button">← Назад</button><div><span>${icon}</span><b>${title}</b></div><button class="secondary game-restart" type="button">↻ Заново</button></div><div class="game-content">${markup}</div>`;$('.game-back',stage).addEventListener('click',goHome);}
@@ -1303,11 +1312,82 @@ function renderGames(win) {
     const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();move(m[e.key]);}};if(!touchControls)document.addEventListener('keydown',key);stage.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));$('.game-restart',stage).addEventListener('click',()=>{board=Array(16).fill(0);score=0;addTile();addTile();render();});addTile();addTile();render();gameCleanup=()=>{if(!touchControls)document.removeEventListener('keydown',key);};
   }
   function startTtt(){
+    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди на одном экране</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>С другими игроками</b><small>Приглашение по логину или из списка чатов</small></button></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    $('.ttt-local-mode',stage).addEventListener('click',startLocalTtt);
+    $('.ttt-online-mode',stage).addEventListener('click',startOnlineLobby);
+  }
+  function startLocalTtt(){
     let board=Array(9).fill(''),turn='X',done=false;
     startStage('Крестики-нолики','⭕',`<div class="ttt-status">Ходит: X</div><div class="ttt-board"></div><p class="game-hint">Локальная игра на двоих за одним устройством.</p>`);const grid=$('.ttt-board',stage),status=$('.ttt-status',stage);
     function check(){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];const winner=lines.find(line=>board[line[0]]&&board[line[0]]===board[line[1]]&&board[line[1]]===board[line[2]]);if(winner){done=true;status.textContent=`Победили ${board[winner[0]]}!`;return;}if(board.every(Boolean)){done=true;status.textContent='Ничья!';return;}status.textContent=`Ходит: ${turn}`;}
     function render(){grid.replaceChildren();board.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='ttt-cell';b.textContent=v;b.disabled=!!v||done;b.addEventListener('click',()=>{board[i]=turn;turn=turn==='X'?'O':'X';check();render();});grid.append(b);});}
     function reset(){board=Array(9).fill('');turn='X';done=false;check();render();}$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{};
+  }
+  async function startOnlineLobby(){
+    startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по логину<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    const searchForm=$('.ttt-search-form',stage), searchInput=$('.ttt-search-input',stage), searchResults=$('.ttt-search-results',stage);
+    const contactList=$('.ttt-contact-list',stage), incomingList=$('.ttt-incoming-list',stage), outgoingList=$('.ttt-outgoing-list',stage), activeList=$('.ttt-active-list',stage), lobbyStatus=$('.ttt-lobby-status',stage);
+    let lobbyTimer=null,searchTimer=null,refreshing=false;
+    const stop=()=>{if(lobbyTimer)clearInterval(lobbyTimer);if(searchTimer)clearTimeout(searchTimer);lobbyTimer=null;searchTimer=null;};
+    function empty(parent,text){const note=document.createElement('small');note.className='muted';note.textContent=text;parent.replaceChildren(note);}
+    function userRow(parent,username,detail,buttonText,handler,isAdmin=false){
+      const row=document.createElement('div');row.className='ttt-list-row';
+      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+username;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=buttonText;button.addEventListener('click',handler);row.append(copy,button);parent.append(row);return button;
+    }
+    async function sendInvite(username,button){
+      if(button)button.disabled=true;
+      try{const data=await api('/api/games/ttt/invites',{method:'POST',body:JSON.stringify({username})});showToast(data.existing?'Приглашение уже ожидает ответа.':`Приглашение отправлено игроку ${data.username}.`,'success');await refreshLobby();}
+      catch(error){showToast(error.message,'warning');if(button)button.disabled=false;}
+    }
+    async function loadContacts(){
+      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по логину выше.');return;}
+        for(const item of data.conversations)userRow(contactList,item.username,'Есть личный чат','Играть',event=>sendInvite(item.username,event.currentTarget),Boolean(item.is_admin));
+      }catch(error){empty(contactList,error.message);}
+    }
+    async function searchPlayers(query){
+      searchResults.replaceChildren();if(query.length<2)return;
+      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь логин.');return;}
+        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin));}
+      }catch(error){empty(searchResults,error.message);}
+    }
+    async function refreshLobby(){
+      if(refreshing||!stage.isConnected)return;refreshing=true;
+      try{const data=await api('/api/games/ttt/lobby');
+        incomingList.replaceChildren();if(!data.incoming.length)empty(incomingList,'Пока нет приглашений.');
+        for(const item of data.incoming){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Приглашает сыграть';copy.append(name,note);const actions=document.createElement('div');actions.className='ttt-row-actions';const accept=document.createElement('button');accept.className='primary';accept.type='button';accept.textContent='Принять';accept.addEventListener('click',async()=>{accept.disabled=true;try{const result=await api(`/api/games/ttt/invites/${item.id}/accept`,{method:'POST'});openOnlineGame(result.game);}catch(error){showToast(error.message,'error');accept.disabled=false;await refreshLobby();}});const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Отклонить';decline.addEventListener('click',async()=>{try{await api(`/api/games/ttt/invites/${item.id}/decline`,{method:'POST'});await refreshLobby();}catch(error){showToast(error.message,'error');}});actions.append(accept,decline);row.append(copy,actions);incomingList.append(row);}
+        outgoingList.replaceChildren();if(!data.outgoing.length)empty(outgoingList,'Нет ожидающих приглашений.');
+        for(const item of data.outgoing){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Ожидает ответа';copy.append(name,note);row.append(copy);outgoingList.append(row);}
+        activeList.replaceChildren();if(!data.games.length)empty(activeList,'Активных игр пока нет.');
+        for(const game of data.games){const opponent=game.player_x===currentUser?.username?game.player_o:game.player_x;userRow(activeList,opponent,'Игра не завершена','Продолжить',async()=>{try{const result=await api(`/api/games/ttt/${encodeURIComponent(game.id)}`);openOnlineGame(result.game);}catch(error){showToast(error.message,'error');}},game.player_x===currentUser?.username?Boolean(game.player_o_is_admin):Boolean(game.player_x_is_admin));}
+        lobbyStatus.textContent='Приглашение действует 15 минут. Ходы обновляются автоматически.';
+      }catch(error){lobbyStatus.textContent=`Не удалось обновить список: ${error.message}`;}
+      finally{refreshing=false;}
+    }
+    function openOnlineGame(initialGame){
+      gameCleanup();gameCleanup=()=>{};
+      const gameId=initialGame.id;
+      startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online-match"><p class="ttt-status"></p><div class="ttt-match-players"></div><div class="ttt-board"></div><p class="game-hint ttt-match-hint">Игра синхронизируется с сервером.</p></div>`);
+      $('.game-restart',stage).classList.add('hidden');
+      const grid=$('.ttt-board',stage),status=$('.ttt-status',stage),players=$('.ttt-match-players',stage),hint=$('.ttt-match-hint',stage);
+      let game=initialGame,pollTimer=null,loadingMove=false,renderedKey='';
+      function render(){
+        const key=[game.board.join(''),game.status,game.turnUsername,game.winnerUsername,game.youAre].join('|');if(key===renderedKey)return;renderedKey=key;
+        players.textContent=`X — @${game.playerX}${game.playerXIsAdmin?' ♛':''} · O — @${game.playerO}${game.playerOIsAdmin?' ♛':''} · Ты играешь за ${game.youAre}`;
+        if(game.status==='won')status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;
+        else if(game.status==='draw')status.textContent='Ничья!';
+        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход (${game.youAre})`:`Ходит @${game.turnUsername}.`;
+        hint.textContent=game.status==='active'?'Поле обновляется автоматически на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к списку игр.';
+        grid.replaceChildren();game.board.forEach((value,index)=>{const cell=document.createElement('button');cell.type='button';cell.className='ttt-cell'+(value==='X'?' mark-x':value==='O'?' mark-o':'');cell.textContent=value||'';cell.disabled=Boolean(value)||game.status!=='active'||game.turnUsername!==currentUser?.username||loadingMove;cell.addEventListener('click',async()=>{if(loadingMove)return;loadingMove=true;renderedKey='';render();try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({cell:index})});game=result.game;}catch(error){showToast(error.message,'warning');try{const latest=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=latest.game;}catch{/* Game may have been removed. */}}finally{loadingMove=false;renderedKey='';render();}});grid.append(cell);});
+      }
+      async function pollGame(){if(!stage.isConnected)return; if(loadingMove)return;try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить игру: ${error.message}`;}}
+      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
+    }
+    searchForm.addEventListener('submit',event=>{event.preventDefault();const query=searchInput.value.trim();if(query.length<2){showToast('Введи минимум 2 символа логина.','warning');return;}searchPlayers(query);});
+    searchInput.addEventListener('input',()=>{if(searchTimer)clearTimeout(searchTimer);const query=searchInput.value.trim();searchTimer=setTimeout(()=>searchPlayers(query),250);});
+    await loadContacts();await refreshLobby();lobbyTimer=setInterval(refreshLobby,2200);gameCleanup=stop;
   }
   const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt};
   $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
@@ -1444,8 +1524,7 @@ setInterval(tickClock, 15000);
     const result = await api('/api/me', {}, { silent: true });
     currentUser = result.user;
     addLog('success', `Восстановлена сессия: ${currentUser.username}`);
-    $('#currentUser').textContent = currentUser.username;
-    $('#userAvatar').textContent = currentUser.username.slice(0, 1).toUpperCase();
+    updateCurrentUserDisplay();
     await showDesktop();
   } catch {
     // Not signed in yet; show the login screen.
