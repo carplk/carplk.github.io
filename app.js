@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.24.0-beta-build-20261212-21';
+const FRONTEND_BUILD_ID = '1.24.4-beta-build-20261212-25';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1016,7 +1016,7 @@ function renderSettings(win) {
     <div class="settings-note">Универсальный режим поддерживает OpenAI-совместимый REST API: POST на <code>/chat/completions</code> с полями <code>model</code> и <code>messages</code>. Используй публичный HTTPS-адрес. API-ключ хранится зашифрованным на сервере и не отправляется браузером напрямую.</div>`;
 
   const inventory=$('.key-inventory-list',body);
-  const drawKeyInventory=async()=>{try{const data=await api('/api/keys');const rows=data.keyList||[];inventory.replaceChildren();if(!rows.length){inventory.innerHTML='<span class="muted">Пока нет сохранённых ключей.</span>';return;}rows.forEach(row=>{const item=document.createElement('div');item.className='key-inventory-item';const name=document.createElement('b');name.textContent=providers[row.provider]?.name||row.provider;const detail=document.createElement('small');detail.textContent=[row.model?'Модель: '+row.model:null,'Обновлён: '+new Date(row.updatedAt.replace(' ','T')+'Z').toLocaleDateString('ru-RU')].filter(Boolean).join(' · ');const state=document.createElement('span');state.className='key-inventory-state';state.textContent='● Сохранён';item.append(name,detail,state);inventory.append(item);});}catch(e){inventory.textContent=e.message;}};
+  const drawKeyInventory=async()=>{try{const data=await api('/api/keys');const rows=data.keyList||[];inventory.replaceChildren();if(!rows.length){inventory.innerHTML='<span class="muted">Пока нет сохранённых ключей.</span>';return;}rows.forEach(row=>{const item=document.createElement('details');item.className='key-inventory-item';const summary=document.createElement('summary');summary.className='key-inventory-summary';const name=document.createElement('b');name.textContent=providers[row.provider]?.name||row.provider;const detail=document.createElement('small');detail.textContent=[row.model?'Модель: '+row.model:null,'Обновлён: '+new Date(row.updatedAt.replace(' ','T')+'Z').toLocaleDateString('ru-RU')].filter(Boolean).join(' · ');const state=document.createElement('span');state.className='key-inventory-state';state.textContent='● Сохранён';summary.append(name,detail,state);const tools=document.createElement('div');tools.className='key-inventory-secret';const secret=document.createElement('input');secret.type='password';secret.readOnly=true;secret.autocomplete='off';secret.placeholder='Нажми «Показать ключ»';const reveal=document.createElement('button');reveal.type='button';reveal.className='secondary';reveal.textContent='Показать ключ';const copy=document.createElement('button');copy.type='button';copy.className='secondary';copy.textContent='Копировать';copy.disabled=true;let raw='';reveal.addEventListener('click',async()=>{if(raw){raw='';secret.value='';secret.type='password';reveal.textContent='Показать ключ';copy.disabled=true;return;}reveal.disabled=true;try{const result=await api(`/api/keys/${encodeURIComponent(row.provider)}/reveal`);raw=result.key;secret.value=raw;secret.type='text';reveal.textContent='Скрыть ключ';copy.disabled=false;}catch(e){showToast(e.message,'error');}finally{reveal.disabled=false;}});copy.addEventListener('click',async()=>{if(!raw)return;try{await navigator.clipboard.writeText(raw);showToast('Ключ скопирован.','success');}catch{secret.focus();secret.select();showToast('Выделил ключ — скопируй его вручную.','info');}});tools.append(secret,reveal,copy);item.append(summary,tools);inventory.append(item);});}catch(e){inventory.textContent=e.message;}};
   $('.key-inventory-refresh',body).addEventListener('click',drawKeyInventory);void drawKeyInventory();
 
   $$('.provider-card[data-provider]:not([data-provider="custom"])', body).forEach(card => {
@@ -1026,7 +1026,7 @@ function renderSettings(win) {
     const result = $('.provider-result', card);
     const testButton = $('.test-key', card);
     const deleteButton = $('.delete-key', card);
-    $('.reveal-key',card)?.addEventListener('click',async()=>{try{const d=await api(`/api/keys/${provider}/reveal`);if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(d.key);showToast('API-ключ скопирован в буфер обмена.','success');}else window.prompt('Твой API-ключ:',d.key);}catch(e){showToast(e.message,'error');}});
+    $('.reveal-key',card)?.addEventListener('click',async()=>{const button=$('.reveal-key',card);if(keyInput.dataset.revealed==='true'){keyInput.value='';keyInput.type='password';delete keyInput.dataset.revealed;button.textContent='Показать ключ';return;}try{const d=await api(`/api/keys/${provider}/reveal`);keyInput.value=d.key;keyInput.type='text';keyInput.dataset.revealed='true';button.textContent='Скрыть ключ';}catch(e){showToast(e.message,'error');}});
 
     $('.save-key', card).addEventListener('click', async () => {
       const key = keyInput.value.trim();
@@ -1093,7 +1093,7 @@ function renderSettings(win) {
   const customSave = $('.custom-save', customCard);
   const customTest = $('.custom-test', customCard);
   const customDelete = $('.custom-delete', customCard);
-  $('.custom-reveal',customCard)?.addEventListener('click',async()=>{try{const d=await api('/api/keys/custom/reveal');if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(d.key);showToast('API-ключ скопирован в буфер обмена.','success');}else window.prompt('Твой API-ключ:',d.key);}catch(e){showToast(e.message,'error');}});
+  $('.custom-reveal',customCard)?.addEventListener('click',async()=>{const button=$('.custom-reveal',customCard),field=$('.custom-key-input',customCard);if(field.dataset.revealed==='true'){field.value='';field.type='password';delete field.dataset.revealed;button.textContent='Показать ключ';return;}try{const d=await api('/api/keys/custom/reveal');field.value=d.key;field.type='text';field.dataset.revealed='true';button.textContent='Скрыть ключ';}catch(e){showToast(e.message,'error');}});
   customSave.addEventListener('click', async () => {
     const payload = {
       baseUrl: $('.custom-base-url', customCard).value.trim(),
@@ -2022,53 +2022,277 @@ function renderMusic(win) {
   const body = $('.window-body', win);
   body.innerHTML = `
     <section class="music-app">
-      <div class="music-heading"><div><h2>Музыка</h2><p>Spotify и SoundCloud — через официальные плееры.</p></div><span class="music-note">♫</span></div><nav class="music-tabs"><button class="music-tab active" type="button" data-music-tab="player">Плеер</button><button class="music-tab" type="button" data-music-tab="youtube">Скачать с YouTube</button></nav><section class="music-youtube hidden"><h3>Загрузка видео по ссылке</h3><p>Откроется внешний сайт SaveFrom. Используй его только для собственных видео или материалов, для которых у тебя есть разрешение на скачивание.</p><a class="primary music-savefrom-link" href="https://en.savefrom.net/" target="_blank" rel="noopener noreferrer">Открыть SaveFrom ↗</a><p class="music-legal">Это внешний сервис, он не связан с приложением. Соблюдай авторские права и правила YouTube.</p></section><div class="music-player-panel">
-      <form class="music-search-form"><label>Поиск музыки<input class="music-search-query" type="search" placeholder="Название трека или исполнителя" maxlength="180" required></label><label>Сервис<select class="music-search-service"><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option></select></label><button class="primary" type="submit">Найти</button></form>
-      <p class="music-search-note">Поиск откроется в выбранном сервисе. Выбери трек и вставь его ссылку ниже для встроенного воспроизведения.</p>
-      <form class="music-link-form"><label>Ссылка на трек, альбом или плейлист<input class="music-url" type="url" placeholder="Вставь ссылку Spotify или SoundCloud" required></label><button class="primary" type="submit">Открыть</button></form>
-      <div class="music-error" role="status"></div>
-      <div class="music-embed-wrap"><div class="music-empty"><span>♫</span><b>Выбери музыку</b><small>Вставь ссылку Spotify / SoundCloud или открой свой аудиофайл ниже.</small></div></div>
-      <div class="music-source-row"><a class="secondary music-original hidden" target="_blank" rel="noopener noreferrer">Открыть оригинал ↗</a></div>
-      <section class="local-audio-card"><div><strong>Локальные аудиофайлы</strong><p>Воспроизведение файлов с устройства. Можно скачать выбранный собственный файл обратно.</p></div><label class="secondary music-file-label">Выбрать файл<input class="music-file" type="file" accept="audio/*" hidden></label><div class="local-track-name">Файл не выбран</div><audio class="local-audio" controls preload="metadata"></audio><a class="secondary local-download hidden" download>Скачать свой файл</a></section>
-      <p class="music-legal">Spotify не разрешает скачивать музыку из веб-плеера. В SoundCloud скачивание доступно только для треков, где автор включил официальную загрузку — используй кнопку Download на странице трека. Здесь нет обхода DRM или ограничений авторов.</p>
-    </div></section>`;
-  $$('[data-music-tab]',body).forEach(btn=>btn.addEventListener('click',()=>{const youtube=btn.dataset.musicTab==='youtube';$$('[data-music-tab]',body).forEach(x=>x.classList.toggle('active',x===btn));$('.music-youtube',body).classList.toggle('hidden',!youtube);$('.music-player-panel',body).classList.toggle('hidden',youtube);}));
-  const searchForm = $('.music-search-form', body);
-  searchForm.addEventListener('submit', event => { event.preventDefault(); const q=$('.music-search-query',body).value.trim(); if(!q)return; const service=$('.music-search-service',body).value; const target=service==='spotify'?`https://open.spotify.com/search/${encodeURIComponent(q)}`:`https://soundcloud.com/search?q=${encodeURIComponent(q)}`; window.open(target,'_blank','noopener,noreferrer'); });
-  const form = $('.music-link-form', body), input = $('.music-url', body), frameWrap = $('.music-embed-wrap', body), error = $('.music-error', body), original = $('.music-original', body);
-  const audio = $('.local-audio', body), fileInput = $('.music-file', body), fileName = $('.local-track-name', body), download = $('.local-download', body);
-  let localObjectUrl = null;
-  win._cleanup = () => { if (localObjectUrl) URL.revokeObjectURL(localObjectUrl); };
-  form.addEventListener('submit', event => {
-    event.preventDefault(); error.textContent = '';
-    let url;
-    try { url = new URL(input.value.trim()); } catch { error.textContent = 'Вставь корректную ссылку.'; return; }
-    let embedUrl = '';
-    if (url.hostname === 'open.spotify.com' || url.hostname === 'www.spotify.com') {
-      const match = url.pathname.match(/\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/);
-      if (!match) { error.textContent = 'Не удалось распознать ссылку Spotify.'; return; }
-      embedUrl = `https://open.spotify.com/embed/${match[1]}/${match[2]}`;
-    } else if (url.hostname === 'soundcloud.com' || url.hostname === 'www.soundcloud.com' || url.hostname === 'm.soundcloud.com') {
-      if (url.pathname === '/' || url.pathname.startsWith('/discover')) { error.textContent = 'Нужна ссылка на конкретный трек или плейлист SoundCloud.'; return; }
-      embedUrl = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.href)}&color=%23a99cff&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=true`;
-    } else { error.textContent = 'Поддерживаются только ссылки open.spotify.com и soundcloud.com.'; return; }
-    const iframe = document.createElement('iframe');
-    iframe.className = 'music-embed'; iframe.src = embedUrl; iframe.title = 'Музыкальный плеер';
-    iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-    iframe.loading = 'lazy'; iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-    frameWrap.replaceChildren(iframe);
-    original.href = url.href; original.classList.remove('hidden');
+      <div class="music-heading"><div><h2>Музыка</h2><p>Поиск через серверные API Spotify и SoundCloud.</p></div><span class="music-note">♫</span></div>
+      <nav class="music-tabs"><button class="music-tab active" type="button" data-music-tab="player">Плеер</button><button class="music-tab" type="button" data-music-tab="youtube">Скачать с YouTube</button></nav>
+      <section class="music-youtube hidden"><h3>Загрузка видео по ссылке</h3><p>Вставь ссылку на видео YouTube. Кнопка откроет тот же адрес через внешний сервис ssyoutube.com.</p><form class="music-youtube-form"><label>Ссылка на YouTube<input class="music-youtube-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.youtube.com/watch?v=..." maxlength="2048" required></label><button class="primary" type="submit">Скачать через SSYouTube ↗</button><a class="secondary" href="https://en.savefrom.net/" target="_blank" rel="noopener noreferrer">Открыть SaveFrom.net ↗</a></form><p class="music-youtube-status" role="status" aria-live="polite"></p><p class="music-legal">Откроется сторонний сайт, не связанный с приложением. Используй его только для собственных видео или материалов, на скачивание которых у тебя есть разрешение. Соблюдай правила YouTube и авторские права.</p></section>
+      <div class="music-player-panel">
+        <details class="music-api-settings"><summary>⚙ Подключения музыкальных API</summary>
+          <p class="music-api-intro">Данные приложений хранятся в зашифрованном виде на сервере. В браузере они не используются для запросов к музыкальным API.</p>
+          <div class="music-api-grid">
+            <section class="music-api-card" data-music-service="spotify"><div class="music-api-card-head"><h3>Spotify API</h3><span class="music-api-status">Проверка…</span></div>
+              <label>Client ID<input class="music-client-id" type="text" maxlength="256" autocomplete="off" placeholder="Client ID приложения"></label>
+              <label>Client Secret<input class="music-client-secret" type="password" maxlength="512" autocomplete="new-password" placeholder="Client Secret приложения"></label>
+              <div class="music-api-actions"><button class="primary music-api-save" type="button">Сохранить</button><button class="secondary music-api-test" type="button" disabled>Проверить</button><button class="secondary music-api-delete" type="button" disabled>Удалить</button></div>
+              <a class="music-api-help" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify for Developers ↗</a><p class="music-api-result" role="status"></p>
+            </section>
+            <section class="music-api-card" data-music-service="soundcloud"><div class="music-api-card-head"><h3>SoundCloud API</h3><span class="music-api-status">Проверка…</span></div>
+              <label>Client ID<input class="music-client-id" type="text" maxlength="256" autocomplete="off" placeholder="Client ID приложения"></label>
+              <label>Client Secret<input class="music-client-secret" type="password" maxlength="512" autocomplete="new-password" placeholder="Client Secret приложения"></label>
+              <div class="music-api-actions"><button class="primary music-api-save" type="button">Сохранить</button><button class="secondary music-api-test" type="button" disabled>Проверить</button><button class="secondary music-api-delete" type="button" disabled>Удалить</button></div>
+              <a class="music-api-help" href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener noreferrer">SoundCloud API docs ↗</a><p class="music-api-result" role="status"></p>
+            </section>
+          </div>
+        </details>
+        <form class="music-search-form"><label>Поиск музыки<input class="music-search-query" type="search" placeholder="Название трека или исполнителя" maxlength="180" required></label><label>Сервис<select class="music-search-service"><option value="spotify">Spotify</option><option value="soundcloud">SoundCloud</option></select></label><button class="primary" type="submit">Найти</button></form>
+        <p class="music-search-note">Результаты загружаются с музыкального API через backend. Нажми на трек, чтобы запустить плеер.</p>
+        <div class="music-results" aria-live="polite"><div class="music-empty music-results-empty"><span>♫</span><b>Найди свой трек</b><small>Сначала настрой Client ID и Client Secret нужного сервиса.</small></div></div>
+        <form class="music-link-form"><label>Или вставь ссылку на трек<input class="music-url" type="url" placeholder="Ссылка Spotify или SoundCloud" required></label><button class="primary" type="submit">Открыть</button></form>
+        <div class="music-error" role="status"></div>
+        <section class="music-now-playing"><div class="music-empty"><span>♫</span><b>Сейчас ничего не играет</b><small>Выбери трек из результатов поиска или вставь ссылку.</small></div></section>
+        <div class="music-source-row"><a class="secondary music-original hidden" target="_blank" rel="noopener noreferrer">Открыть оригинал ↗</a></div>
+        <section class="local-audio-card"><div><strong>Локальные аудиофайлы</strong><p>Воспроизведение файлов с устройства. Можно скачать выбранный собственный файл обратно.</p></div><label class="secondary music-file-label">Выбрать файл<input class="music-file" type="file" accept="audio/*" hidden></label><div class="local-track-name">Файл не выбран</div><audio class="local-audio" controls preload="metadata"></audio><a class="secondary local-download hidden" download>Скачать свой файл</a></section>
+        <p class="music-legal">Spotify API предоставляет поиск и сведения о треках, но не выдаёт аудиофайл: воспроизведение идёт через официальный Spotify Embed. SoundCloud воспроизводится через аудиопоток API, который проксируется сервером. Доступность отдельных треков зависит от их правообладателей и региона; скачивание и обход ограничений не добавляются.</p>
+      </div>
+    </section>`;
+
+  $$('[data-music-tab]', body).forEach(btn => btn.addEventListener('click', () => {
+    const youtube = btn.dataset.musicTab === 'youtube';
+    $$('[data-music-tab]', body).forEach(x => x.classList.toggle('active', x === btn));
+    $('.music-youtube', body).classList.toggle('hidden', !youtube);
+    $('.music-player-panel', body).classList.toggle('hidden', youtube);
+  }));
+
+  const youtubeForm = $('.music-youtube-form', body);
+  const youtubeInput = $('.music-youtube-url', body);
+  const youtubeStatus = $('.music-youtube-status', body);
+  youtubeForm.addEventListener('submit', event => {
+    event.preventDefault();
+    let source;
+    try {
+      source = new URL(youtubeInput.value.trim());
+    } catch {
+      youtubeStatus.textContent = 'Введи корректную ссылку на YouTube.';
+      return;
+    }
+    if (!['http:', 'https:'].includes(source.protocol) || source.username || source.password) {
+      youtubeStatus.textContent = 'Поддерживаются только обычные HTTP(S)-ссылки YouTube.';
+      return;
+    }
+    const host = source.hostname.toLowerCase();
+    const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtu.be']);
+    if (!youtubeHosts.has(host)) {
+      youtubeStatus.textContent = 'Это не ссылка на YouTube. Проверь адрес и попробуй ещё раз.';
+      return;
+    }
+    const target = new URL(source.href);
+    if (host === 'youtu.be' || host === 'www.youtu.be') {
+      const videoId = source.pathname.split('/').filter(Boolean)[0];
+      if (!videoId || !/^[A-Za-z0-9_-]{6,}$/.test(videoId)) {
+        youtubeStatus.textContent = 'Не удалось распознать ссылку на видео.';
+        return;
+      }
+      target.pathname = '/watch';
+      target.search = '';
+      target.searchParams.set('v', videoId);
+      const time = source.searchParams.get('t') || source.searchParams.get('start');
+      if (time) target.searchParams.set('t', time);
+    }
+    target.protocol = 'https:';
+    target.hostname = 'www.ssyoutube.com';
+    target.port = '';
+    target.username = '';
+    target.password = '';
+    window.open(target.toString(), '_blank', 'noopener,noreferrer');
+    youtubeStatus.textContent = 'Открываю внешнюю страницу. Если вкладка не появилась, разреши всплывающие окна для сайта и нажми ещё раз.';
   });
+
+  const error = $('.music-error', body);
+  const results = $('.music-results', body);
+  const nowPlaying = $('.music-now-playing', body);
+  const original = $('.music-original', body);
+  const searchForm = $('.music-search-form', body);
+  const localAudio = $('.local-audio', body);
+  const fileInput = $('.music-file', body);
+  const fileName = $('.local-track-name', body);
+  const download = $('.local-download', body);
+  let localObjectUrl = null;
+  let activeStreamAudio = null;
+  win._cleanup = () => {
+    if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+    if (activeStreamAudio) { activeStreamAudio.pause(); activeStreamAudio.removeAttribute('src'); activeStreamAudio.load(); }
+  };
+
+  const durationLabel = ms => {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
+  const safeArtwork = value => {
+    try { const u = new URL(value); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+  };
+  const setEmptyPlayer = () => {
+    nowPlaying.innerHTML = '<div class="music-empty"><span>♫</span><b>Сейчас ничего не играет</b><small>Выбери трек из результатов поиска или вставь ссылку.</small></div>';
+    original.classList.add('hidden');
+  };
+
+  async function playTrack(track) {
+    error.textContent = '';
+    if (!track || !['spotify', 'soundcloud'].includes(track.service)) return;
+    if (activeStreamAudio) { activeStreamAudio.pause(); activeStreamAudio.removeAttribute('src'); activeStreamAudio.load(); activeStreamAudio = null; }
+    localAudio.pause();
+    nowPlaying.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'music-playing-head';
+    const artworkUrl = safeArtwork(track.artwork);
+    if (artworkUrl) { const img = document.createElement('img'); img.src = artworkUrl; img.alt = ''; img.loading = 'lazy'; head.append(img); }
+    const meta = document.createElement('div');
+    const title = document.createElement('b'); title.textContent = track.title || 'Без названия';
+    const artist = document.createElement('span'); artist.textContent = track.artist || track.service;
+    const service = document.createElement('small'); service.textContent = track.service === 'spotify' ? 'Spotify' : 'SoundCloud';
+    meta.append(title, artist, service); head.append(meta); nowPlaying.append(head);
+
+    if (track.service === 'spotify') {
+      const iframe = document.createElement('iframe');
+      iframe.className = 'music-embed'; iframe.title = 'Официальный плеер Spotify';
+      iframe.src = `https://open.spotify.com/embed/track/${encodeURIComponent(track.id)}?utm_source=generator`;
+      iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      iframe.loading = 'lazy'; iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      nowPlaying.append(iframe);
+    } else {
+      const audio = document.createElement('audio');
+      audio.className = 'music-stream-audio'; audio.controls = true; audio.preload = 'none';
+      const status = document.createElement('small'); status.className = 'music-stream-status'; status.textContent = 'Подключаю поток через сервер…';
+      const credit = document.createElement('div'); credit.className = 'music-credit';
+      const creditText = document.createElement('span'); creditText.textContent = `Автор: ${track.artist || 'SoundCloud'} · Источник: `;
+      const creditLink = document.createElement('a'); creditLink.href = track.url; creditLink.target = '_blank'; creditLink.rel = 'noopener noreferrer'; creditLink.textContent = 'SoundCloud';
+      credit.append(creditText, creditLink); nowPlaying.append(audio, status, credit);
+      activeStreamAudio = audio;
+      try {
+        const grant = await api(`/api/music/soundcloud/tracks/${encodeURIComponent(track.id)}/play-token`);
+        if (!win.isConnected || activeStreamAudio !== audio) return;
+        audio.src = `${apiUrl(`/api/music/soundcloud/tracks/${encodeURIComponent(track.id)}/stream`)}?t=${encodeURIComponent(grant.token)}`;
+        audio.load(); status.textContent = 'Поток загружается через сервер. Нажми ▶ для воспроизведения.';
+        audio.addEventListener('playing', () => { status.textContent = 'Воспроизводится через серверный поток SoundCloud.'; }, { once: true });
+        audio.addEventListener('error', () => { status.textContent = 'Не удалось воспроизвести этот трек. Возможно, он недоступен в регионе или для API.'; }, { once: true });
+      } catch (e) { status.textContent = e.message; }
+    }
+    original.href = track.url; original.classList.remove('hidden');
+  }
+
+  function renderResults(tracks, service) {
+    results.replaceChildren();
+    if (!tracks.length) {
+      const empty = document.createElement('div'); empty.className = 'music-empty';
+      empty.innerHTML = '<span>⌕</span><b>Ничего не найдено</b><small>Попробуй другой запрос или проверь подключение сервиса.</small>';
+      results.append(empty); return;
+    }
+    for (const track of tracks) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'music-result-row';
+      const artworkUrl = safeArtwork(track.artwork);
+      if (artworkUrl) { const image = document.createElement('img'); image.src = artworkUrl; image.alt = ''; image.loading = 'lazy'; button.append(image); }
+      const info = document.createElement('span'); info.className = 'music-result-info';
+      const title = document.createElement('b'); title.textContent = track.title || 'Без названия';
+      const artist = document.createElement('small'); artist.textContent = track.artist || service;
+      info.append(title, artist); button.append(info);
+      const right = document.createElement('span'); right.className = 'music-result-right';
+      const duration = document.createElement('small'); duration.textContent = durationLabel(track.durationMs);
+      const play = document.createElement('b'); play.textContent = '▶'; right.append(duration, play); button.append(right);
+      button.addEventListener('click', () => { playTrack(track).catch(e => { error.textContent = e.message; }); });
+      results.append(button);
+    }
+  }
+
+  async function refreshMusicStatus() {
+    try {
+      const data = await api('/api/music/status');
+      for (const card of $$('.music-api-card', body)) {
+        const service = card.dataset.musicService;
+        const connected = Boolean(data.services?.[service]);
+        $('.music-api-status', card).textContent = connected ? '● Подключено' : '○ Не настроено';
+        $('.music-api-test', card).disabled = !connected;
+        $('.music-api-delete', card).disabled = !connected;
+      }
+    } catch (e) { error.textContent = e.message; }
+  }
+
+  $$('.music-api-card', body).forEach(card => {
+    const service = card.dataset.musicService;
+    const idInput = $('.music-client-id', card);
+    const secretInput = $('.music-client-secret', card);
+    const result = $('.music-api-result', card);
+    const save = $('.music-api-save', card);
+    const test = $('.music-api-test', card);
+    const remove = $('.music-api-delete', card);
+    save.addEventListener('click', async () => {
+      const clientId = idInput.value.trim(); const clientSecret = secretInput.value.trim();
+      if (!clientId || !clientSecret) { result.textContent = 'Введи оба значения. Для обновления подключения повторно укажи Client ID и Client Secret.'; return; }
+      save.disabled = true; result.textContent = 'Сохраняю зашифрованные данные…';
+      try {
+        await api(`/api/music/${service}/credentials`, { method: 'PUT', body: JSON.stringify({ clientId, clientSecret }) });
+        idInput.value = ''; secretInput.value = '';
+        result.textContent = 'Сохранено на сервере. Теперь нажми «Проверить».';
+        await refreshMusicStatus(); showToast('Подключение сохранено.', 'success');
+      } catch (e) { result.textContent = e.message; }
+      finally { save.disabled = false; }
+    });
+    test.addEventListener('click', async () => {
+      test.disabled = true; result.textContent = 'Проверяю серверное подключение…';
+      try { const data = await api(`/api/music/${service}/test`, { method: 'POST' }); result.textContent = `✓ ${data.message}`; }
+      catch (e) { result.textContent = e.message; }
+      finally { test.disabled = false; }
+    });
+    remove.addEventListener('click', async () => {
+      const accepted = await confirmDialog({ title: 'Удалить подключение?', message: `Зашифрованные данные ${service === 'spotify' ? 'Spotify' : 'SoundCloud'} будут удалены с сервера.`, confirmText: 'Удалить', danger: true });
+      if (!accepted) return;
+      remove.disabled = true;
+      try { await api(`/api/music/${service}/credentials`, { method: 'DELETE' }); result.textContent = 'Подключение удалено.'; await refreshMusicStatus(); }
+      catch (e) { result.textContent = e.message; remove.disabled = false; }
+    });
+  });
+  void refreshMusicStatus();
+
+  searchForm.addEventListener('submit', async event => {
+    event.preventDefault(); error.textContent = '';
+    const query = $('.music-search-query', body).value.trim();
+    const service = $('.music-search-service', body).value;
+    if (query.length < 2) { error.textContent = 'Введи минимум два символа.'; return; }
+    const button = $('button[type="submit"]', searchForm); button.disabled = true; button.textContent = 'Ищу…';
+    results.innerHTML = '<div class="music-search-loading">Ищу через серверный API…</div>';
+    try {
+      const data = await api(`/api/music/${service}/search?q=${encodeURIComponent(query)}`);
+      renderResults(data.tracks || [], service);
+    } catch (e) { results.replaceChildren(); error.textContent = e.message; }
+    finally { button.disabled = false; button.textContent = 'Найти'; }
+  });
+
+  const linkForm = $('.music-link-form', body), linkInput = $('.music-url', body);
+  linkForm.addEventListener('submit', async event => {
+    event.preventDefault(); error.textContent = '';
+    let url; try { url = new URL(linkInput.value.trim()); } catch { error.textContent = 'Вставь корректную ссылку.'; return; }
+    const submit = $('button[type="submit"]', linkForm); submit.disabled = true; submit.textContent = 'Загружаю…';
+    try {
+      let track;
+      if (['open.spotify.com', 'www.spotify.com'].includes(url.hostname)) {
+        const match = url.pathname.match(/^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{10,40})/);
+        if (!match) throw new Error('Через Spotify API пока поддерживаются ссылки на отдельные треки, не альбомы и плейлисты.');
+        const data = await api(`/api/music/spotify/tracks/${encodeURIComponent(match[1])}`); track = data.track;
+      } else if (['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'].includes(url.hostname)) {
+        const data = await api(`/api/music/soundcloud/resolve?url=${encodeURIComponent(url.href)}`); track = data.track;
+      } else throw new Error('Поддерживаются ссылки open.spotify.com и soundcloud.com.');
+      await playTrack(track);
+    } catch (e) { error.textContent = e.message; }
+    finally { submit.disabled = false; submit.textContent = 'Открыть'; }
+  });
+
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0]; if (!file) return;
     if (!file.type.startsWith('audio/')) { showToast('Выбери аудиофайл.', 'warning'); return; }
     if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
-    localObjectUrl = URL.createObjectURL(file); audio.src = localObjectUrl;
+    if (activeStreamAudio) { activeStreamAudio.pause(); activeStreamAudio = null; }
+    localObjectUrl = URL.createObjectURL(file); localAudio.src = localObjectUrl;
     fileName.textContent = file.name; download.href = localObjectUrl; download.download = file.name;
-    download.classList.remove('hidden'); audio.load();
+    download.classList.remove('hidden'); localAudio.load();
   });
 }
-
 function renderCode(win) {
   const body=$('.window-body',win);
   body.innerHTML=`<section class="python-app code-app"><nav class="code-tabs"><button type="button" class="code-tab active" data-code-tab="python">Python</button><button type="button" class="code-tab" data-code-tab="html">HTML</button></nav><div class="code-pane code-pane-python"><div class="python-heading"><div><h2>Python</h2><p>Код выполняется локально в браузере через WebAssembly — не на сервере сайта.</p></div><span class="python-mark">Py</span></div><div class="python-toolbar"><span class="python-runtime-status">Среда Python ещё не загружена</span><button class="secondary python-load" type="button">Загрузить Python</button><button class="primary python-run" type="button" disabled>▶ Запустить</button><button class="secondary python-stop" type="button" disabled>Остановить</button></div><textarea class="python-editor" spellcheck="false" autocapitalize="off" autocomplete="off">print("Привет из Python!")
@@ -2359,7 +2583,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.24.0 beta — группы, видео, рисование и анимации</span></div>
+        <div><strong>Версия</strong><span>v1.24.4 beta — SSYouTube link helper + SaveFrom + серверные музыкальные API Spotify и SoundCloud</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
