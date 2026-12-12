@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.24.8-beta-build-20261212-28';
+const FRONTEND_BUILD_ID = '1.24.9-beta-build-20261212-29';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -16,6 +16,15 @@ updateDeviceClass();
 window.matchMedia('(pointer: coarse)').addEventListener?.('change', updateDeviceClass);
 window.matchMedia('(max-width: 760px)').addEventListener?.('change', updateDeviceClass);
 window.addEventListener('resize', updateDeviceClass, { passive: true });
+function updateAppViewportHeight() {
+  const height = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight;
+  document.documentElement.style.setProperty('--app-height', `${Math.round(height)}px`);
+}
+updateAppViewportHeight();
+window.addEventListener('resize', updateAppViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('resize', updateAppViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('scroll', updateAppViewportHeight, { passive: true });
+window.addEventListener('orientationchange', () => setTimeout(updateAppViewportHeight, 80), { passive: true });
 
 async function checkFrontendBuildVersion() {
   const banner = document.getElementById('pagesUpdateBanner');
@@ -308,21 +317,43 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+function getChatVideoMime(file) {
+  const declared = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  const supported = ['video/webm', 'video/mp4', 'video/quicktime', 'video/x-m4v', 'video/3gpp'];
+  if (supported.includes(declared)) return declared;
+  const name = String(file?.name || '').toLowerCase();
+  if (name.endsWith('.webm')) return 'video/webm';
+  if (name.endsWith('.mov')) return 'video/quicktime';
+  if (name.endsWith('.m4v')) return 'video/x-m4v';
+  if (name.endsWith('.3gp')) return 'video/3gpp';
+  if (name.endsWith('.mp4') || !declared) return 'video/mp4';
+  return null;
+}
+
 async function prepareChatVideo(file, onProgress = () => {}) {
   const MAX_BYTES = 500_000_000;
   const MAX_DURATION = 5 * 60;
-  if (!file || !file.type.startsWith('video/')) throw new Error('Выбери видеофайл.');
+  if (!file || !String(file.type || '').startsWith('video/') && !/\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name || '')) throw new Error('Выбери видеофайл.');
   if (file.size > MAX_BYTES) throw new Error('Исходное видео должно быть не больше 500 МБ.');
-  const captureMethod = HTMLVideoElement.prototype.captureStream || HTMLVideoElement.prototype.mozCaptureStream;
-  if (!('MediaRecorder' in window) || !captureMethod || !HTMLCanvasElement.prototype.captureStream) throw new Error('Сжатие видео не поддерживается этим браузером. Попробуй Chrome или Edge.');
+  const sourceMime = getChatVideoMime(file);
+  if (!sourceMime) throw new Error('Поддерживаются видео WebM, MP4 и MOV.');
   const url = URL.createObjectURL(file), video = document.createElement('video');
   let sourceStream = null, outputStream = null, recorder = null, raf = 0;
   video.muted = true; video.playsInline = true; video.preload = 'metadata';
   try {
-    const metadata = new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Не удалось открыть видео.')),{once:true});});
+    const metadata = new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Не удалось открыть видео. Проверь формат файла.')),{once:true});});
     video.src = url; await metadata;
     if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > MAX_DURATION) throw new Error('Длительность видео — не более 5 минут.');
-    // Landscape 720p = 1280×720; portrait video keeps its orientation at 720×1280.
+
+    const captureMethod = HTMLVideoElement.prototype.captureStream || HTMLVideoElement.prototype.mozCaptureStream;
+    const canTranscode = 'MediaRecorder' in window && captureMethod && HTMLCanvasElement.prototype.captureStream;
+    if (!canTranscode) {
+      showToast('В этом браузере недоступно перекодирование. Отправлю исходное видео без сжатия.', 'warning');
+      onProgress(100);
+      return new Blob([file], { type: sourceMime });
+    }
+
+    // Keep the original orientation, cap the long edge at 1280 px and target 60 fps.
     const portrait = video.videoHeight > video.videoWidth;
     const maxWidth = portrait ? 720 : 1280;
     const maxHeight = portrait ? 1280 : 720;
@@ -331,44 +362,93 @@ async function prepareChatVideo(file, onProgress = () => {}) {
     canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2);
     canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
     const ctx = canvas.getContext('2d', { alpha:false });
-    if (!ctx) throw new Error('Не удалось подготовить видео.');
+    if (!ctx) {
+      showToast('Не удалось запустить перекодирование. Отправлю исходное видео без сжатия.', 'warning');
+      onProgress(100);
+      return new Blob([file], { type: sourceMime });
+    }
     const canvasStream = canvas.captureStream(60);
     sourceStream = captureMethod.call(video);
     outputStream = new MediaStream([...canvasStream.getVideoTracks(), ...sourceStream.getAudioTracks()]);
     const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-    if (!mimeType) throw new Error('Браузер не поддерживает сжатие видео WebM.');
-    // 4.5 Mbps video + 128 Kbps audio is a practical 720p60 target (~174 MB for 5 min).
+    if (!mimeType) {
+      showToast('Кодек WebM недоступен. Отправлю исходное видео без сжатия.', 'warning');
+      onProgress(100);
+      return new Blob([file], { type: sourceMime });
+    }
     recorder = new MediaRecorder(outputStream,{mimeType,videoBitsPerSecond:4_500_000,audioBitsPerSecond:128_000});
     const chunks=[];
-    const finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=()=>reject(new Error('Не удалось сжать видео.'));recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));});
-    const draw=()=>{if(video.paused||video.ended)return;ctx.drawImage(video,0,0,canvas.width,canvas.height);onProgress(Math.min(94,Math.round(video.currentTime/video.duration*94)));raf=requestAnimationFrame(draw);};
-    recorder.start(1000); await video.play(); draw();
-    await new Promise((resolve,reject)=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Ошибка чтения видео во время сжатия.')),{once:true});});
-    cancelAnimationFrame(raf); if(recorder.state!=='inactive')recorder.stop();
+    const finished=new Promise((resolve,reject)=>{
+      recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+      recorder.onerror=()=>reject(new Error('Браузер прервал сжатие видео. Попробуй ещё раз или выбери файл поменьше.'));
+      recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));
+    });
+    const draw=()=>{
+      if(video.ended)return;
+      if(!video.paused && video.readyState>=2) {
+        try { ctx.drawImage(video,0,0,canvas.width,canvas.height); } catch {}
+        onProgress(Math.min(94,Math.round(video.currentTime/video.duration*94)));
+      }
+      raf=requestAnimationFrame(draw);
+    };
+    const playbackFinished=new Promise((resolve,reject)=>{
+      video.addEventListener('ended',resolve,{once:true});
+      video.addEventListener('error',()=>reject(new Error('Ошибка чтения видео во время сжатия.')),{once:true});
+    });
+    recorder.start(1000);
+    try { await video.play(); }
+    catch { if(recorder.state!=='inactive')recorder.stop(); await finished.catch(()=>{}); showToast('Перекодирование не запустилось. Отправлю исходное видео без сжатия.','warning'); onProgress(100); return new Blob([file],{type:sourceMime}); }
+    draw();
+    await playbackFinished;
+    cancelAnimationFrame(raf);
+    if(recorder.state!=='inactive')recorder.stop();
     const blob=await finished;
-    if(!blob.size||blob.size>MAX_BYTES)throw new Error('Сжатое видео получилось больше 500 МБ. Попробуй исходник с меньшим битрейтом.');
+    if(!blob.size||blob.size>MAX_BYTES) throw new Error('Сжатое видео получилось больше 500 МБ. Попробуй исходник с меньшим битрейтом.');
     onProgress(100);
     return blob;
-  } finally { cancelAnimationFrame(raf); if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}} outputStream?.getTracks().forEach(t=>t.stop());sourceStream?.getTracks().forEach(t=>t.stop());video.pause();video.removeAttribute('src');URL.revokeObjectURL(url); }
+  } finally {
+    cancelAnimationFrame(raf);
+    if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}
+    outputStream?.getTracks().forEach(t=>t.stop());
+    sourceStream?.getTracks().forEach(t=>t.stop());
+    video.pause(); video.removeAttribute('src');
+    try { video.load(); } catch {}
+    URL.revokeObjectURL(url);
+  }
 }
 
 function uploadChatVideo(blob, onProgress = () => {}) {
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', apiUrl('/api/chat-media/video'));
-    xhr.withCredentials = !API_BASE;
-    xhr.setRequestHeader('Content-Type', 'video/webm');
-    if (API_BASE && getStoredApiToken()) xhr.setRequestHeader('Authorization', `Bearer ${getStoredApiToken()}`);
-    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100)); };
-    xhr.onerror = () => reject(new Error('Не удалось загрузить видео. Проверь подключение.'));
-    xhr.onabort = () => reject(new Error('Загрузка видео отменена.'));
-    xhr.onload = () => {
-      let data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
-      if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data.error || `Ошибка загрузки (${xhr.status})`));
-      else if (!data.videoRef) reject(new Error('Сервер не подтвердил загрузку видео.'));
-      else resolve(data.videoRef);
+    const uploadId = crypto.randomUUID();
+    const maxAttempts = 3;
+    let attempt = 0;
+    const send = () => {
+      attempt += 1;
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', apiUrl('/api/chat-media/video'));
+      xhr.withCredentials = !API_BASE;
+      xhr.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+      xhr.setRequestHeader('X-Upload-Id', uploadId);
+      if (API_BASE && getStoredApiToken()) xhr.setRequestHeader('Authorization', `Bearer ${getStoredApiToken()}`);
+      xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100)); };
+      const retry = (message, status = 0) => {
+        const retryable = status === 0 || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
+        if (retryable && attempt < maxAttempts) {
+          onProgress(0);
+          window.setTimeout(send, 1000 * attempt + 500);
+        } else reject(new Error(message));
+      };
+      xhr.onerror = () => retry('Связь прервалась во время загрузки видео. Попытки повтора исчерпаны — проверь подключение и попробуй ещё раз.');
+      xhr.onabort = () => reject(new Error('Загрузка видео отменена.'));
+      xhr.onload = () => {
+        let data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+        if (xhr.status < 200 || xhr.status >= 300) retry(data.error || `Ошибка загрузки (${xhr.status})`, xhr.status);
+        else if (!data.videoRef) retry('Сервер не подтвердил загрузку видео.', 500);
+        else resolve(data.videoRef);
+      };
+      xhr.send(blob);
     };
-    xhr.send(blob);
+    send();
   });
 }
 
@@ -1396,15 +1476,54 @@ const appearancePresets = {
 function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
 }
+function hexToHsl(hex) {
+  const raw = String(hex || '').replace('#','');
+  if (!/^[0-9a-f]{6}$/i.test(raw)) return [265, 55, 70];
+  const r=parseInt(raw.slice(0,2),16)/255,g=parseInt(raw.slice(2,4),16)/255,b=parseInt(raw.slice(4,6),16)/255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
+  let h=0,s=0,l=(max+min)/2;
+  if(delta){s=delta/(1-Math.abs(2*l-1));if(max===r)h=60*(((g-b)/delta)%6);else if(max===g)h=60*((b-r)/delta+2);else h=60*((r-g)/delta+4);}
+  return [(h+360)%360,s*100,l*100];
+}
+function hslToHex(h,s,l) {
+  h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;
+  const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+  let rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return '#'+rgb.map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('');
+}
+function buildMaterialYouScheme(seed, mode) {
+  const [h, rawS] = hexToHsl(seed), sat=Math.max(42,Math.min(78,rawS));
+  const dark=mode!=='light';
+  const tone=(hue,s,l)=>hslToHex(hue,s,l);
+  return dark ? {
+    '--md-primary':tone(h,sat,78),'--md-on-primary':tone(h,35,20),'--md-primary-container':tone(h,Math.min(46,sat),28),'--md-on-primary-container':tone(h,72,93),
+    '--md-secondary':tone(h+24,24,80),'--md-on-secondary':tone(h+24,25,20),'--md-secondary-container':tone(h+24,24,29),'--md-on-secondary-container':tone(h+24,40,91),
+    '--md-tertiary':tone(h+118,38,78),'--md-on-tertiary':tone(h+118,38,20),'--md-tertiary-container':tone(h+118,28,29),'--md-on-tertiary-container':tone(h+118,45,92),
+    '--md-bg':tone(h,15,8),'--md-surface':tone(h,14,10),'--md-surface-1':tone(h,13,12),'--md-surface-2':tone(h,12,14),'--md-surface-3':tone(h,11,17),'--md-surface-4':tone(h,10,20),
+    '--md-outline':tone(h,8,58),'--md-outline-variant':tone(h,10,31),'--md-on-surface':tone(h,8,92),'--md-on-surface-variant':tone(h,9,74),'--md-error':'#ffb4ab','--md-on-error':'#690005','--md-error-container':'#93000a','--md-on-error-container':'#ffdad6'
+  } : {
+    '--md-primary':tone(h,sat,40),'--md-on-primary':'#ffffff','--md-primary-container':tone(h,Math.min(70,sat+4),91),'--md-on-primary-container':tone(h,42,18),
+    '--md-secondary':tone(h+24,28,36),'--md-on-secondary':'#ffffff','--md-secondary-container':tone(h+24,34,91),'--md-on-secondary-container':tone(h+24,34,18),
+    '--md-tertiary':tone(h+118,38,34),'--md-on-tertiary':'#ffffff','--md-tertiary-container':tone(h+118,38,90),'--md-on-tertiary-container':tone(h+118,38,17),
+    '--md-bg':tone(h,20,98),'--md-surface':tone(h,18,99),'--md-surface-1':tone(h,22,97),'--md-surface-2':tone(h,20,95),'--md-surface-3':tone(h,18,92),'--md-surface-4':tone(h,16,89),
+    '--md-outline':tone(h,7,39),'--md-outline-variant':tone(h,12,80),'--md-on-surface':tone(h,10,11),'--md-on-surface-variant':tone(h,8,30),'--md-error':'#ba1a1a','--md-on-error':'#ffffff','--md-error-container':'#ffdad6','--md-on-error-container':'#410002'
+  };
+}
 function applyAppearance(settings = getAppearance()) {
-  document.documentElement.style.setProperty('--ui-scale', String((Number(settings.uiScale)||100)/100));
-  document.documentElement.style.setProperty('--message-scale', String((Number(settings.messageScale)||100)/100));
+  const root=document.documentElement;
+  root.style.setProperty('--ui-scale', String((Number(settings.uiScale)||100)/100));
+  root.style.setProperty('--message-scale', String((Number(settings.messageScale)||100)/100));
   const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
-  document.documentElement.dataset.theme = settings.mode || 'dark';
-  document.documentElement.style.setProperty('--accent', preset.accent);
-  document.documentElement.style.setProperty('--accent-2', preset.accent2);
-  document.documentElement.style.setProperty('--wallpaper-glow', preset.glow);
-  document.documentElement.style.setProperty('--desktop-base', preset.bg);
+  const mode=settings.mode||'dark';
+  const seed=/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:preset.accent;
+  root.dataset.theme = mode;
+  root.dataset.design = 'material-you';
+  root.style.setProperty('--accent', preset.accent);
+  root.style.setProperty('--accent-2', preset.accent2);
+  root.style.setProperty('--wallpaper-glow', preset.glow);
+  root.style.setProperty('--desktop-base', preset.bg);
+  for(const [name,value] of Object.entries(buildMaterialYouScheme(seed,mode)))root.style.setProperty(name,value);
+  root.style.setProperty('--accent',buildMaterialYouScheme(seed,mode)['--md-primary']);
   const desktop = $('#desktop');
   if (desktop) {
     if (settings.customWallpaper) desktop.style.setProperty('--custom-wallpaper', `url("${settings.customWallpaper}")`);
@@ -1422,7 +1541,7 @@ function renderAppearance(win) {
     <div class="appearance-page">
       <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой цвета интерфейса и фон рабочего стола.</p></div><span class="appearance-preview-mark">✺</span></div>
       <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p])=>`<button type="button" class="theme-swatch ${id===preset?'selected':''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.bg}"><span></span><b>${p.label}</b></button>`).join('')}</div></section>
-      <section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
+      <section class="appearance-section material-you-source"><h3>Цвет Material You</h3><label class="material-you-color-row">Основной цвет <input class="theme-seed-control" type="color" value="${/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:((appearancePresets[preset]||appearancePresets.lavender).accent)}"></label><p class="appearance-hint">Цветовые роли интерфейса строятся из одного исходного оттенка отдельно для светлой и тёмной темы.</p></section><section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
       <section class="appearance-section"><h3>Обои рабочего стола</h3><div class="wallpaper-options">
         <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Северное сияние</span></button>
         <button type="button" data-wallpaper="dusk" class="wallpaper-card wallpaper-dusk ${settings.wallpaper==='dusk'?'selected':''}"><span>Сумерки</span></button>
@@ -1434,8 +1553,10 @@ function renderAppearance(win) {
       <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${Number(settings.uiScale)||100}"><output class="ui-scale-value">${Number(settings.uiScale)||100}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${Number(settings.messageScale)||100}"><output class="message-scale-value">${Number(settings.messageScale)||100}%</output></label><p class="appearance-hint">Масштаб сохраняется в этом браузере и применяется ко всем окнам.</p></section>
     </div>`;
   const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); api('/api/profile',{method:'PUT',body:JSON.stringify({appearance:next})}).catch(e=>showToast('Не удалось сохранить тему в аккаунте: '+e.message,'warning')); };
-  $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ save({preset:btn.dataset.preset}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
+  $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ const seed=appearancePresets[btn.dataset.preset].accent; const colorControl=$('.theme-seed-control',body); if(colorControl)colorControl.value=seed; save({preset:btn.dataset.preset,seed}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
   $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
+  $('.theme-seed-control',body)?.addEventListener('input',event=>{const next={...getAppearance(),seed:event.target.value};localStorage.setItem('ai2000.appearance',JSON.stringify(next));applyAppearance(next);});
+  $('.theme-seed-control',body)?.addEventListener('change',event=>save({seed:event.target.value}));
   $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
   const applyScales=()=>{const ui=Number($('.ui-scale-control',body)?.value||100),msg=Number($('.message-scale-control',body)?.value||100);document.documentElement.style.setProperty('--ui-scale',String(ui/100));document.documentElement.style.setProperty('--message-scale',String(msg/100));$('.ui-scale-value',body).textContent=ui+'%';$('.message-scale-value',body).textContent=msg+'%';};
   const persistScales=()=>save({uiScale:Number($('.ui-scale-control',body).value),messageScale:Number($('.message-scale-control',body).value)});
@@ -2880,7 +3001,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.24.8 beta — видео до 5 минут, 720p60, потоковая загрузка до 500 МБ</span></div>
+        <div><strong>Версия</strong><span>v1.24.9 beta — видео до 5 минут, 720p60, потоковая загрузка до 500 МБ</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
