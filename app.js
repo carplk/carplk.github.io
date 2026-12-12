@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.3-beta-build-20261212-37';
+const FRONTEND_BUILD_ID = '1.28.4-beta-build-20261212-38';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -85,9 +85,33 @@ const providers = {
   deepseek: { name: 'DeepSeek', model: 'deepseek-flash', hint: 'sk-…', url: 'https://platform.deepseek.com/' },
   openai: { name: 'ChatGPT / OpenAI', model: 'gpt-6-luna', hint: 'sk-…', url: 'https://platform.openai.com/api-keys' },
   grok: { name: 'Grok / xAI', model: 'grok-4.7', hint: 'xai-…', url: 'https://console.x.ai/' },
-  gemini: { name: 'Gemini', model: 'gemini-3.8-flash', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' },
+  gemini: { name: 'Gemini', model: 'gemini-4-hydrogen', hint: 'AIza…', url: 'https://aistudio.google.com/apikey' },
   custom: { name: 'Универсальный API', model: 'gpt-4o-mini', hint: 'API-ключ', url: '' }
 };
+
+function modelCacheKey(provider) {
+  const username = String(currentUser?.username || 'default').trim().toLowerCase();
+  return `ai2000.availableModels.${encodeURIComponent(username)}.${provider}`;
+}
+function getAvailableModels(provider) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(modelCacheKey(provider)) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string') : [];
+  } catch { return []; }
+}
+function setAvailableModels(provider, models) {
+  const normalized = Array.isArray(models) ? models.filter(item => item && typeof item.id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(item.id)).slice(0, 500) : [];
+  try { localStorage.setItem(modelCacheKey(provider), JSON.stringify(normalized)); } catch {}
+  window.dispatchEvent(new CustomEvent('ai-models-updated', { detail: { provider, models: normalized } }));
+  return normalized;
+}
+function modelOptionsFor(provider, selected = '') {
+  const models = getAvailableModels(provider);
+  const defaultId = providers[provider]?.model || '';
+  if (defaultId && !models.some(item => item.id === defaultId)) models.unshift({ id: defaultId, name: defaultId });
+  if (selected && !models.some(item => item.id === selected)) models.unshift({ id: selected, name: selected });
+  return models.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name && item.name !== item.id ? `${item.name} · ${item.id}` : item.id)}</option>`).join('');
+}
 
 // Remember the last used provider/model separately for each signed-in account.
 function lastChatConfigKey() {
@@ -99,7 +123,7 @@ function getLastChatConfig() {
     const value = JSON.parse(localStorage.getItem(lastChatConfigKey()) || 'null');
     if (!value || !providers[value.provider] || typeof value.model !== 'string') return null;
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(value.model)) return null;
-    return { provider: value.provider, model: value.model };
+    return { provider: value.provider, model: value.provider === 'gemini' && value.model === 'gemini-3.8-flash' ? 'gemini-4-hydrogen' : value.model };
   } catch { return null; }
 }
 function rememberLastChatConfig(provider, model) {
@@ -876,8 +900,8 @@ function renderChatWindow(win, initial = {}) {
           <label class="inline-label">Провайдер
             <select class="provider-select">${providerOptions}</select>
           </label>
-          <label class="inline-label model-label">Модель ID
-            <input class="model-input" maxlength="120" autocomplete="off" spellcheck="false">
+          <label class="inline-label model-label">Модель
+            <select class="model-select" aria-label="Выбрать модель"></select>
           </label>
         </div>
         <div class="messages" aria-live="polite"></div>
@@ -891,7 +915,7 @@ function renderChatWindow(win, initial = {}) {
     </div>`;
 
   const providerSelect = $('.provider-select', body);
-  const modelInput = $('.model-input', body);
+  const modelSelect = $('.model-select', body);
   const messages = $('.messages', body);
   const status = $('.chat-status', body);
   const input = $('textarea', body);
@@ -913,11 +937,12 @@ function renderChatWindow(win, initial = {}) {
   let generationController = null;
   let activeClientId = null;
   providerSelect.value = currentProvider;
-  modelInput.value = currentModel;
+  modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel);
+  modelSelect.value = currentModel;
 
   async function saveChatConfig() {
     const nextProvider = providerSelect.value;
-    const nextModel = modelInput.value.trim();
+    const nextModel = modelSelect.value.trim();
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,119}$/.test(nextModel)) {
       status.textContent = 'Укажи корректный ID модели (латиница, цифры, точка, дефис или двоеточие).';
       return false;
@@ -931,7 +956,7 @@ function renderChatWindow(win, initial = {}) {
         await refreshChats();
       } catch (error) {
         providerSelect.value = currentProvider;
-        modelInput.value = currentModel;
+        modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel); modelSelect.value = currentModel;
         status.textContent = error.message;
         return false;
       }
@@ -981,7 +1006,7 @@ function renderChatWindow(win, initial = {}) {
     const remembered = getLastChatConfig();
     currentProvider = remembered?.provider || 'deepseek';
     currentModel = remembered?.model || (currentProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[currentProvider].model);
-    providerSelect.value = currentProvider; modelInput.value = currentModel;
+    providerSelect.value = currentProvider; modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel); modelSelect.value = currentModel;
     $('.window-title', win).textContent = 'ИИ';
     status.textContent = keyStatus[currentProvider] ? 'Новый диалог. Напиши первое сообщение.' : 'Добавь API-ключ в настройках, чтобы начать.';
     drawAiSidebar(); input.focus();
@@ -1005,7 +1030,7 @@ function renderChatWindow(win, initial = {}) {
       currentModel = result.chat.model;
       rememberLastChatConfig(currentProvider, currentModel);
       providerSelect.value = currentProvider;
-      modelInput.value = currentModel;
+      modelSelect.innerHTML = modelOptionsFor(currentProvider, currentModel); modelSelect.value = currentModel;
       messages.replaceChildren();
       const savedMessages = Array.isArray(result.chat.messages) ? result.chat.messages : [];
       for (const item of savedMessages) {
@@ -1247,16 +1272,22 @@ function renderChatWindow(win, initial = {}) {
   });
 
   providerSelect.addEventListener('change', () => {
-    modelInput.value = providerSelect.value === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[providerSelect.value].model;
+    const nextProvider = providerSelect.value;
+    const remembered = getLastChatConfig();
+    const nextModel = remembered?.provider === nextProvider ? remembered.model : (nextProvider === 'custom' ? (customApiConfig?.model || providers.custom.model) : providers[nextProvider].model);
+    modelSelect.innerHTML = modelOptionsFor(nextProvider, nextModel); modelSelect.value = nextModel;
     saveChatConfig().then(ok => {
       if (ok) status.textContent = keyStatus[providerSelect.value]
-        ? 'Провайдер изменён. Модель можно поменять вручную.'
+        ? 'Провайдер изменён. Выбери модель из списка.'
         : 'Для этого провайдера ещё не сохранён API-ключ.';
     });
   });
-  modelInput.addEventListener('change', () => saveChatConfig());
-  modelInput.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); modelInput.blur(); }
+  modelSelect.addEventListener('change', () => saveChatConfig());
+  window.addEventListener('ai-models-updated', event => {
+    if (event.detail?.provider !== currentProvider) return;
+    const selected = modelSelect.value || currentModel;
+    modelSelect.innerHTML = modelOptionsFor(currentProvider, selected);
+    modelSelect.value = selected;
   });
   sendButton.addEventListener('click', sendMessage);
   input.addEventListener('keydown', event => {
@@ -1398,6 +1429,7 @@ function renderSettings(win) {
       result.textContent = 'Проверяю API…';
       try {
         const response = await api(`/api/keys/${provider}/test`, { method: 'POST' });
+        if (Array.isArray(response.models)) setAvailableModels(provider, response.models);
         result.textContent = `✓ ${response.message}`;
         addLog('success', `Проверка API ${providers[provider].name}: ${response.message}`);
         result.classList.add('success');
@@ -3212,7 +3244,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.3 beta — восстановление ответов ИИ при обрыве потока</span></div>
+        <div><strong>Версия</strong><span>v1.28.4 beta — список моделей API и выбор Gemini 4 Hydrogen по умолчанию</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
