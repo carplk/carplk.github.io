@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.2-beta-build-20261212-36';
+const FRONTEND_BUILD_ID = '1.28.3-beta-build-20261212-37';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1024,6 +1024,68 @@ function renderChatWindow(win, initial = {}) {
     }
   }
 
+  let userNode = null;
+  let assistantNode = null;
+
+  async function waitForAiRequest(targetChatId, targetClientId, timeoutMs = 15 * 60 * 1000) {
+    const deadline = Date.now() + timeoutMs;
+    let lastNetworkError = null;
+    while (Date.now() < deadline) {
+      try {
+        const result = await api(`/api/chats/${encodeURIComponent(targetChatId)}/message/${encodeURIComponent(targetClientId)}/status`);
+        lastNetworkError = null;
+        if (['done', 'error', 'stopped'].includes(result.status) || result.status === 'unknown') return result;
+      } catch (error) { lastNetworkError = error; }
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+    return { status: 'timeout', error: lastNetworkError?.message || 'Сервер пока не подтвердил завершение ответа.' };
+  }
+
+  function applyRecoveredAiResult(result) {
+    if (result?.user && !userNode) {
+      userNode = createMessage(messages, 'user', result.user.content, currentProvider, { id: result.user.id, animate: true, actions: { editable: true, deletable: true } });
+    }
+    if (result?.status === 'done' && result.message) {
+      if (!assistantNode) assistantNode = createMessage(messages, 'assistant', '', currentProvider, { animate: true });
+      assistantNode.dataset.messageId = String(result.message.id);
+      $('.content', assistantNode).innerHTML = renderMarkdown(result.message.content);
+      assistantNode.classList.remove('is-streaming');
+      addMessageActions(assistantNode, { editable: true, deletable: true });
+      status.textContent = result.stopped ? 'Генерация остановлена. Частичный ответ сохранён.' : 'Ответ получен и сохранён.';
+      addLog('success', `Ответ ${providers[currentProvider].name} восстановлен из истории`);
+      return 'done';
+    }
+    if (result?.status === 'error') {
+      status.textContent = `Ошибка ИИ: ${result.error || 'Не удалось получить ответ.'}`;
+      assistantNode?.classList.remove('is-streaming');
+      createMessage(messages, 'assistant error-message', status.textContent, currentProvider, { animate: true });
+      return 'error';
+    }
+    if (result?.status === 'stopped') {
+      assistantNode?.classList.remove('is-streaming');
+      status.textContent = result.partial ? 'Генерация остановлена. Частичный ответ сохранён.' : 'Генерация остановлена.';
+      return 'stopped';
+    }
+    return result?.status || 'unknown';
+  }
+
+  async function recoverAiResponse(targetChatId, targetClientId) {
+    status.textContent = 'Связь с потоком прервалась. Проверяю сохранённый ответ…';
+    status.classList.add('busy');
+    const result = await waitForAiRequest(targetChatId, targetClientId);
+    const outcome = applyRecoveredAiResult(result);
+    if (outcome === 'done' || outcome === 'error' || outcome === 'stopped') {
+      await refreshChats();
+      await drawAiSidebar();
+      $('.window-title', win).textContent = 'ИИ';
+      renderTaskItems();
+      return outcome;
+    }
+    if (outcome === 'timeout') status.textContent = `Не удалось подтвердить ответ. Он мог сохраниться на сервере. ${result.error || ''}`.trim();
+    else status.textContent = 'Соединение с сервером потеряно. Проверь подключение и открой этот чат повторно.';
+    return outcome;
+  }
+
   async function sendMessage() {
     const content = input.value.trim();
     if (!content || busy) return;
@@ -1037,9 +1099,10 @@ function renderChatWindow(win, initial = {}) {
     status.textContent = 'ИИ анализирует запрос';
     status.classList.add('busy');
     addLog('info', `Отправка сообщения → ${providers[currentProvider].name} / ${currentModel}`);
-    let userNode = null;
-    let assistantNode = null;
+    userNode = null;
+    assistantNode = null;
     let gotError = false;
+    let gotDone = false;
     const clientId = crypto.randomUUID();
     activeClientId = clientId;
     try {
@@ -1080,6 +1143,7 @@ function renderChatWindow(win, initial = {}) {
           messages.scrollTop = messages.scrollHeight;
           status.textContent = 'ИИ печатает ответ…';
         } else if (event === 'done') {
+          gotDone = true;
           if (!assistantNode) assistantNode = createMessage(messages, 'assistant', data.message.content, currentProvider, { animate: true });
           assistantNode.dataset.messageId = String(data.message.id);
           $('.content', assistantNode).innerHTML = renderMarkdown(data.message.content);
@@ -1101,6 +1165,10 @@ function renderChatWindow(win, initial = {}) {
           createMessage(messages, 'assistant error-message', status.textContent, currentProvider, { animate: true });
         }
       });
+      if (!gotError && !gotDone) {
+        const outcome = await recoverAiResponse(chatId, clientId);
+        if (outcome === 'done' || outcome === 'error' || outcome === 'stopped') return;
+      }
       if (!gotError) {
         await refreshChats();
         await drawAiSidebar();
@@ -1114,9 +1182,14 @@ function renderChatWindow(win, initial = {}) {
         await loadChat();
         status.textContent = 'Генерация остановлена.';
       } else {
-        addLog('error', `Ошибка запроса к ${providers[currentProvider].name}: ${error.message}`);
-        createMessage(messages, 'assistant error-message', `Не удалось получить ответ: ${error.message}`, currentProvider, { animate: true });
-        status.textContent = 'Произошла ошибка. Проверь API-ключ, ID модели и баланс провайдера.';
+        addLog('warn', `Поток ${providers[currentProvider].name} прервался: ${error.message}. Проверяю сохранённый ответ.`);
+        try {
+          const outcome = await recoverAiResponse(chatId, clientId);
+          if (outcome === 'done' || outcome === 'error' || outcome === 'stopped') return;
+        } catch (recoveryError) {
+          addLog('error', `Не удалось восстановить ответ: ${recoveryError.message}`);
+        }
+        createMessage(messages, 'assistant error-message', 'Не удалось восстановить ответ автоматически. Проверь подключение и открой историю чата — готовый ответ мог сохраниться.', currentProvider, { animate: true });
       }
     } finally {
       busy = false;
@@ -3139,7 +3212,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.2 beta — исправления окон и панели ИИ</span></div>
+        <div><strong>Версия</strong><span>v1.28.3 beta — восстановление ответов ИИ при обрыве потока</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
