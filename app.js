@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.24.7-beta-build-20261212-27';
+const FRONTEND_BUILD_ID = '1.24.8-beta-build-20261212-28';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -181,7 +181,27 @@ function addLazyMedia(container, kind, endpoint, label = '') {
   const load = async () => {
     if (started) return; started = true; state.textContent = 'Загружаю…'; wrap.classList.add('is-loading');
     try {
-      const data = mediaCache.has(endpoint) ? {mediaData:mediaCache.get(endpoint)} : await api(endpoint); const src = data.mediaData; if (src) { mediaCache.set(endpoint, src); if (mediaCache.size > 12) mediaCache.delete(mediaCache.keys().next().value); }
+      let src = mediaCache.get(endpoint) || '';
+      if (!src) {
+        if (kind === 'video') {
+          const response = await fetch(apiUrl(endpoint), { cache: 'no-store', credentials: API_BASE ? 'omit' : 'same-origin', headers: API_BASE && getStoredApiToken() ? { Authorization: `Bearer ${getStoredApiToken()}` } : {} });
+          if (!response.ok) { const errorData = await response.json().catch(() => ({})); throw new Error(errorData.error || `Ошибка загрузки (${response.status})`); }
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) { const data = await response.json(); src = data.mediaUrl ? apiUrl(data.mediaUrl) : (data.mediaData || ''); }
+          else { const blob = await response.blob(); src = URL.createObjectURL(blob); }
+        } else {
+          const data = await api(endpoint); src = data.mediaData || '';
+        }
+        if (src) {
+          mediaCache.set(endpoint, src);
+          if (mediaCache.size > 12) {
+            const oldestKey = mediaCache.keys().next().value;
+            const oldestSrc = mediaCache.get(oldestKey);
+            if (typeof oldestSrc === 'string' && oldestSrc.startsWith('blob:')) URL.revokeObjectURL(oldestSrc);
+            mediaCache.delete(oldestKey);
+          }
+        }
+      }
       if (!src) throw new Error('Файл недоступен.');
       wrap.replaceChildren(); wrap.classList.remove('is-loading');
       if (kind === 'image') {
@@ -191,7 +211,7 @@ function addLazyMedia(container, kind, endpoint, label = '') {
         const video = document.createElement('video'); video.className = 'chat-attachment-video'; video.src = src; video.controls = true; video.preload = 'metadata'; video.playsInline = true; wrap.append(video);
       }
       const actions = document.createElement('div'); actions.className = 'chat-media-actions';
-      const download = document.createElement('a'); download.className = 'chat-media-download'; download.href = src; const mime = (src.match(/^data:([^;,]+)/)||[])[1] || ''; const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('png') ? 'png' : mime.includes('mp4') ? 'mp4' : mime.includes('quicktime') ? 'mov' : kind === 'image' ? 'webp' : 'webm'; download.download = `${kind}-${Date.now()}.${ext}`; download.textContent = '↓ Скачать'; actions.append(download); wrap.append(actions);
+      const download = document.createElement('a'); download.className = 'chat-media-download'; download.href = kind === 'video' && src.includes('/api/chat-media/stream/') ? `${src}&download=1` : src; const mime = (src.match(/^data:([^;,]+)/)||[])[1] || ''; const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('png') ? 'png' : mime.includes('mp4') ? 'mp4' : mime.includes('quicktime') ? 'mov' : kind === 'image' ? 'webp' : 'webm'; download.download = `${kind}-${Date.now()}.${ext}`; download.textContent = '↓ Скачать'; actions.append(download); wrap.append(actions);
     } catch (error) { started = false; wrap.classList.remove('is-loading'); state.textContent = 'Не удалось загрузить. Нажми, чтобы повторить.'; }
   };
   if ('IntersectionObserver' in window) {
@@ -289,8 +309,10 @@ if ('serviceWorker' in navigator) {
 }
 
 async function prepareChatVideo(file, onProgress = () => {}) {
+  const MAX_BYTES = 500_000_000;
+  const MAX_DURATION = 5 * 60;
   if (!file || !file.type.startsWith('video/')) throw new Error('Выбери видеофайл.');
-  if (file.size > 80 * 1024 * 1024) throw new Error('Исходное видео должно быть меньше 80 МБ.');
+  if (file.size > MAX_BYTES) throw new Error('Исходное видео должно быть не больше 500 МБ.');
   const captureMethod = HTMLVideoElement.prototype.captureStream || HTMLVideoElement.prototype.mozCaptureStream;
   if (!('MediaRecorder' in window) || !captureMethod || !HTMLCanvasElement.prototype.captureStream) throw new Error('Сжатие видео не поддерживается этим браузером. Попробуй Chrome или Edge.');
   const url = URL.createObjectURL(file), video = document.createElement('video');
@@ -299,26 +321,55 @@ async function prepareChatVideo(file, onProgress = () => {}) {
   try {
     const metadata = new Promise((resolve,reject)=>{video.addEventListener('loadedmetadata',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Не удалось открыть видео.')),{once:true});});
     video.src = url; await metadata;
-    if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 60) throw new Error('Длительность видео — не более 60 секунд.');
-    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement('canvas'); canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2); canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
-    const ctx = canvas.getContext('2d', { alpha:false }); if (!ctx) throw new Error('Не удалось подготовить видео.');
-    const canvasStream = canvas.captureStream(18); sourceStream = captureMethod.call(video);
+    if (!Number.isFinite(video.duration) || video.duration <= 0 || video.duration > MAX_DURATION) throw new Error('Длительность видео — не более 5 минут.');
+    // Landscape 720p = 1280×720; portrait video keeps its orientation at 720×1280.
+    const portrait = video.videoHeight > video.videoWidth;
+    const maxWidth = portrait ? 720 : 1280;
+    const maxHeight = portrait ? 1280 : 720;
+    const scale = Math.min(1, maxWidth / video.videoWidth, maxHeight / video.videoHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2);
+    canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
+    const ctx = canvas.getContext('2d', { alpha:false });
+    if (!ctx) throw new Error('Не удалось подготовить видео.');
+    const canvasStream = canvas.captureStream(60);
+    sourceStream = captureMethod.call(video);
     outputStream = new MediaStream([...canvasStream.getVideoTracks(), ...sourceStream.getAudioTracks()]);
-    const mimeType = ['video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+    const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
     if (!mimeType) throw new Error('Браузер не поддерживает сжатие видео WebM.');
-    recorder = new MediaRecorder(outputStream,{mimeType,videoBitsPerSecond:260000,audioBitsPerSecond:48000});
+    // 4.5 Mbps video + 128 Kbps audio is a practical 720p60 target (~174 MB for 5 min).
+    recorder = new MediaRecorder(outputStream,{mimeType,videoBitsPerSecond:4_500_000,audioBitsPerSecond:128_000});
     const chunks=[];
     const finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=()=>reject(new Error('Не удалось сжать видео.'));recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));});
     const draw=()=>{if(video.paused||video.ended)return;ctx.drawImage(video,0,0,canvas.width,canvas.height);onProgress(Math.min(94,Math.round(video.currentTime/video.duration*94)));raf=requestAnimationFrame(draw);};
-    recorder.start(300); await video.play(); draw();
-    await new Promise(resolve=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',resolve,{once:true});});
+    recorder.start(1000); await video.play(); draw();
+    await new Promise((resolve,reject)=>{video.addEventListener('ended',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Ошибка чтения видео во время сжатия.')),{once:true});});
     cancelAnimationFrame(raf); if(recorder.state!=='inactive')recorder.stop();
     const blob=await finished;
-    if(!blob.size||blob.size>3.8*1024*1024)throw new Error('После сжатия видео должно быть не больше 3,8 МБ. Выбери более короткое видео.');
+    if(!blob.size||blob.size>MAX_BYTES)throw new Error('Сжатое видео получилось больше 500 МБ. Попробуй исходник с меньшим битрейтом.');
     onProgress(100);
-    return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Не удалось прочитать сжатое видео.'));reader.readAsDataURL(blob);});
+    return blob;
   } finally { cancelAnimationFrame(raf); if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}} outputStream?.getTracks().forEach(t=>t.stop());sourceStream?.getTracks().forEach(t=>t.stop());video.pause();video.removeAttribute('src');URL.revokeObjectURL(url); }
+}
+
+function uploadChatVideo(blob, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', apiUrl('/api/chat-media/video'));
+    xhr.withCredentials = !API_BASE;
+    xhr.setRequestHeader('Content-Type', 'video/webm');
+    if (API_BASE && getStoredApiToken()) xhr.setRequestHeader('Authorization', `Bearer ${getStoredApiToken()}`);
+    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100)); };
+    xhr.onerror = () => reject(new Error('Не удалось загрузить видео. Проверь подключение.'));
+    xhr.onabort = () => reject(new Error('Загрузка видео отменена.'));
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+      if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data.error || `Ошибка загрузки (${xhr.status})`));
+      else if (!data.videoRef) reject(new Error('Сервер не подтвердил загрузку видео.'));
+      else resolve(data.videoRef);
+    };
+    xhr.send(blob);
+  });
 }
 
 function inputDialog({ title = 'Введите значение', message = '', label = 'Значение', placeholder = '', value = '', confirmText = 'Сохранить', maxLength = 120, required = true } = {}) {
@@ -1813,7 +1864,7 @@ function renderPeople(win) {
       <div class="people-message-list"></div>
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
-      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -1874,9 +1925,9 @@ function renderPeople(win) {
     const videoInput = $('.people-video-input', form);
     const videoPreview = $('.chat-video-preview', chatPane);
     const imagePreview = $('.chat-image-preview', chatPane);
-    let selectedImageData = null, selectedVideoData = null;
+    let selectedImageData = null, selectedVideoData = null, selectedVideoRef = null, selectedVideoPreviewUrl = null;
     const clearSelectedImage = () => {
-      selectedImageData = null; selectedVideoData = null; imageInput.value = ''; videoInput.value = ''; videoPreview.pause(); videoPreview.removeAttribute('src'); videoPreview.classList.add('hidden');
+      selectedImageData = null; selectedVideoData = null; selectedVideoRef = null; if(selectedVideoPreviewUrl)URL.revokeObjectURL(selectedVideoPreviewUrl); selectedVideoPreviewUrl = null; imageInput.value = ''; videoInput.value = ''; videoPreview.pause(); videoPreview.removeAttribute('src'); videoPreview.classList.add('hidden');
       imagePreview.classList.add('hidden');
       $('img', imagePreview).removeAttribute('src');
     };
@@ -1890,7 +1941,7 @@ function renderPeople(win) {
       } catch (error) { clearSelectedImage(); showToast(error.message, 'warning'); }
       finally { attachButton.classList.remove('loading'); setTimeout(()=>hideMediaProgress(form),900); }
     });
-    videoInput.addEventListener('change', async () => { const file=videoInput.files?.[0]; if(!file)return; const attachButton=videoInput.closest('.chat-image-attach'); attachButton.classList.add('loading'); setMediaProgress(form,'Сжимаю видео…',null); try { selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p)); videoPreview.src=selectedVideoData; videoPreview.classList.remove('hidden'); imagePreview.classList.remove('hidden'); } catch(error) { clearSelectedImage(); showToast(error.message,'warning'); } finally { attachButton.classList.remove('loading'); setTimeout(()=>hideMediaProgress(form),900); } });
+    videoInput.addEventListener('change', async () => { const file=videoInput.files?.[0]; if(!file)return; selectedVideoRef=null; if(selectedVideoPreviewUrl)URL.revokeObjectURL(selectedVideoPreviewUrl); selectedVideoPreviewUrl=null; const attachButton=videoInput.closest('.chat-image-attach'); attachButton.classList.add('loading'); setMediaProgress(form,'Сжимаю видео…',null); try { selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p)); selectedVideoPreviewUrl=URL.createObjectURL(selectedVideoData); videoPreview.src=selectedVideoPreviewUrl; videoPreview.classList.remove('hidden'); imagePreview.classList.remove('hidden'); } catch(error) { clearSelectedImage(); showToast(error.message,'warning'); } finally { attachButton.classList.remove('loading'); setTimeout(()=>hideMediaProgress(form),900); } });
     $('.chat-image-remove', imagePreview).addEventListener('click', clearSelectedImage);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -1903,7 +1954,10 @@ function renderPeople(win) {
       pendingSend = sendRecord;
       field.disabled = true;
       try {
-        setMediaProgress(form, 'Отправляю…', 0); const data = await apiWithProgress(`/api/people/messages/${encodeURIComponent(destination)}`, { content, imageData, videoData, clientId }, p=>setMediaProgress(form, `Отправка: ${p}%`, p));
+        let videoRef = selectedVideoRef;
+        if (videoData && !videoRef) videoRef = selectedVideoRef = await uploadChatVideo(videoData, p=>setMediaProgress(form, `Загружаю видео: ${p}%`, p));
+        setMediaProgress(form, 'Отправляю сообщение…', 99);
+        const data = await apiWithProgress(`/api/people/messages/${encodeURIComponent(destination)}`, { content, imageData, videoRef, clientId }, p=>setMediaProgress(form, `Отправка: ${p}%`, p));
         if (pendingSend === sendRecord) pendingSend = null;
         field.value = ''; clearSelectedImage();
         if (data.requestPending) {
@@ -2056,7 +2110,7 @@ function renderPeople(win) {
       <div class="people-message-list favorites-message-list" aria-live="polite"><p class="muted">Загружаю сообщения…</p></div>
       <div class="people-chat-status">Сохраняй здесь сообщения, заметки и изображения.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div>
-      <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="favorites-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
+      <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="favorites-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
     $('.people-back-chats',chatPane).addEventListener('click',showChatList);
     const menuToggle=$('.favorites-menu-toggle',chatPane), menu=$('.favorites-chat-menu',chatPane);
     menuToggle.addEventListener('click',()=>{const isOpen=menu.classList.toggle('hidden')===false;menuToggle.setAttribute('aria-expanded',String(isOpen));});
@@ -2076,13 +2130,13 @@ function renderPeople(win) {
       catch(error){showToast(error.message,'error');}
     });
     const list=$('.favorites-message-list',chatPane), form=$('.favorites-composer',chatPane), field=$('textarea',form), input=$('.favorites-image-input',form), videoInput=$('.favorites-video-input',form), preview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
-    let imageData=null,videoData=null, loading=false;
-    const clearImage=()=>{imageData=null;videoData=null;input.value='';videoInput.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
+    let imageData=null,videoData=null,videoRef=null,videoPreviewUrl=null, loading=false;
+    const clearImage=()=>{imageData=null;videoData=null;videoRef=null;if(videoPreviewUrl)URL.revokeObjectURL(videoPreviewUrl);videoPreviewUrl=null;input.value='';videoInput.value='';preview.classList.add('hidden');$('img',preview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
     input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;try{setMediaProgress(form,'Сжимаю фото…',null);imageData=await prepareChatImage(file);$('img',preview).src=imageData;preview.classList.remove('hidden');setMediaProgress(form,'Фото готово',100);setTimeout(()=>hideMediaProgress(form),900);}catch(e){clearImage();showToast(e.message,'warning');}});
-    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;try{setMediaProgress(form,'Сжимаю видео…',null);videoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));videoPreview.src=videoData;videoPreview.classList.remove('hidden');preview.classList.remove('hidden');setTimeout(()=>hideMediaProgress(form),900);}catch(e){clearImage();showToast(e.message,'warning');}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;videoRef=null;if(videoPreviewUrl)URL.revokeObjectURL(videoPreviewUrl);videoPreviewUrl=null;try{setMediaProgress(form,'Сжимаю видео…',null);videoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));videoPreviewUrl=URL.createObjectURL(videoData);videoPreview.src=videoPreviewUrl;videoPreview.classList.remove('hidden');preview.classList.remove('hidden');setTimeout(()=>hideMediaProgress(form),900);}catch(e){clearImage();showToast(e.message,'warning');}});
     $('.chat-image-remove',preview).addEventListener('click',clearImage);
     const draw=async()=>{if(loading||peer!=='__favorites__')return;loading=true;try{const d=await api('/api/saved-messages');if(peer!=='__favorites__')return;const oldScroll=list.scrollTop,nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;list.replaceChildren();if(!d.messages.length){const empty=document.createElement('div');empty.className='favorites-empty';empty.innerHTML='<span>⭐</span><b>Это твоё личное пространство</b><small>Отправляй сюда сообщения и изображения, чтобы сохранить их.</small>';list.append(empty);}for(const m of d.messages){const row=document.createElement('article');row.className='people-message mine favorites-message';row.dataset.savedId=String(m.id);const bubble=document.createElement('div');bubble.className='people-bubble';if(m.content){const text=document.createElement('p');text.textContent=m.content;bubble.append(text);}if(m.has_image||m.image_data)addLazyMedia(bubble,'image',`/api/saved-messages/${m.id}/media/image`,'Сохранённое изображение');if(m.has_video||m.video_data)addLazyMedia(bubble,'video',`/api/saved-messages/${m.id}/media/video`);const meta=document.createElement('small');meta.textContent=new Date(m.created_at.replace(' ','T')+'Z').toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · ✓✓';row.append(bubble,meta);const actions=document.createElement('div');actions.className='message-actions people-message-actions';const del=document.createElement('button');del.type='button';del.className='message-action';del.textContent='Удалить';del.addEventListener('click',async()=>{try{await api(`/api/saved-messages/${m.id}`,{method:'DELETE'});await draw();}catch(e){showToast(e.message,'error');}});actions.append(del);row.append(actions);list.append(row);}if(nearBottom||!d.messages.length)list.scrollTop=list.scrollHeight;else list.scrollTop=oldScroll;}catch(e){list.textContent=e.message;}finally{loading=false;}};
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData,videoAttachment=videoData;if(!content&&!attachment&&!videoAttachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{setMediaProgress(form,'Отправляю…',0);await apiWithProgress('/api/saved-messages',{content,imageData:attachment,videoData:videoAttachment},p=>setMediaProgress(form,`Отправка: ${p}%`,p));field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{hideMediaProgress(form);submit.disabled=false;}});
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=field.value.trim(),attachment=imageData,videoAttachment=videoData;if(!content&&!attachment&&!videoAttachment)return;const submit=$('button[type="submit"]',form);submit.disabled=true;try{if(videoAttachment&&!videoRef)videoRef=await uploadChatVideo(videoAttachment,p=>setMediaProgress(form,`Загружаю видео: ${p}%`,p));setMediaProgress(form,'Сохраняю сообщение…',99);await apiWithProgress('/api/saved-messages',{content,imageData:attachment,videoRef},p=>setMediaProgress(form,`Отправка: ${p}%`,p));field.value='';clearImage();await draw();field.focus();}catch(e){showToast(e.message,'error');}finally{hideMediaProgress(form);submit.disabled=false;}});
     field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
     await draw();poll=setInterval(()=>{if(!win.isConnected||peer!=='__favorites__'){stop();return;}draw();},3000);conversationPoll=setInterval(()=>{if(!win.isConnected){stop();return;}drawConversations();},10000);
   }
@@ -2091,7 +2145,7 @@ function renderPeople(win) {
     stop(); peer=null; setTab('requests');
     chatPane.innerHTML='<section class="messenger-gifts"><div class="people-sidebar-head"><h2>Запросы на переписку</h2><button class="secondary requests-refresh" type="button">↻</button></div><div class="request-list"><p class="muted">Загружаю…</p></div></section>';
     const list=$('.request-list',chatPane);
-    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content||(req.image_data?'Отправлено изображение':'');const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg);if(req.image_data){const preview=document.createElement('img');preview.className='chat-attachment-image request-image-preview';preview.src=req.image_data;preview.alt='Изображение в запросе';info.append(preview);}if(req.video_data){const preview=document.createElement('video');preview.className='chat-attachment-video';preview.src=req.video_data;preview.controls=true;preview.preload='metadata';preview.playsInline=true;info.append(preview);}info.append(date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
+    const draw=async()=>{try{const data=await api('/api/people/requests');list.replaceChildren();if(!data.incoming.length&&!data.outgoing.length){list.innerHTML='<p class="muted">Новых запросов нет.</p>';return;}if(data.incoming.length){const h=document.createElement('h3');h.textContent='Входящие';list.append(h);for(const req of data.incoming){const card=document.createElement('article');card.className='received-gift';const info=document.createElement('div');info.className='received-gift-info';const b=document.createElement('b');b.textContent='@'+req.sender;const msg=document.createElement('p');msg.textContent=req.content||(req.image_data?'Отправлено изображение':'');const date=document.createElement('small');date.textContent=new Date(req.created_at.replace(' ','T')+'Z').toLocaleString('ru-RU');info.append(b,msg);if(req.image_data){const preview=document.createElement('img');preview.className='chat-attachment-image request-image-preview';preview.src=req.image_data;preview.alt='Изображение в запросе';info.append(preview);}if(req.video_data){if(String(req.video_data).startsWith('file:'))addLazyMedia(info,'video',`/api/people/requests/${req.id}/media/video`);else{const preview=document.createElement('video');preview.className='chat-attachment-video';preview.src=req.video_data;preview.controls=true;preview.preload='metadata';preview.playsInline=true;info.append(preview);}}info.append(date);const actions=document.createElement('div');actions.className='received-gift-actions';for(const [action,label] of [['accept','Принять'],['decline','Отклонить']]){const btn=document.createElement('button');btn.className=action==='accept'?'primary':'secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;try{await api(`/api/people/requests/${req.id}/respond`,{method:'POST',body:JSON.stringify({action})});await draw();await drawConversations();showToast(action==='accept'?'Переписка открыта.':'Запрос отклонён.','success');}catch(e){showToast(e.message,'error');btn.disabled=false;}});actions.append(btn);}card.append(info,actions);list.append(card);}}if(data.outgoing.length){const h=document.createElement('h3');h.textContent='Ожидают ответа';list.append(h);data.outgoing.forEach(req=>{const p=document.createElement('p');p.className='muted';p.textContent=`@${req.recipient}: ${req.content}`;list.append(p);});}}catch(e){list.textContent=e.message;}};
     $('.requests-refresh',chatPane).addEventListener('click',draw);await draw();
   }
 
@@ -2131,16 +2185,16 @@ function renderPeople(win) {
       <section class="room-members-panel hidden"><div class="room-panel-head"><div><h3>Участники</h3><p class="muted room-member-count"></p></div><button class="secondary room-panel-close" type="button" aria-label="Закрыть">×</button></div><div class="room-member-list"></div></section>
       <div class="room-messages people-message-list"></div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div>
-      <form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 60 секунд, сжатие автоматически)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form>
+      <form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form>
     </section>`;
     const roomRoot=$('.people-room-chat',chatPane);
     $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
     const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
     const settingsPanel=$('.room-settings-panel',chatPane), membersPanel=$('.room-members-panel',chatPane);
-    let selectedImageData=null,selectedVideoData=null,currentRoomRole='',currentRoomName='',currentRoomDescription='',currentMembers=[];
+    let selectedImageData=null,selectedVideoData=null,selectedVideoRef=null,selectedVideoPreviewUrl=null,currentRoomRole='',currentRoomName='',currentRoomDescription='',currentMembers=[];
     let roomHasLoaded=false;
-    const clearSelectedImage=()=>{selectedImageData=null;selectedVideoData=null;imageInput.value='';videoInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
+    const clearSelectedImage=()=>{selectedImageData=null;selectedVideoData=null;selectedVideoRef=null;if(selectedVideoPreviewUrl)URL.revokeObjectURL(selectedVideoPreviewUrl);selectedVideoPreviewUrl=null;imageInput.value='';videoInput.value='';imagePreview.classList.add('hidden');$('img',imagePreview).removeAttribute('src');videoPreview.pause();videoPreview.removeAttribute('src');videoPreview.classList.add('hidden');};
     const closePanels=()=>{settingsPanel.classList.add('hidden');membersPanel.classList.add('hidden');};
     const showRoomProfile=async username=>{
       try{
@@ -2240,9 +2294,9 @@ function renderPeople(win) {
       }catch(e){list.textContent=e.message;}
     };
     imageInput.addEventListener('change',async()=>{const file=imageInput.files?.[0];if(!file)return;setMediaProgress(form,'Сжимаю фото…',null);try{selectedImageData=await prepareChatImage(file);$('img',imagePreview).src=selectedImageData;imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}finally{hideMediaProgress(form);}});
-    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;setMediaProgress(form,'Сжимаю видео…',null);try{selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));videoPreview.src=selectedVideoData;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}finally{hideMediaProgress(form);}});
+    videoInput.addEventListener('change',async()=>{const file=videoInput.files?.[0];if(!file)return;selectedVideoRef=null;if(selectedVideoPreviewUrl)URL.revokeObjectURL(selectedVideoPreviewUrl);selectedVideoPreviewUrl=null;setMediaProgress(form,'Сжимаю видео…',null);try{selectedVideoData=await prepareChatVideo(file,p=>setMediaProgress(form,'Сжимаю видео…',p));selectedVideoPreviewUrl=URL.createObjectURL(selectedVideoData);videoPreview.src=selectedVideoPreviewUrl;videoPreview.classList.remove('hidden');imagePreview.classList.remove('hidden');}catch(e){clearSelectedImage();showToast(e.message,'warning');}finally{hideMediaProgress(form);}});
     $('.chat-image-remove',imagePreview).addEventListener('click',clearSelectedImage);
-    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{setMediaProgress(form,'Отправляю…',0);await apiWithProgress(`/api/rooms/${id}/messages`,{content,imageData,videoData},p=>setMediaProgress(form,`Отправка: ${p}%`,p));textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}finally{hideMediaProgress(form);}});
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=textarea.value.trim(),imageData=selectedImageData,videoData=selectedVideoData;if(!content&&!imageData&&!videoData)return;try{if(videoData&&!selectedVideoRef)selectedVideoRef=await uploadChatVideo(videoData,p=>setMediaProgress(form,`Загружаю видео: ${p}%`,p));setMediaProgress(form,'Отправляю сообщение…',99);await apiWithProgress(`/api/rooms/${id}/messages`,{content,imageData,videoRef:selectedVideoRef},p=>setMediaProgress(form,`Отправка: ${p}%`,p));textarea.value='';clearSelectedImage();await load();}catch(err){showToast(err.message,'error');}finally{hideMediaProgress(form);}});
     await load();roomPoll=setInterval(()=>{if(win.isConnected)load();else stop();},5000);
   }
 
@@ -2826,7 +2880,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.24.7 beta — сжатие медиа, загрузка по запросу, прогресс отправки и масштабирование</span></div>
+        <div><strong>Версия</strong><span>v1.24.8 beta — видео до 5 минут, 720p60, потоковая загрузка до 500 МБ</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
