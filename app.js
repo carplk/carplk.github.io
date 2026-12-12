@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.25.0-beta-build-20261212-31';
+const FRONTEND_BUILD_ID = '1.26.0-beta-build-20261212-32';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -656,6 +656,7 @@ function openWindow(type, data = {}) {
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
       <div class="window-controls">
         <button type="button" data-min title="Свернуть" aria-label="Свернуть">−</button>
+        <button type="button" data-max title="Развернуть" aria-label="Развернуть">□</button>
         <button type="button" data-close title="Закрыть" aria-label="Закрыть">×</button>
       </div>
     </div>
@@ -667,6 +668,8 @@ function openWindow(type, data = {}) {
     setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 190);
   });
   $('[data-min]', win).addEventListener('click', () => minimizeWindow(win));
+  $('[data-max]', win).addEventListener('click', () => toggleMaximize(win));
+  $('.window-header',win).addEventListener('dblclick',event=>{if(!event.target.closest('.window-controls'))toggleMaximize(win);});
   win.addEventListener('pointerdown', () => focusWindow(win));
 
   if (type === 'chat') renderChatWindow(win, data);
@@ -684,6 +687,8 @@ function openWindow(type, data = {}) {
   focusWindow(win);
   return win;
 }
+
+function toggleMaximize(win){if(!win?.isConnected)return;win.classList.toggle('maximized');win.classList.remove('is-maximizing');void win.offsetWidth;win.classList.add('is-maximizing');setTimeout(()=>win.classList.remove('is-maximizing'),260);const button=$('[data-max]',win);if(button){const maximized=win.classList.contains('maximized');button.textContent=maximized?'❐':'□';button.title=maximized?'Восстановить':'Развернуть';button.setAttribute('aria-label',button.title);}layoutWindows();}
 
 function minimizeWindow(win) {
   if (!win?.isConnected || win.classList.contains('minimized') || win.classList.contains('is-minimizing')) return;
@@ -1164,6 +1169,8 @@ function renderChatWindow(win, initial = {}) {
       if (!accepted) return;
       try {
         await api(`/api/chats/${encodeURIComponent(chatId)}/messages/${messageId}`, { method: 'DELETE' });
+        article.classList.add('is-deleting');
+        await new Promise(resolve=>setTimeout(resolve,180));
         article.remove();
         status.textContent = 'Сообщение удалено.';
       } catch (error) { showToast(error.message, 'error'); }
@@ -1633,9 +1640,11 @@ function renderPeople(win) {
   win._cleanup = stop;
 
   function setTab(name) {
+    layout.classList.remove('section-switching'); void layout.offsetWidth; layout.classList.add('section-switching');
     tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.peopleTab === name));
     layout.classList.toggle('show-section', name !== 'chats');
     if (name !== 'chats') layout.classList.remove('chat-open');
+    window.setTimeout(()=>layout.classList.remove('section-switching'),260);
   }
 
   function showChatList() {
@@ -1767,11 +1776,22 @@ function renderPeople(win) {
       actions.append(button);
     };
     addAction('copy', '⧉', 'Копировать сообщение');
+    addAction('pin', '📌', 'Закрепить сообщение');
     if (own) { addAction('edit', 'Изменить', 'Изменить сообщение'); addAction('delete', 'Удалить', 'Удалить сообщение'); }
     row.append(actions);
     list.append(row);
     lastId = Math.max(lastId, Number(item.id) || 0);
     return row;
+  }
+
+  function appendPoll(poll) {
+    const list=$('.people-message-list',chatPane); if(!list) return;
+    const key=`poll:${poll.id}`; let row=list.querySelector(`[data-timeline-key="${key}"]`);
+    if(!row){row=document.createElement('article');row.className='people-poll-card';row.dataset.timelineKey=key;row.dataset.pollId=String(poll.id);list.append(row);}
+    const counts=Object.fromEntries((poll.counts||[]).map(x=>[Number(x.option_index),Number(x.count)]));
+    const total=Object.values(counts).reduce((a,b)=>a+b,0);
+    row.innerHTML=`<div class="people-poll-head"><span>▤ Опрос</span><small>@${escapeHTML(poll.creator||'')}</small></div><h3>${escapeHTML(poll.question)}</h3><div class="people-poll-options">${(poll.options||[]).map((option,i)=>`<button type="button" class="people-poll-option ${poll.my_vote!==null&&poll.my_vote!==undefined&&Number(poll.my_vote)===i?'selected':''}" data-poll-option="${i}"><span>${escapeHTML(option)}</span><b>${counts[i]||0}</b></button>`).join('')}</div><small class="people-poll-total">${total} ${total===1?'голос':total>1&&total<5?'голоса':'голосов'} · можно изменить ответ</small>`;
+    row.querySelectorAll('[data-poll-option]').forEach(button=>button.addEventListener('click',async()=>{try{await api(`/api/people/polls/${encodeURIComponent(peer)}/${poll.id}/vote`,{method:'POST',body:JSON.stringify({optionIndex:Number(button.dataset.pollOption)})});await loadMessages(false);}catch(e){showToast(e.message,'error');}}));
   }
 
   function appendGift(gift) {
@@ -1857,7 +1877,8 @@ function renderPeople(win) {
       if (initial) { list.replaceChildren(); lastId = 0; }
       const timeline = [
         ...(data.messages || []).map(item => ({ ...item, timelineType: 'message' })),
-        ...(data.gifts || []).map(item => ({ ...item, timelineType: 'gift' }))
+        ...(data.gifts || []).map(item => ({ ...item, timelineType: 'gift' })),
+        ...(data.polls || []).map(item => ({ ...item, timelineType: 'poll' }))
       ];
       const parseTime = item => Date.parse(String(item.created_at).replace(' ', 'T') + 'Z') || 0;
       timeline.sort((a, b) => parseTime(a) - parseTime(b) || (a.timelineType === 'gift' ? 1 : -1));
@@ -1866,6 +1887,7 @@ function renderPeople(win) {
         const key = `${item.timelineType}:${item.id}`;
         received.add(key);
         if (item.timelineType === 'gift') appendGift(item);
+        else if (item.timelineType === 'poll') appendPoll(item);
         else appendMessage(item, !initial && !list.querySelector(`[data-timeline-key="message:${item.id}"]`));
       }
       for (const row of [...list.querySelectorAll('[data-timeline-key]')]) {
@@ -1993,10 +2015,11 @@ function renderPeople(win) {
         <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>Личный диалог</small></div>
         <button class="secondary people-profile-peer" type="button">Профиль</button>
       </div>
+      <div class="people-pinned-banner hidden" role="status"></div>
       <div class="people-message-list"></div>
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
-      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="primary" type="submit">Отправить</button></form>`;
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="secondary people-create-poll" type="button" title="Создать опрос">▤</button><button class="primary" type="submit">Отправить</button></form>`;
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -2028,6 +2051,7 @@ function renderPeople(win) {
       const bubble = $('.people-bubble', row);
       const action = button.dataset.action;
       if (action === 'copy') return copyMessageText(bubble.textContent);
+      if (action === 'pin') { try { await api(`/api/people/pins/${encodeURIComponent(peer)}/${id}`,{method:'POST',body:JSON.stringify({})}); const d=await api(`/api/people/pins/${encodeURIComponent(peer)}`); renderPinned(d.pin); showToast('Сообщение закреплено.','success'); } catch(e){showToast(e.message,'error');} return; }
       if (!id || !row.classList.contains('mine')) return;
       if (action === 'edit') {
         const next = await inputDialog({ title: 'Изменить сообщение', message: 'Отредактируй текст и сохрани изменения.', label: 'Текст сообщения', value: bubble.textContent, maxLength: 4000, confirmText: 'Сохранить' });
@@ -2043,6 +2067,8 @@ function renderPeople(win) {
         if (!accepted) return;
         try {
           await api(`/api/people/messages/${encodeURIComponent(peer)}/${id}`, { method: 'DELETE' });
+          row.classList.add('is-deleting');
+          await new Promise(resolve=>setTimeout(resolve,190));
           row.remove();
           showToast('Сообщение удалено.', 'success');
           await drawConversations();
@@ -2050,6 +2076,9 @@ function renderPeople(win) {
       }
     });
 
+    function renderPinned(pin){const banner=$('.people-pinned-banner',chatPane);if(!banner)return;banner.classList.toggle('hidden',!pin);banner.replaceChildren();if(!pin)return;const label=document.createElement('span');label.textContent=`📌 Закреплено: ${pin.content||'Вложение'} · ${pin.sender}`;const jump=document.createElement('button');jump.type='button';jump.textContent='К сообщению';jump.addEventListener('click',()=>{$(`[data-timeline-key="message:${pin.id}"]`,$('.people-message-list',chatPane))?.scrollIntoView({behavior:'smooth',block:'center'});});const unpin=document.createElement('button');unpin.type='button';unpin.textContent='×';unpin.title='Открепить';unpin.addEventListener('click',async()=>{try{await api(`/api/people/pins/${encodeURIComponent(peer)}`,{method:'DELETE'});renderPinned(null);}catch(e){showToast(e.message,'error');}});banner.append(label,jump,unpin);}
+    const pinData=await api(`/api/people/pins/${encodeURIComponent(username)}`).catch(()=>({pin:null}));renderPinned(pinData.pin);
+    $('.people-create-poll',chatPane).addEventListener('click',async()=>{const question=await inputDialog({title:'Новый опрос',message:'Введи вопрос опроса.',label:'Вопрос',value:'',maxLength:180,confirmText:'Далее'});if(question===null||!question.trim())return;const raw=await inputDialog({title:'Варианты ответа',message:'Каждый вариант — с новой строки. Нужно минимум два.',label:'Варианты',value:'Да\nНет',maxLength:500,confirmText:'Создать'});if(raw===null)return;const options=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);try{await api(`/api/people/polls/${encodeURIComponent(peer)}`,{method:'POST',body:JSON.stringify({question:question.trim(),options})});await loadMessages(false);showToast('Опрос отправлен.','success');}catch(e){showToast(e.message,'error');}});
     $('.people-send-gift', chatPane).addEventListener('click', () => openGiftPicker());
     const form = $('.people-composer', chatPane);
     const field = $('textarea', form);
@@ -2950,10 +2979,10 @@ async function renderNotifications(win) {
   const body = $('.window-body', win);
   body.innerHTML = `
     <div class="notifications-page">
-      <div class="notifications-hero"><span class="notifications-icon">♢</span><div><h2>Уведомления</h2><p>Получай уведомление, когда ИИ завершит ответ — даже если вкладка закрыта.</p></div></div>
+      <div class="notifications-hero"><span class="notifications-icon">♢</span><div><h2>Уведомления</h2><p>Получай push-уведомления о новых сообщениях и завершённых ответах ИИ, даже когда сайт не открыт.</p></div></div>
       <div class="notifications-status" aria-live="polite">Проверяю поддержку браузера…</div>
       <div class="notifications-actions"><button class="primary enable-push" type="button">Включить уведомления</button><button class="secondary disable-push" type="button">Отключить</button></div>
-      <p class="notifications-note">Для этого нужны HTTPS, разрешение браузера на уведомления и работающий сервер. Ответ ИИ продолжает генерироваться на сервере, даже если ты закроешь вкладку.</p>
+      <p class="notifications-note">Для этого нужны HTTPS, разрешение браузера, Service Worker и настроенный на сервере web-push (VAPID). Уведомления приходят о личных сообщениях и ответах ИИ.</p>
     </div>`;
   const status = $('.notifications-status', body);
   const enable = $('.enable-push', body);
@@ -3012,7 +3041,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.25.0 beta — адаптивные обои Material You и видео до 5 минут</span></div>
+        <div><strong>Версия</strong><span>v1.26.0 beta — мессенджер, уведомления и анимации</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
@@ -3027,14 +3056,15 @@ function escapeHTML(value) {
   })[char]);
 }
 
+function closeStartMenu(){const menu=$('#startMenu');if(!menu||menu.classList.contains('hidden')||menu.classList.contains('is-closing'))return;menu.classList.add('is-closing');setTimeout(()=>{menu.classList.add('hidden');menu.classList.remove('is-closing');},170);}
 $$('[data-open]').forEach(button => button.addEventListener('click', () => {
   openWindow(button.dataset.open);
-  $('#startMenu').classList.add('hidden');
+  closeStartMenu();
 }));
-$('#startButton').addEventListener('click', () => $('#startMenu').classList.toggle('hidden'));
+$('#startButton').addEventListener('click', () => {const menu=$('#startMenu');if(menu.classList.contains('hidden')){menu.classList.remove('hidden','is-closing');}else closeStartMenu();});
 window.addEventListener('resize', layoutWindows);
 $('#logoutButton').addEventListener('click', async () => {
-  $('#startMenu').classList.add('hidden');
+  closeStartMenu();
   const accepted = await confirmDialog({ title: 'Выйти из аккаунта?', message: 'Текущая сессия будет завершена. Сохранённые чаты и API-ключи останутся на этом компьютере.', confirmText: 'Выйти', danger: false });
   if (!accepted) return;
   try {
@@ -3045,13 +3075,13 @@ $('#logoutButton').addEventListener('click', async () => {
   } catch (error) { addLog('error', `Ошибка выхода: ${error.message}`); showToast(error.message, 'error'); }
 });
 document.addEventListener('click', event => {
-  if (!event.target.closest('#startMenu') && !event.target.closest('#startButton')) $('#startMenu').classList.add('hidden');
+  if (!event.target.closest('#startMenu') && !event.target.closest('#startButton')) closeStartMenu();
 });
 document.addEventListener('contextmenu', event => {
   if ($('#desktop').classList.contains('hidden')) return;
   if (event.target.closest('.window, .taskbar, .start-menu')) return;
   event.preventDefault();
-  $('#startMenu').classList.remove('hidden');
+  $('#startMenu').classList.remove('hidden','is-closing');
 });
 function tickClock() {
   $('#clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
