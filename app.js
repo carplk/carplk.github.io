@@ -3344,12 +3344,12 @@ function renderGames(win) {
   async function startChaseGame(roomId){
     const touch=isTouchGameDevice();
     const controls=touch?`<div class="chase-mobile-control-dock" aria-label="Мобильное управление"><div class="chase-joystick" data-chase-joystick role="application" aria-label="Джойстик движения"><div class="chase-joystick-base"><span class="chase-joystick-stick"></span></div><span class="chase-joystick-caption">ДВИЖЕНИЕ</span></div><div class="chase-action-pad"><button type="button" class="chase-run-toggle" data-chase-action="run" aria-pressed="false">🏃 Бег: выкл</button><button type="button" class="chase-jump" data-chase-action="jump">⬆ Прыжок</button></div></div>`:'';
-    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Двигай джойстик · нажимай «Бег» для переключения ускорения · «Прыжок» для прыжка.':'W/S или ↑/↓ — вперёд/назад · A — влево · D — вправо · Shift — бег · Пробел — прыжок.'} Камеру можно поворачивать перетаскиванием по игровому полю. A/D двигают влево/вправо относительно камеры.</p>`);
+    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Двигай джойстик · нажимай «Бег» для переключения ускорения · «Прыжок» для прыжка.':'W/S или ↑/↓ — вперёд/назад · A и ← — вправо · D и → — влево · Shift — бег · Пробел — прыжок.'} Камеру можно поворачивать перетаскиванием по игровому полю. A/D двигают влево/вправо относительно камеры.</p>`);
     $('.game-content',stage).classList.add('chase-game-content');
     $('.game-restart',stage).classList.add('hidden');
     const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);
     let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,cameraYaw=0,cameraPitch=.48,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0,draggingCamera=false,lastPointerX=0,lastPointerY=0,joystickX=0,joystickY=0,joystickPointerId=null,mobileSprintEnabled=false;
-    const keyControls={ArrowUp:'forward',KeyW:'forward',w:'forward',ArrowDown:'backward',KeyS:'backward',s:'backward',ArrowLeft:'left',KeyA:'left',a:'left',ArrowRight:'right',KeyD:'right',d:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
+    const keyControls={ArrowUp:'forward',KeyW:'forward',w:'forward',ArrowDown:'backward',KeyS:'backward',s:'backward',ArrowLeft:'right',KeyA:'right',a:'right',ArrowRight:'left',KeyD:'left',d:'left',ShiftLeft:'sprint',ShiftRight:'sprint'};
     const keyDown=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space'){if(!keys.jump&&y<=.001)verticalVelocity=7.2;keys.jump=true;e.preventDefault();return;}if(control){keys[control]=true;e.preventDefault();}};
     const keyUp=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space')keys.jump=false;if(control)keys[control]=false;};
     const clearControls=()=>{keys={};joystickX=0;joystickY=0;joystickPointerId=null;mobileSprintEnabled=false;const stick=stage.querySelector('.chase-joystick-stick');if(stick)stick.style.transform='translate(0px, 0px)';const runButton=stage.querySelector('.chase-run-toggle');if(runButton){runButton.setAttribute('aria-pressed','false');runButton.textContent='🏃 Бег: выкл';runButton.classList.remove('is-active');}};
@@ -3455,8 +3455,10 @@ function renderGames(win) {
         joystick?.addEventListener('pointerdown',e=>{e.preventDefault();joystickPointerId=e.pointerId;joystick.setPointerCapture?.(e.pointerId);updateJoystick(e);});
         joystick?.addEventListener('pointermove',e=>{if(joystickPointerId===e.pointerId){e.preventDefault();updateJoystick(e);}});
         ['pointerup','pointercancel','lostpointercapture'].forEach(type=>joystick?.addEventListener(type,endJoystick));
-        runButton?.addEventListener('click',()=>{mobileSprintEnabled=!mobileSprintEnabled;runButton.setAttribute('aria-pressed',String(mobileSprintEnabled));runButton.textContent=mobileSprintEnabled?'🏃 Бег: вкл':'🏃 Бег: выкл';runButton.classList.toggle('is-active',mobileSprintEnabled);});
-        jumpButton?.addEventListener('click',()=>{if(y<=.001)verticalVelocity=7.2;});
+        const toggleMobileSprint=()=>{mobileSprintEnabled=!mobileSprintEnabled;runButton?.setAttribute('aria-pressed',String(mobileSprintEnabled));if(runButton){runButton.textContent=mobileSprintEnabled?'🏃 Бег: вкл':'🏃 Бег: выкл';runButton.classList.toggle('is-active',mobileSprintEnabled);}};
+        // Pointer events allow the joystick, sprint and jump to be operated by separate fingers.
+        runButton?.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;toggleMobileSprint();});
+        jumpButton?.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;if(y<=.001)verticalVelocity=7.2;});
       }
       function animate(now=performance.now()){
         if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
@@ -3464,7 +3466,7 @@ function renderGames(win) {
         const keyboardForward=(keys.forward?1:0)-(keys.backward?1:0),keyboardSide=(keys.right?1:0)-(keys.left?1:0);
         const forward=roundOver?0:Math.max(-1,Math.min(1,keyboardForward-joystickY)),side=roundOver?0:Math.max(-1,Math.min(1,keyboardSide+joystickX));
         if(forward||side){const length=Math.hypot(forward,side)||1,run=touch?mobileSprintEnabled:Boolean(keys.sprint),speed=run?8.8:5.2,fx=forward/length,sx=side/length;
-          // Camera-relative axes: A is always left and D is always right.
+          // Camera-relative axes: A/Left and a leftward joystick tilt move right; D/Right and a rightward tilt move left.
           const forwardX=Math.sin(cameraYaw),forwardZ=Math.cos(cameraYaw),rightX=Math.cos(cameraYaw),rightZ=-Math.sin(cameraYaw);
           const dx=(forwardX*fx+rightX*sx)*speed*dt,dz=(forwardZ*fx+rightZ*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;
           rotation=Math.abs(forward)>.08?Math.atan2(forwardX*Math.sign(forward),forwardZ*Math.sign(forward)):cameraYaw;
@@ -3774,10 +3776,9 @@ document.addEventListener('click', event => {
   if (!event.target.closest('#startMenu') && !event.target.closest('#startButton')) closeStartMenu();
 });
 document.addEventListener('contextmenu', event => {
+  // Right-click must never open the app launcher. Leave the browser's own
+  // context menu available; individual apps may handle contextmenu locally.
   if ($('#desktop').classList.contains('hidden')) return;
-  if (event.target.closest('.window, .taskbar, .start-menu')) return;
-  event.preventDefault();
-  $('#startMenu').classList.remove('hidden','is-closing');
 });
 function tickClock() {
   $('#clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });

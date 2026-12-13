@@ -1876,3 +1876,7 @@ body{font-size:calc(14px * var(--ui-scale,1))}#desktop{font-size:calc(14px * var
   .chase-action-pad button{min-height:38px}
 }
 .games-window-body>.games-app>.games-home{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+
+/* v1.30.2 beta — multi-touch chase controls */
+.chase-mobile-control-dock,.chase-joystick,.chase-action-pad,.chase-action-pad button{touch-action:none; -webkit-user-select:none; user-select:none}
+.chase-action-pad button{ -webkit-tap-highlight-color:transparent}
