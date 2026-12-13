@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.29.7-beta-youtube-downloader-bridge-20261213-01';
+const FRONTEND_BUILD_ID = '1.30.1-beta-chase-mobile-controls-20261213-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3261,6 +3261,7 @@ async function refreshSiteAppsMenu(){try{
 
 function renderGames(win) {
   const body=$('.window-body',win);
+  body.classList.add('games-window-body');
   body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
     <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>Бот, онлайн или вдвоём</small></button><button class="game-card" data-game="chess"><span>♟</span><b>Шахматы</b><small>Бот, онлайн или вдвоём</small></button><button class="game-card" data-game="chase"><span>◇</span><b>Догонялки 3D</b><small>Онлайн-лобби · 2–8 игроков</small></button></div></div><div class="game-stage hidden"></div></section>`;
   const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
@@ -3342,14 +3343,19 @@ function renderGames(win) {
   }
   async function startChaseGame(roomId){
     const touch=isTouchGameDevice();
-    const controls=touch?`<div class="chase-touch-controls"><div class="chase-touch-pad"><button data-chase-dir="up" aria-label="Вперёд">↑</button><div><button data-chase-dir="left" aria-label="Влево">←</button><button data-chase-dir="down" aria-label="Назад">↓</button><button data-chase-dir="right" aria-label="Вправо">→</button></div></div><div class="chase-action-pad"><button class="chase-run" data-chase-action="run">Бег</button><button class="chase-jump" data-chase-action="jump">Прыжок</button></div></div>`:'';
-    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Кнопки движения · удерживай «Бег» для ускорения · «Прыжок» для прыжка.':'W/S — вперёд/назад · A — влево · D — вправо · Shift — бег · Пробел — прыжок.'} Зажми левую кнопку мыши и двигай мышь, чтобы повернуть камеру; на телефоне проведи пальцем по полю. A/D — влево/вправо относительно камеры.</p>`);
+    const controls=touch?`<div class="chase-mobile-control-dock" aria-label="Мобильное управление"><div class="chase-joystick" data-chase-joystick role="application" aria-label="Джойстик движения"><div class="chase-joystick-base"><span class="chase-joystick-stick"></span></div><span class="chase-joystick-caption">ДВИЖЕНИЕ</span></div><div class="chase-action-pad"><button type="button" class="chase-run-toggle" data-chase-action="run" aria-pressed="false">🏃 Бег: выкл</button><button type="button" class="chase-jump" data-chase-action="jump">⬆ Прыжок</button></div></div>`:'';
+    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Двигай джойстик · нажимай «Бег» для переключения ускорения · «Прыжок» для прыжка.':'W/S или ↑/↓ — вперёд/назад · A — влево · D — вправо · Shift — бег · Пробел — прыжок.'} Камеру можно поворачивать перетаскиванием по игровому полю. A/D двигают влево/вправо относительно камеры.</p>`);
+    $('.game-content',stage).classList.add('chase-game-content');
     $('.game-restart',stage).classList.add('hidden');
     const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);
-    let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,cameraYaw=0,cameraPitch=.48,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0,draggingCamera=false,lastPointerX=0,lastPointerY=0;
-    const keyDown=e=>{const code=e.code||'';if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(code)){if(code==='Space'&&!keys.Space&&y<=0.001)verticalVelocity=7.2;keys[code]=true;if(code==='KeyA')keys.KeyA=true;if(code==='KeyD')keys.KeyD=true;e.preventDefault();}};
-    const keyUp=e=>{delete keys[e.code];};
-    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);if(renderer){renderer.dispose();renderer.domElement.remove();}};
+    let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,cameraYaw=0,cameraPitch=.48,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0,draggingCamera=false,lastPointerX=0,lastPointerY=0,joystickX=0,joystickY=0,joystickPointerId=null,mobileSprintEnabled=false;
+    const keyControls={ArrowUp:'forward',KeyW:'forward',w:'forward',ArrowDown:'backward',KeyS:'backward',s:'backward',ArrowLeft:'left',KeyA:'left',a:'left',ArrowRight:'right',KeyD:'right',d:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
+    const keyDown=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space'){if(!keys.jump&&y<=.001)verticalVelocity=7.2;keys.jump=true;e.preventDefault();return;}if(control){keys[control]=true;e.preventDefault();}};
+    const keyUp=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space')keys.jump=false;if(control)keys[control]=false;};
+    const clearControls=()=>{keys={};joystickX=0;joystickY=0;joystickPointerId=null;mobileSprintEnabled=false;const stick=stage.querySelector('.chase-joystick-stick');if(stick)stick.style.transform='translate(0px, 0px)';const runButton=stage.querySelector('.chase-run-toggle');if(runButton){runButton.setAttribute('aria-pressed','false');runButton.textContent='🏃 Бег: выкл';runButton.classList.remove('is-active');}};
+    const onWindowBlur=()=>clearControls();
+    const onVisibilityChange=()=>{if(document.hidden)clearControls();};
+    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);window.removeEventListener('blur',onWindowBlur);document.removeEventListener('visibilitychange',onVisibilityChange);if(renderer){renderer.dispose();renderer.domElement.remove();}};
     gameCleanup=cleanup;
     async function leave(){cleanup();try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/leave`,{method:'POST'});}catch{}goHome();}
     $('.chase-leave',stage).addEventListener('click',leave);
@@ -3441,13 +3447,28 @@ function renderGames(win) {
       const cameraPointerMove=e=>{if(!draggingCamera)return;const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;lastPointerX=e.clientX;lastPointerY=e.clientY;cameraYaw-=dx*.006;cameraPitch=Math.max(.16,Math.min(1.05,cameraPitch+dy*.004));};
       const cameraPointerUp=()=>{draggingCamera=false;};
       canvas.addEventListener('pointerdown',cameraPointerDown);canvas.addEventListener('pointermove',cameraPointerMove);canvas.addEventListener('pointerup',cameraPointerUp);canvas.addEventListener('pointercancel',cameraPointerUp);canvas.addEventListener('lostpointercapture',cameraPointerUp);
-      document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);
-      stage.querySelectorAll('[data-chase-dir]').forEach(b=>{const d=b.dataset.chaseDir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);keys['touch-'+d]=true;});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys['touch-'+d]=false));});
-      stage.querySelectorAll('[data-chase-action]').forEach(b=>{const action=b.dataset.chaseAction;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);if(action==='run')keys['touch-run']=true;else if(y<=.001)verticalVelocity=7.2;});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{if(action==='run')keys['touch-run']=false;}));});
+      document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);window.addEventListener('blur',onWindowBlur);document.addEventListener('visibilitychange',onVisibilityChange);
+      if(touch){
+        const joystick=stage.querySelector('[data-chase-joystick]'),stick=stage.querySelector('.chase-joystick-stick'),runButton=stage.querySelector('.chase-run-toggle'),jumpButton=stage.querySelector('.chase-jump');
+        const updateJoystick=e=>{if(!joystick||e.pointerId!==joystickPointerId)return;const rect=joystick.getBoundingClientRect(),radius=Math.max(20,Math.min(rect.width,rect.height)*.37),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const distance=Math.hypot(dx,dy)||1;if(distance>radius){dx=dx/distance*radius;dy=dy/distance*radius;}joystickX=dx/radius;joystickY=dy/radius;if(Math.hypot(joystickX,joystickY)<.1){joystickX=0;joystickY=0;}if(stick)stick.style.transform=`translate(${dx}px, ${dy}px)`;};
+        const endJoystick=e=>{if(joystickPointerId===null||(e&&e.pointerId!==undefined&&e.pointerId!==joystickPointerId))return;joystickPointerId=null;joystickX=0;joystickY=0;if(stick)stick.style.transform='translate(0px, 0px)';};
+        joystick?.addEventListener('pointerdown',e=>{e.preventDefault();joystickPointerId=e.pointerId;joystick.setPointerCapture?.(e.pointerId);updateJoystick(e);});
+        joystick?.addEventListener('pointermove',e=>{if(joystickPointerId===e.pointerId){e.preventDefault();updateJoystick(e);}});
+        ['pointerup','pointercancel','lostpointercapture'].forEach(type=>joystick?.addEventListener(type,endJoystick));
+        runButton?.addEventListener('click',()=>{mobileSprintEnabled=!mobileSprintEnabled;runButton.setAttribute('aria-pressed',String(mobileSprintEnabled));runButton.textContent=mobileSprintEnabled?'🏃 Бег: вкл':'🏃 Бег: выкл';runButton.classList.toggle('is-active',mobileSprintEnabled);});
+        jumpButton?.addEventListener('click',()=>{if(y<=.001)verticalVelocity=7.2;});
+      }
       function animate(now=performance.now()){
         if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
-        const roundOver=stateEl.textContent.includes('Раунд завершён');const forward=roundOver?0:(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),moveRight=Boolean(keys.KeyD||keys.ArrowRight||keys['touch-right']),moveLeft=Boolean(keys.KeyA||keys.ArrowLeft||keys['touch-left']),side=roundOver?0:(moveRight?1:0)-(moveLeft?1:0);
-        if(forward||side){const length=Math.hypot(forward,side)||1,run=keys.ShiftLeft||keys.ShiftRight||keys['touch-run'],speed=run?8.8:5.2,fx=forward/length,sx=side/length;const dx=(Math.sin(cameraYaw)*fx+Math.cos(cameraYaw)*sx)*speed*dt,dz=(Math.cos(cameraYaw)*fx-Math.sin(cameraYaw)*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;rotation=Math.atan2(dx,dz);}
+        const roundOver=stateEl.textContent.includes('Раунд завершён');
+        const keyboardForward=(keys.forward?1:0)-(keys.backward?1:0),keyboardSide=(keys.right?1:0)-(keys.left?1:0);
+        const forward=roundOver?0:Math.max(-1,Math.min(1,keyboardForward-joystickY)),side=roundOver?0:Math.max(-1,Math.min(1,keyboardSide+joystickX));
+        if(forward||side){const length=Math.hypot(forward,side)||1,run=touch?mobileSprintEnabled:Boolean(keys.sprint),speed=run?8.8:5.2,fx=forward/length,sx=side/length;
+          // Camera-relative axes: A is always left and D is always right.
+          const forwardX=Math.sin(cameraYaw),forwardZ=Math.cos(cameraYaw),rightX=Math.cos(cameraYaw),rightZ=-Math.sin(cameraYaw);
+          const dx=(forwardX*fx+rightX*sx)*speed*dt,dz=(forwardZ*fx+rightZ*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;
+          rotation=Math.abs(forward)>.08?Math.atan2(forwardX*Math.sign(forward),forwardZ*Math.sign(forward)):cameraYaw;
+        }
         if(y>0||verticalVelocity>0){y+=verticalVelocity*dt;verticalVelocity-=19*dt;if(y<=0){y=0;verticalVelocity=0;}}
         const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.y=y;own.rotation=rotation;}
         for(const p of players){let m=meshes.get(p.id)||makePlayer(p.id);if(p.me){m.position.set(x,y,z);}else{const targetY=Number(p.y)||0;m.position.x+=(p.x-m.position.x)*Math.min(1,dt*12);m.position.z+=(p.z-m.position.z)*Math.min(1,dt*12);m.position.y+=(targetY-m.position.y)*Math.min(1,dt*12);}m.rotation.y=p.rotation||0;const body=m.children[0];body.material.color.setHex(p.tagged?0xd94e61:(p.me?0x5b67d8:0x36a68b));}
