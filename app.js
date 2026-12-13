@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.29.0-beta-build-20261213-01';
+const FRONTEND_BUILD_ID = '1.29.1-beta-build-20261213-02';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -153,7 +153,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { store: ['▦','Магазин приложений'], clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -666,7 +666,7 @@ async function refreshChats() {
 }
 
 function openWindow(type, data = {}) {
-  const selector = ['chat','people','clicker','music','photo','games','code','settings','notifications','appearance','about'].includes(type)
+  const selector = ['chat','people','clicker','music','photo','games','store','code','settings','notifications','appearance','about'].includes(type)
     ? `.window[data-type="${type}"]` : null;
   const existing = selector ? $(selector) : null;
   if (existing) {
@@ -682,7 +682,7 @@ function openWindow(type, data = {}) {
   }
 
   const titles = {
-    chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
+    store: 'Магазин приложений', chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
     music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
@@ -691,7 +691,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { clicker: '◉', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '◇', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { store: '▦', clicker: '◉', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '◇', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -719,6 +719,7 @@ function openWindow(type, data = {}) {
   if (type === 'code') renderCode(win);
   if (type === 'photo') renderPhotoEditor(win);
   if (type === 'games') renderGames(win);
+  if (type === 'store') renderAppStore(win);
   if (type === 'notifications') renderNotifications(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
@@ -2989,6 +2990,19 @@ function renderPhotoEditor(win) {
   win._cleanup=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};
 }
 
+function renderAppStore(win) {
+  const body=$('.window-body',win);
+  body.innerHTML=`<section class="app-store"><div class="utility-hero"><span class="utility-icon">▦</span><div><h2>Магазин приложений</h2><p>Приложения сообщества проходят автоматическую проверку и ручную модерацию.</p></div></div><div class="app-store-toolbar"><button class="primary" data-store-submit>＋ Предложить приложение · 500 монет</button><button class="secondary" data-store-refresh>Обновить</button></div><div class="app-store-list" data-store-list><p class="muted">Загрузка магазина…</p></div><section class="app-store-submit hidden" data-store-form><h3>Новое приложение</h3><p class="muted">Отправка стоит 500 монет. При отклонении ИИ или администратором комиссия возвращается.</p><label>Название<input maxlength="48" data-app-name placeholder="Например, заметки"></label><label>Описание<textarea maxlength="500" data-app-description placeholder="Что умеет приложение?" rows="3"></textarea></label><label>Условия работы и окружение<textarea maxlength="1200" data-app-environment rows="4" placeholder="Опиши браузерное окружение, нужные возможности, сценарии работы и какие данные приложение хранит. Укажи, если оно использует appDB."></textarea></label><label>HTML-код приложения<textarea maxlength="80000" data-app-html rows="12" spellcheck="false" placeholder="Вставь один HTML-файл. CSS и JavaScript должны быть встроены."></textarea></label><div class="app-store-actions"><button class="primary" data-app-send>Отправить на проверку</button><button class="secondary" data-app-cancel>Отмена</button></div><p class="muted">Среда запуска: изолированный iframe без доступа к сайту и интернету. Для сохранения данных используй window.appDB.get('ключ') и window.appDB.set('ключ', значение).</p></section><section class="app-store-mine"><h3>Мои заявки</h3><div data-store-mine><p class="muted">Загрузка…</p></div></section><section class="app-store-review hidden" data-store-review><h3>Заявки на модерацию</h3><div data-review-list></div></section></section>`;
+  const $s=sel=>$(sel,body); const form=$s('[data-store-form]');
+  async function load(){try{const d=await api('/api/app-store/apps');$s('[data-store-list]').replaceChildren();if(!d.apps.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет опубликованных приложений.';$s('[data-store-list]').append(p);}for(const app of d.apps){const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>launch(app.id,app.name));card.append(title,desc,dev,open);$s('[data-store-list]').append(card);}const mine=$s('[data-store-mine]');mine.replaceChildren();if(!d.mine.length){const p=document.createElement('p');p.className='muted';p.textContent='Заявок пока нет.';mine.append(p);}d.mine.forEach(item=>{const row=document.createElement('div');row.className='app-store-request';const status={reviewing:'Проверяется ИИ',pending_review:'Ожидает модерации',published:'Опубликовано',rejected:'Отклонено · монеты возвращены',review_failed:'Ошибка проверки · монеты возвращены'}[item.status]||item.status;row.textContent=`${item.name} — ${status}${item.review_note?' · '+item.review_note:''}`;mine.append(row);});if(d.isAdmin){$s('[data-store-review]').classList.remove('hidden');await loadReviews();}}catch(e){$s('[data-store-list]').textContent=e.message;}}
+  async function launch(id,name){try{const d=await api(`/api/app-store/apps/${encodeURIComponent(id)}/launch-token`,{method:'POST'});const frame=document.createElement('iframe');frame.className='app-store-frame';frame.setAttribute('sandbox','allow-scripts');frame.title=name;frame.src=apiUrl(d.url);const layer=document.createElement('div');layer.className='app-store-runner';const head=document.createElement('div');head.className='app-store-runner-head';const label=document.createElement('b');label.textContent=name;const close=document.createElement('button');close.textContent='Закрыть';close.addEventListener('click',()=>{window.removeEventListener('message',bridge);layer.remove();});head.append(label,close);layer.append(head,frame);body.append(layer);const bridge=async event=>{if(event.source!==frame.contentWindow||event.data?.type!=='app-db')return;const msg=event.data;let result=null;try{result=await api(`/api/app-store/apps/${encodeURIComponent(id)}/data`,{method:'POST',body:JSON.stringify({action:msg.action,key:msg.key,value:msg.value})});}catch(error){result={error:error.message};}frame.contentWindow?.postMessage({type:'app-db-result',id:msg.id,result:msg.action==='get'?result?.value??null:result},'*');};window.addEventListener('message',bridge);}catch(e){showToast(e.message,'error');}}
+  async function loadReviews(){try{const d=await api('/api/app-store/review');const list=$s('[data-review-list]');list.replaceChildren();if(!d.apps.length){list.textContent='Нет заявок.';return;}d.apps.forEach(app=>{const card=document.createElement('article');card.className='app-store-card';const h=document.createElement('h4');h.textContent=app.name+' · @'+app.developer;const desc=document.createElement('p');desc.textContent=app.description;const env=document.createElement('p');env.textContent='Окружение: '+app.environment;const review=document.createElement('pre');review.textContent=JSON.stringify(app.ai_review_json,null,2);const codeDetails=document.createElement('details');const codeSummary=document.createElement('summary');codeSummary.textContent='Посмотреть HTML-код';const code=document.createElement('pre');code.textContent=app.html_code||'';codeDetails.append(codeSummary,code);const approve=document.createElement('button');approve.className='primary';approve.textContent='Опубликовать';const reject=document.createElement('button');reject.className='secondary';reject.textContent='Отклонить и вернуть монеты';approve.addEventListener('click',()=>decide(app.id,'approve'));reject.addEventListener('click',()=>decide(app.id,'reject'));card.append(h,desc,env,review,codeDetails,approve,reject);list.append(card);});}catch(e){$s('[data-review-list]').textContent=e.message;}}
+  async function decide(id,decision){try{await api(`/api/app-store/review/${encodeURIComponent(id)}`,{method:'POST',body:JSON.stringify({decision})});showToast(decision==='approve'?'Приложение опубликовано.':'Заявка отклонена, комиссия возвращена.','success');await load();}catch(e){showToast(e.message,'error');}}
+  $s('[data-store-submit]').addEventListener('click',()=>form.classList.toggle('hidden'));$s('[data-store-refresh]').addEventListener('click',load);$s('[data-app-cancel]').addEventListener('click',()=>form.classList.add('hidden'));
+  $s('[data-app-send]').addEventListener('click',async()=>{const button=$s('[data-app-send]');button.disabled=true;button.textContent='ИИ проверяет приложение…';try{const result=await api('/api/app-store/submit',{method:'POST',body:JSON.stringify({name:$s('[data-app-name]').value,description:$s('[data-app-description]').value,environment:$s('[data-app-environment]').value,html:$s('[data-app-html]').value})});showToast(result.ok?'ИИ-проверка пройдена. Заявка отправлена администратору.':'ИИ отклонил приложение; монеты возвращены.',result.ok?'success':'warning');form.classList.add('hidden');await load();}catch(e){showToast(e.message,'error');}finally{button.disabled=false;button.textContent='Отправить на проверку';}});
+  win._cleanup=()=>{};load();
+}
+
 function renderGames(win) {
   const body=$('.window-body',win);
   body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
@@ -3143,7 +3157,7 @@ function renderGames(win) {
       }
       animate();
       let roundFinishedNotified=false;
-      async function refresh(){if(refreshInFlight||dead)return;refreshInFlight=true;try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const ranked=[...players].sort((a,b)=>(a.caught_count||0)-(b.caught_count||0)||(b.score||0)-(a.score||0));if(d.room.status==='finished'&&!roundFinishedNotified){roundFinishedNotified=true;const place=ranked.findIndex(p=>p.me)+1;const prize=place===1?30:place===2?18:Math.max(5,13-place);showToast(`Раунд завершён! Место: ${place}. +${prize} монет.`,'success');} const self=players.find(p=>p.me);if(self&&!hasInitialPosition){x=self.x;z=self.z;y=Number(self.y)||0;hasInitialPosition=true;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':d.room.status==='finished'?'Раунд завершён':(players.find(p=>p.tagged)?.username||'Игрок')+' водит · '+Math.floor((d.room.remainingSeconds||0)/60)+':'+String((d.room.remainingSeconds||0)%60).padStart(2,'0'));list.replaceChildren();ranked.forEach((p,index)=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=`${index+1}. `+(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · поймали: '+(p.caught_count||0);list.append(b);});}catch(e){stateEl.textContent=e.message;}finally{refreshInFlight=false;}}
+      async function refresh(){if(refreshInFlight||dead)return;refreshInFlight=true;try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const ranked=[...players].sort((a,b)=>(a.caught_count||0)-(b.caught_count||0)||(b.score||0)-(a.score||0));if(d.room.status==='finished'&&!roundFinishedNotified){roundFinishedNotified=true;const place=ranked.findIndex(p=>p.me)+1;const prize=place===1?6:place===2?4:Math.max(1,Math.floor((13-place)/5));showToast(`Раунд завершён! Место: ${place}. +${prize} монет.`,'success');} const self=players.find(p=>p.me);if(self&&!hasInitialPosition){x=self.x;z=self.z;y=Number(self.y)||0;hasInitialPosition=true;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':d.room.status==='finished'?'Раунд завершён':(players.find(p=>p.tagged)?.username||'Игрок')+' водит · '+Math.floor((d.room.remainingSeconds||0)/60)+':'+String((d.room.remainingSeconds||0)%60).padStart(2,'0'));list.replaceChildren();ranked.forEach((p,index)=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=`${index+1}. `+(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · поймали: '+(p.caught_count||0);list.append(b);});}catch(e){stateEl.textContent=e.message;}finally{refreshInFlight=false;}}
       poll=setInterval(refresh,350);
       moveTimer=setInterval(async()=>{if(dead||moveInFlight||!hasInitialPosition||stateEl.textContent.includes('Раунд завершён'))return;moveInFlight=true;try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/move`,{method:'POST',body:JSON.stringify({x,z,y,rotation})});}catch{}finally{moveInFlight=false;}},120);
       await refresh();
@@ -3222,7 +3236,7 @@ function renderGames(win) {
       function render(){
         const key=[game.board.join(''),game.status,game.turnUsername,game.winnerUsername,game.youAre].join('|');if(key===renderedKey)return;renderedKey=key;
         players.textContent=`X — @${game.playerX}${game.playerXIsAdmin?' ♛':''} · O — @${game.playerO}${game.playerOIsAdmin?' ♛':''} · Ты играешь за ${game.youAre}`;
-        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 20 монет.','success');}}
+        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 4 монеты.','success');}}
         else if(game.status==='draw')status.textContent='Ничья!';
         else status.textContent=game.turnUsername===currentUser?.username?`Твой ход (${game.youAre})`:`Ходит @${game.turnUsername}.`;
         hint.textContent=game.status==='active'?'Поле обновляется автоматически на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к списку игр.';
@@ -3243,7 +3257,7 @@ function renderGames(win) {
         const opponentIsBlack=game.youAre==='w',opponentName=opponentIsBlack?game.playerBlack:game.playerWhite,opponentAdmin=opponentIsBlack?game.playerBlackIsAdmin:game.playerWhiteIsAdmin,selfAdmin=opponentIsBlack?game.playerWhiteIsAdmin:game.playerBlackIsAdmin;
         opponentNameEl.textContent=`@${opponentName}${opponentAdmin?' ♛':''}`;opponentSideEl.textContent=`Соперник · ${opponentIsBlack?'чёрные':'белые'}`;opponentIcon.textContent=opponentIsBlack?'♚':'♔';
         selfNameEl.textContent=`@${currentUser?.username||'Ты'}${selfAdmin?' ♛':''}`;selfSideEl.textContent=`Ты · ${game.youAre==='w'?'белые':'чёрные'}`;selfIcon.textContent=game.youAre==='w'?'♔':'♚';
-        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 30 монет.','success');}}
+        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 6 монет.','success');}}
         else if(game.status==='draw')status.textContent=game.resultText||'Ничья!';
         else status.textContent=game.turnUsername===currentUser?.username?`Твой ход${game.check?' · Шах':''}`:`Ходит @${game.turnUsername}${game.check?' · Шах':''}.`;
         hint.textContent=game.status==='active'?'Ходы проверяются сервером и синхронизируются на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к играм.';
@@ -3386,7 +3400,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.29.0 beta — камера, раунды и игровые награды</span></div>
+        <div><strong>Версия</strong><span>v1.29.1 beta — магазин приложений и сниженные награды</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
