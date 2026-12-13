@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.29.1-beta-build-20261213-02';
+const FRONTEND_BUILD_ID = '1.29.2-beta-build-20261213-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -600,6 +600,7 @@ $('#authForm').addEventListener('submit', async event => {
     });
     currentUser = result.user;
     saveApiToken(result.token, $('#rememberMe').checked);
+    void refreshSiteAppsMenu();
     addLog('success', `${authMode === 'login' ? 'Вход' : 'Регистрация'}: ${currentUser.username}`);
     updateCurrentUserDisplay();
     await showDesktop();
@@ -666,6 +667,7 @@ async function refreshChats() {
 }
 
 function openWindow(type, data = {}) {
+  if(type==='siteApp'&&data.id){const existing=$$('.window[data-type="siteApp"]').find(item=>item.dataset.siteAppId===String(data.id));if(existing){focusWindow(existing);return existing;}}
   const selector = ['chat','people','clicker','music','photo','games','store','code','settings','notifications','appearance','about'].includes(type)
     ? `.window[data-type="${type}"]` : null;
   const existing = selector ? $(selector) : null;
@@ -682,16 +684,17 @@ function openWindow(type, data = {}) {
   }
 
   const titles = {
-    store: 'Магазин приложений', chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
+    store: 'Магазин приложений', siteApp: data.name || 'Приложение сайта', chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
     music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
     win.addEventListener('animationend', event => { if (event.target === win) win.classList.remove('is-entering'); }, { once: true });
   win.dataset.type = type;
-  if (data.id) win.dataset.chatId = data.id;
+  if (type==='chat' && data.id) win.dataset.chatId = data.id;
+  if (type==='siteApp' && data.id) win.dataset.siteAppId = String(data.id);
   win.style.zIndex = String(++zTop);
-  const icons = { store: '▦', clicker: '◉', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '◇', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { store: '▦', siteApp: '▣', clicker: '◉', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '◇', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -720,6 +723,7 @@ function openWindow(type, data = {}) {
   if (type === 'photo') renderPhotoEditor(win);
   if (type === 'games') renderGames(win);
   if (type === 'store') renderAppStore(win);
+  if (type === 'siteApp') renderSiteAppWindow(win,data);
   if (type === 'notifications') renderNotifications(win);
   if (type === 'appearance') renderAppearance(win);
   if (type === 'about') renderAbout(win);
@@ -2992,16 +2996,46 @@ function renderPhotoEditor(win) {
 
 function renderAppStore(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="app-store"><div class="utility-hero"><span class="utility-icon">▦</span><div><h2>Магазин приложений</h2><p>Приложения сообщества проходят автоматическую проверку и ручную модерацию.</p></div></div><div class="app-store-toolbar"><button class="primary" data-store-submit>＋ Предложить приложение · 500 монет</button><button class="secondary" data-store-refresh>Обновить</button></div><div class="app-store-list" data-store-list><p class="muted">Загрузка магазина…</p></div><section class="app-store-submit hidden" data-store-form><h3>Новое приложение</h3><p class="muted">Отправка стоит 500 монет. При отклонении ИИ или администратором комиссия возвращается.</p><label>Название<input maxlength="48" data-app-name placeholder="Например, заметки"></label><label>Описание<textarea maxlength="500" data-app-description placeholder="Что умеет приложение?" rows="3"></textarea></label><label>Условия работы и окружение<textarea maxlength="1200" data-app-environment rows="4" placeholder="Опиши браузерное окружение, нужные возможности, сценарии работы и какие данные приложение хранит. Укажи, если оно использует appDB."></textarea></label><label>HTML-код приложения<textarea maxlength="80000" data-app-html rows="12" spellcheck="false" placeholder="Вставь один HTML-файл. CSS и JavaScript должны быть встроены."></textarea></label><div class="app-store-actions"><button class="primary" data-app-send>Отправить на проверку</button><button class="secondary" data-app-cancel>Отмена</button></div><p class="muted">Среда запуска: изолированный iframe без доступа к сайту и интернету. Для сохранения данных используй window.appDB.get('ключ') и window.appDB.set('ключ', значение).</p></section><section class="app-store-mine"><h3>Мои заявки</h3><div data-store-mine><p class="muted">Загрузка…</p></div></section><section class="app-store-review hidden" data-store-review><h3>Заявки на модерацию</h3><div data-review-list></div></section></section>`;
+  body.innerHTML=`<section class="app-store"><div class="utility-hero"><span class="utility-icon">▦</span><div><h2>Магазин приложений</h2><p>Публикуй приложения в магазине сообщества или предлагай проверенные приложения для встроенного меню сайта.</p></div></div><div class="app-store-toolbar"><button class="primary" data-store-submit>＋ Предложить приложение</button><button class="secondary" data-store-refresh>Обновить</button></div><h3>Приложения сайта</h3><div class="app-store-list" data-site-app-list><p class="muted">Загрузка…</p></div><h3>Магазин сообщества</h3><div class="app-store-list" data-store-list><p class="muted">Загрузка магазина…</p></div><section class="app-store-submit hidden" data-store-form><h3>Новое приложение</h3><p class="muted">Выбери место публикации. Списание происходит только после успешной статической и ИИ-проверки. При отказе администратора удержанная комиссия возвращается.</p><label>Способ публикации<select data-app-target><option value="store">В магазин приложений · 100 монет</option><option value="site">Встроить в сайт · 1000 монет</option></select></label><p class="app-store-fee" data-app-fee>После успешных проверок: 100 монет.</p><label>Название<input maxlength="48" data-app-name placeholder="Например, заметки"></label><label>Описание<textarea maxlength="500" data-app-description placeholder="Что умеет приложение?" rows="3"></textarea></label><label>Условия работы и окружение<textarea maxlength="1200" data-app-environment rows="4" placeholder="Опиши браузерное окружение, нужные возможности, сценарии работы и какие данные приложение хранит. Укажи, если оно использует appDB."></textarea></label><label>HTML-код приложения<textarea maxlength="80000" data-app-html rows="12" spellcheck="false" placeholder="Вставь один HTML-файл. CSS и JavaScript должны быть встроены."></textarea></label><div class="app-store-actions"><button class="primary" data-app-send>Проверить и отправить</button><button class="secondary" data-app-cancel>Отмена</button></div><p class="muted">Среда запуска: изолированный iframe без доступа к сайту и интернету. Для сохранения данных используй window.appDB.get('ключ') и window.appDB.set('ключ', значение).</p></section><section class="app-store-mine"><h3>Мои заявки</h3><div data-store-mine><p class="muted">Загрузка…</p></div></section><section class="app-store-review hidden" data-store-review><h3>Заявки на модерацию</h3><div data-review-list></div></section></section>`;
   const $s=sel=>$(sel,body); const form=$s('[data-store-form]');
-  async function load(){try{const d=await api('/api/app-store/apps');$s('[data-store-list]').replaceChildren();if(!d.apps.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет опубликованных приложений.';$s('[data-store-list]').append(p);}for(const app of d.apps){const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>launch(app.id,app.name));card.append(title,desc,dev,open);$s('[data-store-list]').append(card);}const mine=$s('[data-store-mine]');mine.replaceChildren();if(!d.mine.length){const p=document.createElement('p');p.className='muted';p.textContent='Заявок пока нет.';mine.append(p);}d.mine.forEach(item=>{const row=document.createElement('div');row.className='app-store-request';const status={reviewing:'Проверяется ИИ',pending_review:'Ожидает модерации',published:'Опубликовано',rejected:'Отклонено · монеты возвращены',review_failed:'Ошибка проверки · монеты возвращены'}[item.status]||item.status;row.textContent=`${item.name} — ${status}${item.review_note?' · '+item.review_note:''}`;mine.append(row);});if(d.isAdmin){$s('[data-store-review]').classList.remove('hidden');await loadReviews();}}catch(e){$s('[data-store-list]').textContent=e.message;}}
+  function renderSiteMenu(siteApps){
+    const menu=$('#siteAppsMenu'); if(!menu)return;
+    menu.replaceChildren();
+    if(!siteApps?.length){menu.classList.add('hidden');return;}
+    menu.classList.remove('hidden');
+    const divider=document.createElement('div');divider.className='menu-divider';
+    const label=document.createElement('div');label.className='site-apps-menu-label';label.textContent='Приложения сайта';menu.append(divider,label);
+    siteApps.forEach(item=>{const button=document.createElement('button');button.type='button';button.className='site-app-menu-item';const icon=document.createElement('span');icon.textContent='▣';const name=document.createElement('span');name.textContent=item.name;button.append(icon,name);button.addEventListener('click',()=>{openWindow('siteApp',{id:item.id,name:item.name});closeStartMenu();});menu.append(button);});
+  }
+  async function load(){try{
+    const d=await api('/api/app-store/apps');
+    const siteList=$s('[data-site-app-list]');siteList.replaceChildren();
+    if(!d.siteApps?.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет приложений, встроенных в сайт.';siteList.append(p);}
+    (d.siteApps||[]).forEach(app=>{const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>openWindow('siteApp',{id:app.id,name:app.name}));card.append(title,desc,dev,open);siteList.append(card);});
+    renderSiteMenu(d.siteApps||[]);
+    $s('[data-store-list]').replaceChildren();if(!d.apps.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет опубликованных приложений.';$s('[data-store-list]').append(p);}for(const app of d.apps){const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>launch(app.id,app.name));card.append(title,desc,dev,open);$s('[data-store-list]').append(card);}
+    const mine=$s('[data-store-mine]');mine.replaceChildren();if(!d.mine.length){const p=document.createElement('p');p.className='muted';p.textContent='Заявок пока нет.';mine.append(p);}
+    d.mine.forEach(item=>{const row=document.createElement('div');row.className='app-store-request';const target=item.publication_type==='site'?'на сайт':'в магазин';const status={reviewing:'Проверяется ИИ',pending_review:'Ожидает модерации магазина',pending_site_review:'Ожидает модерации сайта',payment_required:'Проверка пройдена · требуется оплата',published:'Опубликовано в магазине',site_published:'Добавлено на сайт',rejected:'Отклонено',review_failed:'Ошибка проверки'}[item.status]||item.status;const info=document.createElement('span');info.textContent=`${item.name} — ${target}: ${status}${item.review_note?' · '+item.review_note:''}`;row.append(info);if(item.status==='payment_required'){const pay=document.createElement('button');pay.className='primary';pay.textContent=`Оплатить ${item.fee_amount|| (item.publication_type==='site'?1000:100)} монет`;pay.addEventListener('click',async()=>{pay.disabled=true;try{await api(`/api/app-store/${encodeURIComponent(item.id)}/pay`,{method:'POST'});showToast('Оплата прошла. Заявка отправлена на модерацию.','success');await load();}catch(e){showToast(e.message,'error');pay.disabled=false;}});row.append(pay);}mine.append(row);});
+    if(d.isAdmin){$s('[data-store-review]').classList.remove('hidden');await loadReviews();}
+  }catch(e){$s('[data-store-list]').textContent=e.message;}}
   async function launch(id,name){try{const d=await api(`/api/app-store/apps/${encodeURIComponent(id)}/launch-token`,{method:'POST'});const frame=document.createElement('iframe');frame.className='app-store-frame';frame.setAttribute('sandbox','allow-scripts');frame.title=name;frame.src=apiUrl(d.url);const layer=document.createElement('div');layer.className='app-store-runner';const head=document.createElement('div');head.className='app-store-runner-head';const label=document.createElement('b');label.textContent=name;const close=document.createElement('button');close.textContent='Закрыть';close.addEventListener('click',()=>{window.removeEventListener('message',bridge);layer.remove();});head.append(label,close);layer.append(head,frame);body.append(layer);const bridge=async event=>{if(event.source!==frame.contentWindow||event.data?.type!=='app-db')return;const msg=event.data;let result=null;try{result=await api(`/api/app-store/apps/${encodeURIComponent(id)}/data`,{method:'POST',body:JSON.stringify({action:msg.action,key:msg.key,value:msg.value})});}catch(error){result={error:error.message};}frame.contentWindow?.postMessage({type:'app-db-result',id:msg.id,result:msg.action==='get'?result?.value??null:result},'*');};window.addEventListener('message',bridge);}catch(e){showToast(e.message,'error');}}
-  async function loadReviews(){try{const d=await api('/api/app-store/review');const list=$s('[data-review-list]');list.replaceChildren();if(!d.apps.length){list.textContent='Нет заявок.';return;}d.apps.forEach(app=>{const card=document.createElement('article');card.className='app-store-card';const h=document.createElement('h4');h.textContent=app.name+' · @'+app.developer;const desc=document.createElement('p');desc.textContent=app.description;const env=document.createElement('p');env.textContent='Окружение: '+app.environment;const review=document.createElement('pre');review.textContent=JSON.stringify(app.ai_review_json,null,2);const codeDetails=document.createElement('details');const codeSummary=document.createElement('summary');codeSummary.textContent='Посмотреть HTML-код';const code=document.createElement('pre');code.textContent=app.html_code||'';codeDetails.append(codeSummary,code);const approve=document.createElement('button');approve.className='primary';approve.textContent='Опубликовать';const reject=document.createElement('button');reject.className='secondary';reject.textContent='Отклонить и вернуть монеты';approve.addEventListener('click',()=>decide(app.id,'approve'));reject.addEventListener('click',()=>decide(app.id,'reject'));card.append(h,desc,env,review,codeDetails,approve,reject);list.append(card);});}catch(e){$s('[data-review-list]').textContent=e.message;}}
-  async function decide(id,decision){try{await api(`/api/app-store/review/${encodeURIComponent(id)}`,{method:'POST',body:JSON.stringify({decision})});showToast(decision==='approve'?'Приложение опубликовано.':'Заявка отклонена, комиссия возвращена.','success');await load();}catch(e){showToast(e.message,'error');}}
+  async function loadReviews(){try{const d=await api('/api/app-store/review');const list=$s('[data-review-list]');list.replaceChildren();if(!d.apps.length){list.textContent='Нет заявок.';return;}d.apps.forEach(app=>{const card=document.createElement('article');card.className='app-store-card';const isSite=app.publication_type==='site';const h=document.createElement('h4');h.textContent=app.name+' · @'+app.developer;const target=document.createElement('p');target.textContent=`Запрошено: ${isSite?'добавление на сайт':'публикация в магазине'} · ${app.fee_amount} монет`;const desc=document.createElement('p');desc.textContent=app.description;const env=document.createElement('p');env.textContent='Окружение: '+app.environment;const review=document.createElement('pre');review.textContent=JSON.stringify(app.ai_review_json,null,2);const codeDetails=document.createElement('details');const codeSummary=document.createElement('summary');codeSummary.textContent='Посмотреть HTML-код';const code=document.createElement('pre');code.textContent=app.html_code||'';codeDetails.append(codeSummary,code);const approve=document.createElement('button');approve.className='primary';approve.textContent=isSite?'Добавить на сайт':'Опубликовать в магазине';const reject=document.createElement('button');reject.className='secondary';reject.textContent='Отклонить и вернуть монеты';approve.addEventListener('click',()=>decide(app.id,'approve'));reject.addEventListener('click',()=>decide(app.id,'reject'));card.append(h,target,desc,env,review,codeDetails,approve,reject);list.append(card);});}catch(e){$s('[data-review-list]').textContent=e.message;}}
+  async function decide(id,decision){try{const result=await api(`/api/app-store/review/${encodeURIComponent(id)}`,{method:'POST',body:JSON.stringify({decision})});showToast(decision==='approve'?(result.status==='site_published'?'Приложение добавлено на сайт.':'Приложение опубликовано в магазине.'):'Заявка отклонена, комиссия возвращена.','success');await load();}catch(e){showToast(e.message,'error');}}
+  $s('[data-app-target]').addEventListener('change',()=>{$s('[data-app-fee]').textContent=$s('[data-app-target]').value==='site'?'После успешных проверок: 1000 монет.':'После успешных проверок: 100 монет.';});
   $s('[data-store-submit]').addEventListener('click',()=>form.classList.toggle('hidden'));$s('[data-store-refresh]').addEventListener('click',load);$s('[data-app-cancel]').addEventListener('click',()=>form.classList.add('hidden'));
-  $s('[data-app-send]').addEventListener('click',async()=>{const button=$s('[data-app-send]');button.disabled=true;button.textContent='ИИ проверяет приложение…';try{const result=await api('/api/app-store/submit',{method:'POST',body:JSON.stringify({name:$s('[data-app-name]').value,description:$s('[data-app-description]').value,environment:$s('[data-app-environment]').value,html:$s('[data-app-html]').value})});showToast(result.ok?'ИИ-проверка пройдена. Заявка отправлена администратору.':'ИИ отклонил приложение; монеты возвращены.',result.ok?'success':'warning');form.classList.add('hidden');await load();}catch(e){showToast(e.message,'error');}finally{button.disabled=false;button.textContent='Отправить на проверку';}});
+  $s('[data-app-send]').addEventListener('click',async()=>{const button=$s('[data-app-send]');button.disabled=true;button.textContent='Проверяю приложение…';try{const result=await api('/api/app-store/submit',{method:'POST',body:JSON.stringify({name:$s('[data-app-name]').value,description:$s('[data-app-description]').value,environment:$s('[data-app-environment]').value,html:$s('[data-app-html]').value,publicationType:$s('[data-app-target]').value})});if(!result.ok)showToast('Приложение не прошло проверки. Монеты не списывались.', 'warning');else if(result.paymentRequired)showToast('Проверка пройдена, но для отправки не хватило монет. Оплати заявку в списке ниже.','warning');else showToast(`Проверка пройдена. Списано ${result.fee||0} монет; заявка отправлена на модерацию.`,'success');form.classList.add('hidden');await load();}catch(e){showToast(e.message,'error');}finally{button.disabled=false;button.textContent='Проверить и отправить';}});
   win._cleanup=()=>{};load();
 }
+
+async function renderSiteAppWindow(win,data){
+  const body=$('.window-body',win);body.style.padding='0';body.style.overflow='hidden';
+  const frame=document.createElement('iframe');frame.className='app-store-frame';frame.setAttribute('sandbox','allow-scripts');frame.title=data.name||'Приложение сайта';frame.style.height='100%';body.append(frame);
+  const bridge=async event=>{if(event.source!==frame.contentWindow||event.data?.type!=='app-db')return;const msg=event.data;let result=null;try{result=await api(`/api/app-store/apps/${encodeURIComponent(data.id)}/data`,{method:'POST',body:JSON.stringify({action:msg.action,key:msg.key,value:msg.value})});}catch(error){result={error:error.message};}frame.contentWindow?.postMessage({type:'app-db-result',id:msg.id,result:msg.action==='get'?result?.value??null:result},'*');};
+  window.addEventListener('message',bridge);win._cleanup=()=>window.removeEventListener('message',bridge);
+  try{const token=await api(`/api/app-store/apps/${encodeURIComponent(data.id)}/launch-token`,{method:'POST'});if(!win.isConnected)return;frame.src=apiUrl(token.url);}catch(error){body.textContent=error.message;}
+}
+
+async function refreshSiteAppsMenu(){try{const data=await api('/api/app-store/apps');const menu=document.querySelector('#siteAppsMenu');if(!menu)return;menu.replaceChildren();if(!data.siteApps?.length){menu.classList.add('hidden');return;}menu.classList.remove('hidden');const divider=document.createElement('div');divider.className='menu-divider';const label=document.createElement('div');label.className='site-apps-menu-label';label.textContent='Приложения сайта';menu.append(divider,label);data.siteApps.forEach(item=>{const button=document.createElement('button');button.type='button';button.className='site-app-menu-item';const icon=document.createElement('span');icon.textContent='▣';const name=document.createElement('span');name.textContent=item.name;button.append(icon,name);button.addEventListener('click',()=>{openWindow('siteApp',{id:item.id,name:item.name});closeStartMenu();});menu.append(button);});}catch{}}
 
 function renderGames(win) {
   const body=$('.window-body',win);
@@ -3400,7 +3434,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.29.1 beta — магазин приложений и сниженные награды</span></div>
+        <div><strong>Версия</strong><span>v1.29.2 beta — тарифы магазина и приложения сайта</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
@@ -3451,6 +3485,7 @@ setInterval(tickClock, 15000);
   try {
     const result = await api('/api/me', {}, { silent: true });
     currentUser = result.user;
+    void refreshSiteAppsMenu();
     addLog('success', `Восстановлена сессия: ${currentUser.username}`);
     updateCurrentUserDisplay();
     await showDesktop();
