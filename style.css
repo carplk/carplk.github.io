@@ -1765,3 +1765,6 @@ body{font-size:calc(14px * var(--ui-scale,1))}#desktop{font-size:calc(14px * var
 /* v1.28.9 — expanded 3D chase controls */
 .chase-touch-controls{display:flex;align-items:center;justify-content:center;gap:clamp(18px,7vw,52px);flex-wrap:wrap;margin:12px auto 4px;touch-action:none}.chase-touch-pad{margin:0}.chase-action-pad{display:flex;gap:9px;align-items:center}.chase-action-pad button{min-width:82px;height:46px;padding:0 13px;border:1px solid var(--md-outline);border-radius:14px;background:var(--md-surface-3);color:var(--md-on-surface);font-weight:650;touch-action:none;user-select:none;-webkit-user-select:none}.chase-action-pad button:active,.chase-touch-pad button:active{background:var(--md-primary-container);color:var(--md-on-primary-container);transform:scale(.96)}.chase-run{border-color:var(--md-primary)!important}.chase-jump{border-color:var(--md-tertiary,#789)!important}
 @media(max-width:480px){.chase-touch-controls{gap:14px}.chase-touch-pad button{width:48px;height:46px}.chase-action-pad{gap:6px}.chase-action-pad button{min-width:74px;padding:0 9px;font-size:13px}}
+
+/* v1.29.0 chase camera and round settings */
+.chase-canvas{cursor:grab;touch-action:none}.chase-canvas:active{cursor:grabbing}.chase-lobby-top label{min-width:130px}
