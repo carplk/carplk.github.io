@@ -1813,14 +1813,12 @@ function renderPeople(win) {
     <div class="people-shell">
       <nav class="people-tabs" aria-label="Разделы мессенджера">
         <button class="people-tab active" type="button" data-people-tab="chats">💬 <span>Чаты</span></button>
-        <button class="people-tab" type="button" data-people-tab="groups">👥 <span>Группы</span></button>
-        <button class="people-tab" type="button" data-people-tab="channels">📢 <span>Каналы</span></button>
         <button class="people-tab" type="button" data-people-tab="requests">✉ <span>Запросы</span></button>
         <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
       </nav>
       <div class="people-layout">
         <aside class="people-sidebar">
-          <div class="people-sidebar-head"><div><h2>Чаты</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div>
+          <div class="people-sidebar-head"><div><h2>Чаты</h2><p>Личные сообщения, группы и каналы</p></div><div class="people-sidebar-tools"><button class="secondary room-directory-open" type="button" title="Найти или создать группу/канал">＋ Сообщества</button><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div></div>
           <label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи юзернейм…" maxlength="24" autocomplete="off"></label>
           <div class="people-search-results"></div>
           <div class="people-divider"></div>
@@ -1875,9 +1873,10 @@ function renderPeople(win) {
 
   async function drawConversations() {
     try {
-      const [data, favoritesStatus] = await Promise.all([
+      const [data, favoritesStatus, roomData] = await Promise.all([
         api('/api/people/conversations'),
-        api('/api/saved-messages/status')
+        api('/api/saved-messages/status'),
+        api('/api/rooms').catch(() => ({rooms:[]}))
       ]);
       conversations.replaceChildren();
       const favoritesButton = document.createElement('button');
@@ -1919,6 +1918,21 @@ function renderPeople(win) {
         button.addEventListener('click', () => openPeer(item.username));
         conversations.append(button);
       }
+      const joinedRooms=(roomData.rooms||[]).filter(room=>room.joined);
+      const roomSection=document.createElement('div');roomSection.className='people-room-list-section';
+      const roomHead=document.createElement('div');roomHead.className='people-room-list-head';
+      const roomTitle=document.createElement('strong');roomTitle.textContent='Группы и каналы';
+      const browse=document.createElement('button');browse.type='button';browse.className='people-inline-action';browse.textContent='Найти';browse.addEventListener('click',openRooms);
+      roomHead.append(roomTitle,browse);roomSection.append(roomHead);
+      if(!joinedRooms.length){const empty=document.createElement('small');empty.className='muted people-room-empty';empty.textContent='Пока нет вступлений';roomSection.append(empty);}
+      joinedRooms.forEach(room=>{
+        const button=document.createElement('button');button.type='button';button.className='people-contact people-room-contact';
+        const avatar=document.createElement('span');avatar.className='people-avatar';avatar.textContent=room.room_type==='channel'?'📢':'👥';
+        const copy=document.createElement('span');const title=document.createElement('b');title.textContent=room.name;
+        const preview=document.createElement('small');preview.textContent=`@${room.room_username||'room'} · ${room.members||0} участников`;copy.append(title,preview);button.append(avatar,copy);
+        button.addEventListener('click',()=>openRoom(room.id,room.room_type));roomSection.append(button);
+      });
+      conversations.append(roomSection);
     } catch (error) {
       conversations.textContent = error.message;
     }
@@ -2015,7 +2029,7 @@ function renderPeople(win) {
     if (existing) return existing;
     const own = Number(gift.sender_id) === Number(currentUser?.id);
     const catalog = {
-      rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🔑','API-подарок']
+      rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],cookie:['🍪','Печенье'],pizza:['🍕','Пицца'],icecream:['🍦','Мороженое'],watermelon:['🍉','Арбуз'],pumpkin:['🎃','Тыква'],snowflake:['❄️','Снежинка'],snowman:['⛄','Снеговик'],giftbox:['🎁','Коробка'],medal:['🏅','Медаль'],music:['🎵','Нота'],headphones:['🎧','Наушники'],gamepad:['🎮','Геймпад'],camera:['📷','Камера'],book:['📚','Книги'],key:['🗝️','Ключ'],sakura:['🌸','Сакура'],sunflower:['🌻','Подсолнух'],butterfly:['🦋','Бабочка'],bear:['🐻','Медведь'],panda:['🐼','Панда'],car:['🚗','Автомобиль'],plane:['✈️','Самолёт'],train:['🚄','Поезд'],api:['🔑','API-подарок']
     };
     const [icon, title] = catalog[gift.gift_type] || ['🎁', 'Подарок'];
     const row = document.createElement('article');
@@ -2113,7 +2127,7 @@ function renderPeople(win) {
     } finally { loadingMessages = false; }
   }
 
-  const giftCatalog=[['rose','🌹','Роза',10],['star','⭐','Звезда',15],['teddy','🧸','Мишка',80],['crown','👑','Корона',350],['tulip','🌷','Тюльпан',12],['bouquet','💐','Букет',90],['heart','💝','Сердце',45],['cake','🎂','Торт',55],['cupcake','🧁','Кекс',30],['diamond','💎','Алмаз',500],['rocket','🚀','Ракета',180],['trophy','🏆','Кубок',250],['crystal','🔮','Кристалл',420],['duck','🦆','Утка',1000000],['dog','🐶','Щенок',120],['cat','🐱','Котик',100],['coffee','☕','Кофе',8],['fire','🔥','Огонь',35],['clover','🍀','Клевер',22],['balloon','🎈','Шарик',18],['moon','🌙','Луна',650],['planet','🪐','Планета',900],['ring','💍','Кольцо',1200],['gem','🪷','Самоцвет',750],['pearl','🦪','Жемчужина',300],['phoenix','🪽','Феникс',2500],['unicorn','🦄','Единорог',1800],['dragon','🐉','Дракон',5000],['coral','🪸','Коралл',140],['lavender','🪻','Лаванда',65],['owl','🦉','Сова',220],['fox','🦊','Лиса',160],['koala','🐨','Коала',280],['whale','🐳','Кит',600],['satellite','🛰️','Спутник',1500],['castle','🏰','Замок',3200],['treasure','🧰','Сокровище',7500]];
+  const giftCatalog=[['rose','🌹','Роза',10],['star','⭐','Звезда',15],['teddy','🧸','Мишка',80],['crown','👑','Корона',350],['tulip','🌷','Тюльпан',12],['bouquet','💐','Букет',90],['heart','💝','Сердце',45],['cake','🎂','Торт',55],['cupcake','🧁','Кекс',30],['diamond','💎','Алмаз',500],['rocket','🚀','Ракета',180],['trophy','🏆','Кубок',250],['crystal','🔮','Кристалл',420],['duck','🦆','Утка',1000000],['dog','🐶','Щенок',120],['cat','🐱','Котик',100],['coffee','☕','Кофе',8],['fire','🔥','Огонь',35],['clover','🍀','Клевер',22],['balloon','🎈','Шарик',18],['moon','🌙','Луна',650],['planet','🪐','Планета',900],['ring','💍','Кольцо',1200],['gem','🪷','Самоцвет',750],['pearl','🦪','Жемчужина',300],['phoenix','🪽','Феникс',2500],['unicorn','🦄','Единорог',1800],['dragon','🐉','Дракон',5000],['coral','🪸','Коралл',140],['lavender','🪻','Лаванда',65],['owl','🦉','Сова',220],['fox','🦊','Лиса',160],['koala','🐨','Коала',280],['whale','🐳','Кит',600],['satellite','🛰️','Спутник',1500],['castle','🏰','Замок',3200],['treasure','🧰','Сокровище',7500],['cookie','🍪','Печенье',25],['pizza','🍕','Пицца',75],['icecream','🍦','Мороженое',40],['watermelon','🍉','Арбуз',55],['pumpkin','🎃','Тыква',85],['snowflake','❄️','Снежинка',35],['snowman','⛄','Снеговик',130],['giftbox','🎁','Коробка',200],['medal','🏅','Медаль',280],['music','🎵','Нота',45],['headphones','🎧','Наушники',420],['gamepad','🎮','Геймпад',650],['camera','📷','Камера',480],['book','📚','Книги',160],['key','🗝️','Ключ',300],['sakura','🌸','Сакура',90],['sunflower','🌻','Подсолнух',70],['butterfly','🦋','Бабочка',110],['bear','🐻','Медведь',450],['panda','🐼','Панда',390],['car','🚗','Автомобиль',1200],['plane','✈️','Самолёт',1500],['train','🚄','Поезд',1000]];
   const giftPrices = Object.fromEntries(giftCatalog.map(([id,icon,name,price]) => [id, price]));
   function decorateGift(element, type) {
     element.dataset.giftType = type;
@@ -2248,7 +2262,7 @@ function renderPeople(win) {
               <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
               <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
             </div>
-          </div><section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">Сведения об API-подключении доступны только получателю.</p></section>`;
+          </div><section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],cookie:['🍪','Печенье'],pizza:['🍕','Пицца'],icecream:['🍦','Мороженое'],watermelon:['🍉','Арбуз'],pumpkin:['🎃','Тыква'],snowflake:['❄️','Снежинка'],snowman:['⛄','Снеговик'],giftbox:['🎁','Коробка'],medal:['🏅','Медаль'],music:['🎵','Нота'],headphones:['🎧','Наушники'],gamepad:['🎮','Геймпад'],camera:['📷','Камера'],book:['📚','Книги'],key:['🗝️','Ключ'],sakura:['🌸','Сакура'],sunflower:['🌻','Подсолнух'],butterfly:['🦋','Бабочка'],bear:['🐻','Медведь'],panda:['🐼','Панда'],car:['🚗','Автомобиль'],plane:['✈️','Самолёт'],train:['🚄','Поезд'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div></div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">Сведения об API-подключении доступны только получателю.</p></section>`;
         chatPane.replaceChildren(panel);
         $('.public-profile-back', panel).addEventListener('click', () => openPeer(username));
       } catch (error) { showToast(error.message, 'error'); }
@@ -2387,7 +2401,7 @@ function renderPeople(win) {
           <button class="primary profile-save" type="button">Сохранить профиль</button>
           <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер. Продажа юзернеймов происходит только за внутренние монеты; логин аккаунта не продаётся и не меняется.</div>
           <section class="username-market-section"><h3>Маркет юзернеймов</h3><div class="username-market-list"><p class="muted">Загружаю объявления…</p></div></section>
-          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500}[g.gift_type]||0)*.9*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
+          <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],cookie:['🍪','Печенье'],pizza:['🍕','Пицца'],icecream:['🍦','Мороженое'],watermelon:['🍉','Арбуз'],pumpkin:['🎃','Тыква'],snowflake:['❄️','Снежинка'],snowman:['⛄','Снеговик'],giftbox:['🎁','Коробка'],medal:['🏅','Медаль'],music:['🎵','Нота'],headphones:['🎧','Наушники'],gamepad:['🎮','Геймпад'],camera:['📷','Камера'],book:['📚','Книги'],key:['🗝️','Ключ'],sakura:['🌸','Сакура'],sunflower:['🌻','Подсолнух'],butterfly:['🦋','Бабочка'],bear:['🐻','Медведь'],panda:['🐼','Панда'],car:['🚗','Автомобиль'],plane:['✈️','Самолёт'],train:['🚄','Поезд'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500,cookie:25,pizza:75,icecream:40,watermelon:55,pumpkin:85,snowflake:35,snowman:130,giftbox:200,medal:280,music:45,headphones:420,gamepad:650,camera:480,book:160,key:300,sakura:90,sunflower:70,butterfly:110,bear:450,panda:390,car:1200,plane:1500,train:1000,}[g.gift_type]||0)*.9*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
           ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
         </section>`;
       $$('[data-profile-section]',chatPane).forEach(btn=>btn.addEventListener('click',()=>{const section=btn.dataset.profileSection;if(section==='gifts')openGifts();else if(section==='privacy')openPrivacy();else openProfile();}));
@@ -2563,14 +2577,58 @@ function renderPeople(win) {
     $('.privacy-save',chatPane).addEventListener('click',async()=>{try{await api('/api/privacy',{method:'PUT',body:JSON.stringify({dmMode:select.value})});showToast('Настройки приватности сохранены.','success');}catch(e){showToast(e.message,'error');}});
   }
 
-  async function openRooms(type) {
-    stop(); peer=null; setTab(type==='group'?'groups':'channels');
-    const title=type==='group'?'Группы':'Каналы';
-    chatPane.innerHTML=`<section class="messenger-gifts"><div class="people-sidebar-head"><div><h2>${title}</h2><p>${type==='group'?'Общие чаты участников':'Публикации от владельцев и администраторов'}</p></div><button class="primary room-create" type="button">＋ Создать</button></div><div class="room-create-form hidden"><input class="room-name" maxlength="48" placeholder="Название"><input class="room-description" maxlength="240" placeholder="Описание (необязательно)"><button class="primary room-create-submit" type="button">Создать</button></div><div class="room-list"><p class="muted">Загружаю…</p></div></section>`;
+  async function openRooms() {
+    stop(); peer=null; setTab('chats');
+    chatPane.innerHTML=`<section class="messenger-gifts room-directory">
+      <div class="people-sidebar-head"><div><h2>Группы и каналы</h2><p>Сообщества внутри общей вкладки чатов</p></div><div class="people-sidebar-tools"><button class="secondary room-back" type="button">← Назад к чатам</button><button class="primary room-create" type="button">＋ Создать</button></div></div>
+      <div class="room-type-filter" role="group" aria-label="Фильтр комнат"><button type="button" class="selected" data-room-filter="all">Все</button><button type="button" data-room-filter="group">Группы</button><button type="button" data-room-filter="channel">Каналы</button></div>
+      <div class="room-create-form hidden">
+        <select class="room-kind" aria-label="Тип комнаты"><option value="group">Группа</option><option value="channel">Канал</option></select>
+        <input class="room-name" maxlength="48" placeholder="Название">
+        <input class="room-username" maxlength="24" placeholder="Юзернейм · без @" autocomplete="off">
+        <input class="room-description" maxlength="240" placeholder="Описание (необязательно)">
+        <button class="primary room-create-submit" type="button">Создать</button>
+      </div>
+      <div class="room-list"><p class="muted">Загружаю…</p></div>
+    </section>`;
     const list=$('.room-list',chatPane), createForm=$('.room-create-form',chatPane);
-    const draw=async()=>{try{const data=await api('/api/rooms');const rooms=data.rooms.filter(r=>r.room_type===type);list.replaceChildren();if(!rooms.length){list.innerHTML='<p class="muted">Пока ничего нет. Можешь создать первую комнату.</p>';return;}rooms.forEach(room=>{const card=document.createElement('article');card.className='received-gift room-card';const info=document.createElement('div');info.className='received-gift-info';const name=document.createElement('b');name.textContent=room.name;const desc=document.createElement('p');desc.textContent=room.description||'Без описания';const meta=document.createElement('small');meta.textContent=`Владелец: @${room.owner} · Участников: ${room.members}`;info.append(name,desc,meta);const actions=document.createElement('div');actions.className='received-gift-actions';const btn=document.createElement('button');btn.className=room.joined?'primary':'secondary';btn.textContent=room.joined?'Открыть':'Вступить';btn.addEventListener('click',async()=>{try{if(!room.joined)await api(`/api/rooms/${room.id}/join`,{method:'POST',body:JSON.stringify({})});await openRoom(room.id,type);}catch(e){showToast(e.message,'error');}});actions.append(btn);card.append(info,actions);list.append(card);});}catch(e){list.textContent=e.message;}};
+    let filter='all';
+    const draw=async()=>{
+      try{
+        const data=await api('/api/rooms');
+        const rooms=data.rooms.filter(r=>filter==='all'||r.room_type===filter);
+        list.replaceChildren();
+        if(!rooms.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока ничего нет. Можешь создать первую группу или канал.';list.append(p);return;}
+        rooms.forEach(room=>{
+          const card=document.createElement('article');card.className='received-gift room-card';
+          const info=document.createElement('div');info.className='received-gift-info';
+          const name=document.createElement('b');name.textContent=(room.room_type==='channel'?'📢 ':'👥 ')+room.name;
+          const handle=document.createElement('small');handle.className='room-card-handle';handle.textContent='@'+room.room_username;
+          const desc=document.createElement('p');desc.textContent=room.description||'Без описания';
+          const meta=document.createElement('small');meta.textContent=`${room.room_type==='channel'?'Канал':'Группа'} · Владелец: @${room.owner} · Участников: ${room.members}`;
+          info.append(name,handle,desc,meta);
+          const actions=document.createElement('div');actions.className='received-gift-actions';
+          const btn=document.createElement('button');btn.className=room.joined?'primary':'secondary';btn.textContent=room.joined?'Открыть':'Вступить';
+          btn.addEventListener('click',async()=>{try{if(!room.joined)await api(`/api/rooms/${room.id}/join`,{method:'POST',body:JSON.stringify({})});await openRoom(room.id,room.room_type);}catch(e){showToast(e.message,'error');}});
+          actions.append(btn);card.append(info,actions);list.append(card);
+        });
+      }catch(e){list.textContent=e.message;}
+    };
     $('.room-create',chatPane).addEventListener('click',()=>createForm.classList.toggle('hidden'));
-    $('.room-create-submit',chatPane).addEventListener('click',async()=>{const name=$('.room-name',chatPane).value.trim();if(name.length<2){showToast('Название должно содержать хотя бы 2 символа.','warning');return;}try{const d=await api('/api/rooms',{method:'POST',body:JSON.stringify({name,description:$('.room-description',chatPane).value.trim(),type})});await openRoom(d.id,type);}catch(e){showToast(e.message,'error');}});
+    $$('.room-type-filter button',chatPane).forEach(button=>button.addEventListener('click',()=>{
+      filter=button.dataset.roomFilter;
+      $$('.room-type-filter button',chatPane).forEach(b=>b.classList.toggle('selected',b===button));
+      draw();
+    }));
+    $('.room-create-submit',chatPane).addEventListener('click',async()=>{
+      const name=$('.room-name',chatPane).value.trim(),roomUsername=$('.room-username',chatPane).value.trim();
+      if(name.length<2){showToast('Название должно содержать хотя бы 2 символа.','warning');return;}
+      if(!/^[a-zA-Z0-9_-]{3,24}$/.test(roomUsername.replace(/^@/,''))){showToast('Юзернейм: 3–24 символа, латиница, цифры, _ или - .','warning');return;}
+      try{
+        const d=await api('/api/rooms',{method:'POST',body:JSON.stringify({name,roomUsername:roomUsername.replace(/^@/,''),description:$('.room-description',chatPane).value.trim(),type:$('.room-kind',chatPane).value})});
+        await openRoom(d.id,$('.room-kind',chatPane).value);
+      }catch(e){showToast(e.message,'error');}
+    });
     await draw();
   }
 
@@ -2584,6 +2642,7 @@ function renderPeople(win) {
       </div>
       <section class="room-settings-panel hidden"><div class="room-panel-head"><div><h3>Настройки ${roomType==='channel'?'канала':'группы'}</h3><p class="muted">Информация и управление комнатой</p></div><button class="secondary room-panel-close" type="button" aria-label="Закрыть">×</button></div>
         <label>Название<input class="room-setting-name" maxlength="48" autocomplete="off"></label>
+        <label>Юзернейм<input class="room-setting-username" maxlength="24" autocomplete="off" placeholder="username"></label>
         <label>Описание<textarea class="room-setting-description" maxlength="240" rows="3"></textarea></label>
         <div class="room-settings-actions"><button class="primary room-settings-save" type="button">Сохранить изменения</button><button class="secondary room-settings-cancel" type="button">Отмена</button></div>
         <div class="room-danger-zone"><p class="muted room-owner-note">Управление участием в комнате</p><button class="secondary room-leave" type="button">Покинуть ${roomType==='channel'?'канал':'группу'}</button><button class="danger-button room-delete hidden" type="button">Удалить ${roomType==='channel'?'канал':'группу'}</button></div>
@@ -2594,7 +2653,7 @@ function renderPeople(win) {
       <form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form>
     </section>`;
     const roomRoot=$('.people-room-chat',chatPane);
-    $('.room-back',chatPane).addEventListener('click',()=>openRooms(roomType));
+    $('.room-back',chatPane).addEventListener('click',()=>showChatList());
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
     const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
     const settingsPanel=$('.room-settings-panel',chatPane), membersPanel=$('.room-members-panel',chatPane);
@@ -2615,7 +2674,7 @@ function renderPeople(win) {
         if(profile.badges?.length){const badges=document.createElement('p');badges.className='room-profile-badges';badges.textContent=profile.badges.map(b=>`${b.icon} ${b.title}`).join(' · ');info.append(badges);}
         card.append(avatar,info);panel.append(back,card);
         const giftSection=document.createElement('section');giftSection.className='profile-gifts';const giftTitle=document.createElement('h3');giftTitle.textContent='Подарки в профиле';const giftList=document.createElement('div');giftList.className='profile-gift-list';
-        (profile.gifts||[]).forEach(g=>{const item=document.createElement('div');item.className='profile-gift-item';const icon=document.createElement('span');icon.textContent=({rose:'🌹',star:'⭐',teddy:'🧸',crown:'👑',tulip:'🌷',bouquet:'💐',heart:'💝',cake:'🎂',cupcake:'🧁',diamond:'💎',rocket:'🚀',trophy:'🏆',crystal:'🔮'}[g.gift_type]||'🎁');const text=document.createElement('div');const name=document.createElement('b');name.textContent=icon.textContent+' Подарок';const sender=document.createElement('small');sender.textContent=g.sender+(g.caption?' · '+g.caption:'');text.append(name,sender);item.append(text);giftList.append(item);});
+        (profile.gifts||[]).forEach(g=>{const item=document.createElement('div');item.className='profile-gift-item';const icon=document.createElement('span');icon.textContent=({rose:'🌹',star:'⭐',teddy:'🧸',crown:'👑',tulip:'🌷',bouquet:'💐',heart:'💝',cake:'🎂',cupcake:'🧁',diamond:'💎',rocket:'🚀',trophy:'🏆',crystal:'🔮',cookie:'🍪',pizza:'🍕',icecream:'🍦',watermelon:'🍉',pumpkin:'🎃',snowflake:'❄️',snowman:'⛄',giftbox:'🎁',medal:'🏅',music:'🎵',headphones:'🎧',gamepad:'🎮',camera:'📷',book:'📚',key:'🗝️',sakura:'🌸',sunflower:'🌻',butterfly:'🦋',bear:'🐻',panda:'🐼',car:'🚗',plane:'✈️',train:'🚄'}[g.gift_type]||'🎁');const text=document.createElement('div');const name=document.createElement('b');name.textContent=icon.textContent+' Подарок';const sender=document.createElement('small');sender.textContent=g.sender+(g.caption?' · '+g.caption:'');text.append(name,sender);item.append(text);giftList.append(item);});
         giftSection.append(giftTitle,giftList);if(!(profile.gifts||[]).length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока подарков нет.';giftSection.append(empty);}panel.append(giftSection);
         roomRoot.classList.add('hidden');chatPane.append(panel);back.addEventListener('click',()=>{panel.remove();roomRoot.classList.remove('hidden');});
       }catch(e){showToast(e.message,'error');}
@@ -2631,17 +2690,17 @@ function renderPeople(win) {
     });
     $('.room-settings-save',chatPane).addEventListener('click',async()=>{
       if(!['owner','admin'].includes(currentRoomRole))return;
-      const name=$('.room-setting-name',chatPane).value.trim(),description=$('.room-setting-description',chatPane).value.trim();
+      const name=$('.room-setting-name',chatPane).value.trim(),roomUsername=$('.room-setting-username',chatPane).value.trim().replace(/^@/,''),description=$('.room-setting-description',chatPane).value.trim();
       if(name.length<2){showToast('Название должно содержать хотя бы 2 символа.','warning');return;}
-      try{await api(`/api/rooms/${id}`,{method:'PUT',body:JSON.stringify({name,description})});showToast('Настройки обновлены.','success');closePanels();await load();}catch(e){showToast(e.message,'error');}
+      try{await api(`/api/rooms/${id}`,{method:'PUT',body:JSON.stringify({name,description,roomUsername})});showToast('Настройки обновлены.','success');closePanels();await load();}catch(e){showToast(e.message,'error');}
     });
     $('.room-leave',chatPane).addEventListener('click',async()=>{
       if(!await confirmDialog({title:'Покинуть комнату?',message:'Ты больше не будешь видеть сообщения этой комнаты, пока снова не вступишь в неё.',confirmText:'Покинуть',danger:true}))return;
-      try{await api(`/api/rooms/${id}/membership`,{method:'DELETE'});showToast('Ты покинул(а) комнату.','success');openRooms(roomType);}catch(e){showToast(e.message,'error');}
+      try{await api(`/api/rooms/${id}/membership`,{method:'DELETE'});showToast('Ты покинул(а) комнату.','success');showChatList();}catch(e){showToast(e.message,'error');}
     });
     $('.room-delete',chatPane).addEventListener('click',async()=>{
       if(!await confirmDialog({title:'Удалить комнату?',message:'Комната и её сообщения будут удалены для всех участников. Это действие нельзя отменить.',confirmText:'Удалить',danger:true}))return;
-      try{await api(`/api/rooms/${id}`,{method:'DELETE'});showToast('Комната удалена.','success');openRooms(roomType);}catch(e){showToast(e.message,'error');}
+      try{await api(`/api/rooms/${id}`,{method:'DELETE'});showToast('Комната удалена.','success');showChatList();}catch(e){showToast(e.message,'error');}
     });
     const renderMembers=members=>{
       const holder=$('.room-member-list',chatPane);holder.replaceChildren();$('.room-member-count',chatPane).textContent=`Всего: ${members.length}`;
@@ -2664,13 +2723,13 @@ function renderPeople(win) {
     const load=async()=>{
       try{
         const data=await api(`/api/rooms/${id}/messages`);currentRoomRole=data.myRole;currentRoomName=data.room.name;currentRoomDescription=data.room.description||'';currentMembers=data.members||[];
-        $('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=data.room.description||(data.room.room_type==='channel'?'Канал':'Группа');
+        $('.room-heading h2',chatPane).textContent=data.room.name;$('.room-heading p',chatPane).textContent=(data.room.description|| (data.room.room_type==='channel'?'Канал':'Группа'))+' · @'+(data.room.room_username||'room');
         $('.room-members-toggle',chatPane).textContent=`Участники · ${data.members.length}`;
         $('.room-add-member',chatPane).classList.toggle('hidden',!['owner','admin'].includes(data.myRole));
         $('.room-settings-toggle',chatPane).classList.toggle('hidden',!['owner','admin','member'].includes(data.myRole));
         $('.room-settings-save',chatPane).disabled=!['owner','admin'].includes(data.myRole);
-        if(settingsPanel.classList.contains('hidden')){$('.room-setting-name',chatPane).value=data.room.name;$('.room-setting-description',chatPane).value=data.room.description||'';}
-        $('.room-setting-name',chatPane).disabled=!['owner','admin'].includes(data.myRole);$('.room-setting-description',chatPane).disabled=!['owner','admin'].includes(data.myRole);
+        if(settingsPanel.classList.contains('hidden')){$('.room-setting-name',chatPane).value=data.room.name;$('.room-setting-username',chatPane).value=data.room.room_username||'';$('.room-setting-description',chatPane).value=data.room.description||'';}
+        $('.room-setting-name',chatPane).disabled=!['owner','admin'].includes(data.myRole);$('.room-setting-username',chatPane).disabled=!['owner','admin'].includes(data.myRole);$('.room-setting-description',chatPane).disabled=!['owner','admin'].includes(data.myRole);
         $('.room-delete',chatPane).classList.toggle('hidden',data.myRole!=='owner');$('.room-leave',chatPane).classList.toggle('hidden',data.myRole==='owner');
         $('.room-owner-note',chatPane).textContent=data.myRole==='owner'?'Ты владелец: можешь назначать администраторов и удалять комнату.':data.myRole==='admin'?'Ты администратор: можешь приглашать и удалять обычных участников.':'Ты участник: можешь покинуть комнату.';
         renderMembers(data.members||[]);
@@ -2710,14 +2769,13 @@ function renderPeople(win) {
     const name = tab.dataset.peopleTab;
     if (name === 'chats') showChatList();
     else if (name === 'gifts') openGifts();
-    else if (name === 'groups') openRooms('group');
-    else if (name === 'channels') openRooms('channel');
     else if (name === 'requests') openRequests();
     else if (name === 'privacy') openPrivacy();
     else if (name === 'profile') openProfile();
   }));
   search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchUsers, 250); });
   $('.people-refresh', body).addEventListener('click', drawConversations);
+  $('.room-directory-open', body).addEventListener('click', openRooms);
   drawConversations();
 }
 
@@ -3085,19 +3143,20 @@ function renderPhotoEditor(win) {
 
 function renderAppStore(win) {
   const body=$('.window-body',win);
-  body.innerHTML=`<section class="app-store"><div class="utility-hero"><span class="utility-icon">▦</span><div><h2>Магазин приложений</h2><p>Публикуй приложения в магазине сообщества или предлагай проверенные приложения для встроенного меню сайта.</p></div></div><div class="app-store-toolbar"><button class="primary" data-store-submit>＋ Предложить приложение</button><button class="secondary" data-store-refresh>Обновить</button><a class="secondary app-store-kit-download" href="./app-development-kit.zip" download="chat-app-development-kit.zip">↓ Скачать базу для создания приложения</a></div><h3>Приложения сайта</h3><div class="app-store-list" data-site-app-list><p class="muted">Загрузка…</p></div><h3>Магазин сообщества</h3><div class="app-store-list" data-store-list><p class="muted">Загрузка магазина…</p></div><section class="app-store-submit hidden" data-store-form><h3>Новое приложение</h3><p class="muted">Выбери место публикации. После отправки заявка попадёт администратору @carplk на ручную проверку. Выполняется только техническая проверка HTML; комиссия удерживается до решения и возвращается при отклонении.</p><label>Способ публикации<select data-app-target><option value="store">В магазин приложений · 100 монет</option><option value="site">Встроить в сайт · 1000 монет</option></select></label><p class="app-store-fee" data-app-fee>При отправке удерживается 100 монет; при отклонении комиссия возвращается.</p><label>Название<input maxlength="48" data-app-name placeholder="Например, заметки"></label><label>Описание<textarea maxlength="500" data-app-description placeholder="Что умеет приложение?" rows="3"></textarea></label><label>Условия работы и окружение<textarea maxlength="1200" data-app-environment rows="4" placeholder="Опиши браузерное окружение, нужные возможности, сценарии работы и какие данные приложение хранит. Укажи, если оно использует appDB."></textarea></label><label>Загрузить HTML-файл<input type="file" data-app-file accept=".html,.htm,text/html"></label><small class="muted" data-app-file-name>Файл не выбран. Можно также вставить код ниже.</small><label>HTML-код приложения<textarea maxlength="80000" data-app-html rows="12" spellcheck="false" placeholder="Загрузи .html-файл или вставь код. CSS и JavaScript должны быть встроены."></textarea></label><div class="app-store-actions"><button class="primary" data-app-send>Отправить на проверку</button><button class="secondary" data-app-cancel>Отмена</button></div><p class="muted">Среда запуска: изолированный iframe без доступа к сайту и интернету. Для сохранения данных используй window.appDB.get('ключ') и window.appDB.set('ключ', значение).</p></section><section class="app-store-mine"><h3>Мои опубликованные приложения</h3><div data-store-owned><p class="muted">Загрузка…</p></div></section><section class="app-store-mine"><h3>Мои заявки</h3><div data-store-mine><p class="muted">Загрузка…</p></div></section><section class="app-store-review hidden" data-store-review><div class="app-store-admin-tabs"><button class="secondary active" type="button" data-admin-tab="requests">Заявки на модерацию</button><button class="secondary" type="button" data-admin-tab="feedback">Идеи и баги <span data-feedback-count></span></button></div><section data-admin-pane="requests"><h3>Заявки на модерацию</h3><div data-review-list></div></section><section data-admin-pane="feedback" class="hidden"><h3>Предложения и сообщения об ошибках</h3><div data-feedback-list><p class="muted">Загрузка…</p></div></section></section></section>`;
+  body.innerHTML=`<section class="app-store"><div class="utility-hero"><span class="utility-icon">▦</span><div><h2>Магазин приложений</h2><p>Публикуй приложения в магазине сообщества или предлагай проверенные приложения для встроенного меню сайта.</p></div></div><div class="app-store-toolbar"><button class="primary" data-store-submit>＋ Предложить приложение</button><button class="secondary" data-store-refresh>Обновить</button><a class="secondary app-store-kit-download" href="./app-development-kit.zip" download="chat-app-development-kit.zip">↓ Скачать базу для создания приложения</a></div><h3>Приложения сайта</h3><div class="app-store-list" data-site-app-list><p class="muted">Загрузка…</p></div><h3>Магазин сообщества</h3><div class="app-store-list" data-store-list><p class="muted">Загрузка магазина…</p></div><section class="app-store-submit hidden" data-store-form><h3>Новое приложение</h3><p class="muted">Выбери место публикации. После отправки заявка попадёт администратору @carplk на ручную проверку. Выполняется только техническая проверка HTML; комиссия удерживается до решения и возвращается при отклонении.</p><label>Способ публикации<select data-app-target><option value="store">В магазин приложений · 100 монет</option><option value="site">Встроить в сайт · 1000 монет</option></select></label><label data-app-access-wrap>Доступ<select data-app-access><option value="public">Публичный — видят все</option><option value="private">Приватный — только ты и администратор</option></select></label><p class="app-store-fee" data-app-fee>При отправке удерживается 100 монет; при отклонении комиссия возвращается.</p><label>Название<input maxlength="48" data-app-name placeholder="Например, заметки"></label><label>Описание<textarea maxlength="500" data-app-description placeholder="Что умеет приложение?" rows="3"></textarea></label><label>Условия работы и окружение<textarea maxlength="1200" data-app-environment rows="4" placeholder="Опиши браузерное окружение, нужные возможности, сценарии работы и какие данные приложение хранит. Укажи, если оно использует appDB."></textarea></label><label>Загрузить HTML-файл<input type="file" data-app-file accept=".html,.htm,text/html"></label><small class="muted" data-app-file-name>Файл не выбран. Можно также вставить код ниже.</small><label>HTML-код приложения<textarea maxlength="80000" data-app-html rows="12" spellcheck="false" placeholder="Загрузи .html-файл или вставь код. CSS и JavaScript должны быть встроены."></textarea></label><div class="app-store-actions"><button class="primary" data-app-send>Отправить на проверку</button><button class="secondary" data-app-cancel>Отмена</button></div><p class="muted">Среда запуска: изолированный iframe без доступа к сайту и интернету. Для сохранения данных используй window.appDB.get('ключ') и window.appDB.set('ключ', значение).</p></section><section class="app-store-mine"><h3>Мои опубликованные приложения</h3><div data-store-owned><p class="muted">Загрузка…</p></div></section><section class="app-store-mine"><h3>Мои заявки</h3><div data-store-mine><p class="muted">Загрузка…</p></div></section><section class="app-store-review hidden" data-store-review><div class="app-store-admin-tabs"><button class="secondary active" type="button" data-admin-tab="requests">Заявки на модерацию</button><button class="secondary" type="button" data-admin-tab="feedback">Идеи и баги <span data-feedback-count></span></button></div><section data-admin-pane="requests"><h3>Заявки на модерацию</h3><div data-review-list></div></section><section data-admin-pane="feedback" class="hidden"><h3>Предложения и сообщения об ошибках</h3><div data-feedback-list><p class="muted">Загрузка…</p></div></section></section></section>`;
   const $s=sel=>$(sel,body); const form=$s('[data-store-form]');
   let updateTarget=null;
-  function resetStoreForm(){updateTarget=null;$s('[data-store-form] h3').textContent='Новое приложение';$s('[data-app-send]').textContent='Отправить на проверку';$s('[data-app-fee]').classList.remove('hidden');$s('[data-app-target]').disabled=false;$s('[data-app-target]').value='store';$s('[data-app-fee]').textContent='При отправке удерживается 100 монет; при отклонении комиссия возвращается.';$s('[data-app-name]').value='';$s('[data-app-description]').value='';$s('[data-app-environment]').value='';$s('[data-app-html]').value='';$s('[data-app-file]').value='';$s('[data-app-file-name]').textContent='Файл не выбран. Можно также вставить код ниже.';}
-  function openUpdateForm(app){updateTarget=app.id;$s('[data-store-form] h3').textContent=`Обновление: ${app.name} · v${app.version_number||1}`;$s('[data-app-name]').value=app.name;$s('[data-app-description]').value=app.description;$s('[data-app-environment]').value=app.environment;$s('[data-app-target]').value=app.publication_type;$s('[data-app-target]').disabled=true;$s('[data-app-fee]').classList.add('hidden');$s('[data-app-html]').value='';$s('[data-app-file]').value='';$s('[data-app-file-name]').textContent='Выбери новый HTML-файл или вставь новый код ниже.';$s('[data-app-send]').textContent='Отправить обновление на проверку';form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  function resetStoreForm(){updateTarget=null;$s('[data-store-form] h3').textContent='Новое приложение';$s('[data-app-send]').textContent='Отправить на проверку';$s('[data-app-fee]').classList.remove('hidden');$s('[data-app-target]').disabled=false;$s('[data-app-target]').value='store';$s('[data-app-access-wrap]').classList.remove('hidden');$s('[data-app-access]').disabled=false;$s('[data-app-access]').value='public';$s('[data-app-fee]').textContent='При отправке удерживается 100 монет; при отклонении комиссия возвращается.';$s('[data-app-name]').value='';$s('[data-app-description]').value='';$s('[data-app-environment]').value='';$s('[data-app-html]').value='';$s('[data-app-file]').value='';$s('[data-app-file-name]').textContent='Файл не выбран. Можно также вставить код ниже.';}
+  function openUpdateForm(app){updateTarget=app.id;$s('[data-store-form] h3').textContent=`Обновление: ${app.name} · v${app.version_number||1}`;$s('[data-app-name]').value=app.name;$s('[data-app-description]').value=app.description;$s('[data-app-environment]').value=app.environment;$s('[data-app-target]').value=app.publication_type;$s('[data-app-target]').disabled=true;$s('[data-app-access-wrap]').classList.add('hidden');$s('[data-app-fee]').classList.add('hidden');$s('[data-app-html]').value='';$s('[data-app-file]').value='';$s('[data-app-file-name]').textContent='Выбери новый HTML-файл или вставь новый код ниже.';$s('[data-app-send]').textContent='Отправить обновление на проверку';form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'nearest'});}
   function renderSiteMenu(siteApps,isAdmin){
     const menu=$('#siteAppsMenu'); if(!menu)return;
     menu.replaceChildren();
-    if(!siteApps?.length){menu.classList.add('hidden');return;}
+    const visible=(siteApps||[]).filter(item=>isAdmin||!Number(item.coming_soon));
+    if(!visible.length){menu.classList.add('hidden');return;}
     menu.classList.remove('hidden');
     const divider=document.createElement('div');divider.className='menu-divider';
     const label=document.createElement('div');label.className='site-apps-menu-label';label.textContent='Приложения сайта';menu.append(divider,label);
-    siteApps.forEach(item=>{
+    visible.forEach(item=>{
       const row=document.createElement('div');row.className='site-app-menu-row';
       const button=document.createElement('button');button.type='button';button.className='site-app-menu-item';
       const icon=document.createElement('span');icon.textContent='▣';const name=document.createElement('span');name.textContent=item.name;
@@ -3110,12 +3169,46 @@ function renderAppStore(win) {
     const d=await api('/api/app-store/apps');
     const siteList=$s('[data-site-app-list]');siteList.replaceChildren();
     if(!d.siteApps?.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет приложений, встроенных в сайт.';siteList.append(p);}
-    (d.siteApps||[]).forEach(app=>{const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const actions=document.createElement('div');actions.className='app-store-actions';const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>openWindow('siteApp',{id:app.id,name:app.name}));actions.append(open);if(d.isAdmin){const remove=document.createElement('button');remove.className='secondary';remove.textContent='Удалить';remove.addEventListener('click',()=>deleteStoreApp(app.id,app.name));actions.append(remove);}card.append(title,desc,dev,actions);siteList.append(card);});
+    (d.siteApps||[]).forEach(app=>{
+      const card=document.createElement('article');card.className='app-store-card';
+      const title=document.createElement('h3');title.textContent=app.name;
+      const desc=document.createElement('p');desc.textContent=app.description;
+      const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;
+      const actions=document.createElement('div');actions.className='app-store-actions';
+      const open=document.createElement('button');open.className='primary';open.textContent=Number(app.coming_soon)&&!d.isAdmin?'Скоро выйдет':'Открыть';open.disabled=Boolean(Number(app.coming_soon)&&!d.isAdmin);open.addEventListener('click',()=>openWindow('siteApp',{id:app.id,name:app.name}));
+      actions.append(open);if(d.isAdmin){const remove=document.createElement('button');remove.className='secondary';remove.textContent='Удалить';remove.addEventListener('click',()=>deleteStoreApp(app.id,app.name));actions.append(remove);}
+      if(Number(app.coming_soon)){const soon=document.createElement('small');soon.className='app-coming-soon';soon.textContent='Скоро выйдет · запуск только для @carplk';card.append(title,soon,desc,dev,actions);}else card.append(title,desc,dev,actions);
+      siteList.append(card);
+    });
     renderSiteMenu(d.siteApps||[],d.isAdmin);
-    const owned=$s('[data-store-owned]');owned.replaceChildren();
+    const owned=$s('[data-store-owned]');owned.replaceChildren();const ownedHeading=owned.previousElementSibling;if(ownedHeading)ownedHeading.textContent=d.isAdmin?'Опубликованные приложения · управление':'Мои опубликованные приложения';
     if(!d.ownedApps?.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='У тебя пока нет опубликованных приложений.';owned.append(empty);}
-    (d.ownedApps||[]).forEach(app=>{const row=document.createElement('div');row.className='app-store-request';const info=document.createElement('span');info.textContent=`${app.name} · v${app.version_number||1} · ${app.publication_type==='site'?'приложение сайта':'магазин сообщества'}`;const update=document.createElement('button');update.className='secondary';update.textContent=app.update_pending?'Обновление на проверке':'Обновить приложение';update.disabled=Boolean(app.update_pending);if(!app.update_pending)update.addEventListener('click',()=>openUpdateForm(app));row.append(info,update);owned.append(row);});
-    $s('[data-store-list]').replaceChildren();if(!d.apps.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет опубликованных приложений.';$s('[data-store-list]').append(p);}for(const app of d.apps){const card=document.createElement('article');card.className='app-store-card';const title=document.createElement('h3');title.textContent=app.name;const desc=document.createElement('p');desc.textContent=app.description;const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;const actions=document.createElement('div');actions.className='app-store-actions';const open=document.createElement('button');open.className='primary';open.textContent='Открыть';open.addEventListener('click',()=>launch(app.id,app.name));actions.append(open);if(d.isAdmin){const remove=document.createElement('button');remove.className='secondary';remove.textContent='Удалить';remove.addEventListener('click',()=>deleteStoreApp(app.id,app.name));actions.append(remove);}card.append(title,desc,dev,actions);$s('[data-store-list]').append(card);}
+    (d.ownedApps||[]).forEach(app=>{
+      const row=document.createElement('div');row.className='app-store-request app-managed-row';
+      const info=document.createElement('span');info.textContent=`${app.name} · v${app.version_number||1} · ${app.publication_type==='site'?'приложение сайта':'магазин сообщества'} · ${app.access_mode==='private'?'приватный':'публичный'}${Number(app.coming_soon)?' · скоро выйдет':''}`;
+      const actions=document.createElement('div');actions.className='app-store-actions';
+      if(app.is_owner){
+        const update=document.createElement('button');update.className='secondary';update.textContent=app.update_pending?'Обновление на проверке':'Обновить';update.disabled=Boolean(app.update_pending);if(!app.update_pending)update.addEventListener('click',()=>openUpdateForm(app));actions.append(update);
+      }
+      const access=document.createElement('button');access.className='secondary';access.textContent=app.access_mode==='private'?'Сделать публичным':'Сделать приватным';access.addEventListener('click',async()=>{try{await api(`/api/app-store/apps/${encodeURIComponent(app.id)}/settings`,{method:'PATCH',body:JSON.stringify({accessMode:app.access_mode==='private'?'public':'private'})});showToast('Доступ приложения обновлён.','success');await load();}catch(e){showToast(e.message,'error');}});actions.append(access);
+      const canLaunch=!Number(app.coming_soon)||d.isAdmin;
+      if(canLaunch){const run=document.createElement('button');run.className='primary';run.textContent='Запустить';run.addEventListener('click',()=>launch(app.id,app.name));actions.append(run);}
+      if(d.isAdmin){const soon=document.createElement('button');soon.className='secondary';soon.textContent=Number(app.coming_soon)?'Снять «Скоро выйдет»':'Отметить «Скоро выйдет»';soon.addEventListener('click',async()=>{try{await api(`/api/app-store/apps/${encodeURIComponent(app.id)}/settings`,{method:'PATCH',body:JSON.stringify({comingSoon:!Boolean(Number(app.coming_soon))})});showToast('Статус запуска обновлён.','success');await load();}catch(e){showToast(e.message,'error');}});actions.append(soon);}
+      row.append(info,actions);owned.append(row);
+    });
+    $s('[data-store-list]').replaceChildren();
+    if(!d.apps.length){const p=document.createElement('p');p.className='muted';p.textContent='Пока нет опубликованных приложений.';$s('[data-store-list]').append(p);}
+    for(const app of d.apps){
+      const card=document.createElement('article');card.className='app-store-card';
+      const title=document.createElement('h3');title.textContent=app.name;
+      const desc=document.createElement('p');desc.textContent=app.description;
+      const dev=document.createElement('small');dev.textContent='Автор: @'+app.developer;
+      const actions=document.createElement('div');actions.className='app-store-actions';
+      const open=document.createElement('button');open.className='primary';open.textContent=Number(app.coming_soon)&&!d.isAdmin?'Скоро выйдет':'Открыть';open.disabled=Boolean(Number(app.coming_soon)&&!d.isAdmin);open.addEventListener('click',()=>launch(app.id,app.name));actions.append(open);
+      if(d.isAdmin){const remove=document.createElement('button');remove.className='secondary';remove.textContent='Удалить';remove.addEventListener('click',()=>deleteStoreApp(app.id,app.name));actions.append(remove);}
+      if(Number(app.coming_soon)){const soon=document.createElement('small');soon.className='app-coming-soon';soon.textContent='Скоро выйдет · запуск только для @carplk';card.append(title,soon,desc,dev,actions);}else card.append(title,desc,dev,actions);
+      $s('[data-store-list]').append(card);
+    }
     const mine=$s('[data-store-mine]');mine.replaceChildren();if(!d.mine.length){const p=document.createElement('p');p.className='muted';p.textContent='Заявок пока нет.';mine.append(p);}
     d.mine.forEach(item=>{const row=document.createElement('div');row.className='app-store-request';const target=item.publication_type==='site'?'на сайт':'в магазин';const status={reviewing:'Ожидает ручной проверки',pending_review:'Ожидает ручной проверки',pending_site_review:'Ожидает ручной проверки',payment_required:'Ожидает оплаты перед ручной проверкой',published:'Опубликовано в магазине',site_published:'Добавлено на сайт',rejected:'Отклонено',review_failed:'Ошибка проверки'}[item.status]||item.status;const info=document.createElement('span');info.textContent=`${item.name} — ${target}: ${status}${item.review_note?' · '+item.review_note:''}`;row.append(info);if(item.status==='payment_required'){const pay=document.createElement('button');pay.className='primary';pay.textContent=`Оплатить ${item.fee_amount|| (item.publication_type==='site'?1000:100)} монет`;pay.addEventListener('click',async()=>{pay.disabled=true;try{await api(`/api/app-store/${encodeURIComponent(item.id)}/pay`,{method:'POST'});showToast('Оплата прошла. Заявка отправлена на ручную проверку.','success');await load();}catch(e){showToast(e.message,'error');pay.disabled=false;}});row.append(pay);}mine.append(row);});
     (d.myUpdates||[]).forEach(item=>{const row=document.createElement('div');row.className='app-store-request';const labels={pending_review:'Ожидает проверки',approved:'Опубликовано',rejected:'Отклонено — предыдущая версия сохранена'};const info=document.createElement('span');info.textContent=`Обновление «${item.app_name}» (для v${item.base_version}): ${labels[item.status]||item.status}${item.review_note?' · '+item.review_note:''}`;mine.append(row);row.append(info);});
@@ -3143,7 +3236,7 @@ function renderAppStore(win) {
   $s('[data-app-target]').addEventListener('change',()=>{$s('[data-app-fee]').textContent=$s('[data-app-target]').value==='site'?'При отправке удерживается 1000 монет; при отклонении комиссия возвращается.':'При отправке удерживается 100 монет; при отклонении комиссия возвращается.';});
   $s('[data-app-file]').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(!/\.html?$/i.test(file.name))throw new Error('Выбери файл с расширением .html или .htm.');if(file.size>160000)throw new Error('HTML-файл слишком большой (максимум около 80 000 символов).');const content=await file.text();if(content.length>80000)throw new Error('HTML-файл превышает лимит 80 000 символов.');$s('[data-app-html]').value=content;$s('[data-app-file-name]').textContent=`Загружен: ${file.name} · ${content.length.toLocaleString('ru-RU')} символов`;}catch(error){event.target.value='';showToast(error.message,'error');}});
   $s('[data-store-submit]').addEventListener('click',()=>{resetStoreForm();form.classList.toggle('hidden');});$s('[data-store-refresh]').addEventListener('click',load);$s('[data-app-cancel]').addEventListener('click',()=>{form.classList.add('hidden');resetStoreForm();});
-  $s('[data-app-send]').addEventListener('click',async()=>{const button=$s('[data-app-send]');button.disabled=true;const isUpdate=Boolean(updateTarget);button.textContent=isUpdate?'Отправляю обновление…':'Отправляю заявку…';try{const payload={name:$s('[data-app-name]').value,description:$s('[data-app-description]').value,environment:$s('[data-app-environment]').value,html:$s('[data-app-html]').value};const result=await api(isUpdate?`/api/app-store/apps/${encodeURIComponent(updateTarget)}/update`:'/api/app-store/submit',{method:'POST',body:JSON.stringify(isUpdate?payload:{...payload,publicationType:$s('[data-app-target]').value})});showToast(isUpdate?'Обновление отправлено на ручную проверку. До одобрения остаётся доступна текущая версия.':(result.charged?`Заявка отправлена @carplk. Удержано ${result.fee} монет; при отклонении они вернутся.`:'Заявка отправлена на ручную проверку.'),'success');form.classList.add('hidden');$s('[data-app-name]').value='';$s('[data-app-description]').value='';$s('[data-app-environment]').value='';resetStoreForm();await load();}catch(e){showToast(e.message,'error');}finally{button.disabled=false;button.textContent=updateTarget?'Отправить обновление на проверку':'Отправить на проверку';}});
+  $s('[data-app-send]').addEventListener('click',async()=>{const button=$s('[data-app-send]');button.disabled=true;const isUpdate=Boolean(updateTarget);button.textContent=isUpdate?'Отправляю обновление…':'Отправляю заявку…';try{const payload={name:$s('[data-app-name]').value,description:$s('[data-app-description]').value,environment:$s('[data-app-environment]').value,html:$s('[data-app-html]').value};const result=await api(isUpdate?`/api/app-store/apps/${encodeURIComponent(updateTarget)}/update`:'/api/app-store/submit',{method:'POST',body:JSON.stringify(isUpdate?payload:{...payload,publicationType:$s('[data-app-target]').value,accessMode:$s('[data-app-access]').value})});showToast(isUpdate?'Обновление отправлено на ручную проверку. До одобрения остаётся доступна текущая версия.':(result.charged?`Заявка отправлена @carplk. Удержано ${result.fee} монет; при отклонении они вернутся.`:'Заявка отправлена на ручную проверку.'),'success');form.classList.add('hidden');$s('[data-app-name]').value='';$s('[data-app-description]').value='';$s('[data-app-environment]').value='';resetStoreForm();await load();}catch(e){showToast(e.message,'error');}finally{button.disabled=false;button.textContent=updateTarget?'Отправить обновление на проверку':'Отправить на проверку';}});
   win._cleanup=()=>{};win._refreshAppStore=load;load();
 }
 
@@ -3156,9 +3249,9 @@ async function renderSiteAppWindow(win,data){
 
 async function refreshSiteAppsMenu(){try{
   const data=await api('/api/app-store/apps');const menu=document.querySelector('#siteAppsMenu');if(!menu)return;menu.replaceChildren();
-  if(!data.siteApps?.length){menu.classList.add('hidden');return;}menu.classList.remove('hidden');
+  const visible=(data.siteApps||[]).filter(item=>isAdmin||!Number(item.coming_soon));if(!visible.length){menu.classList.add('hidden');return;}menu.classList.remove('hidden');
   const divider=document.createElement('div');divider.className='menu-divider';const label=document.createElement('div');label.className='site-apps-menu-label';label.textContent='Приложения сайта';menu.append(divider,label);
-  data.siteApps.forEach(item=>{
+  visible.forEach(item=>{
     const row=document.createElement('div');row.className='site-app-menu-row';
     const button=document.createElement('button');button.type='button';button.className='site-app-menu-item';const icon=document.createElement('span');icon.textContent='▣';const name=document.createElement('span');name.textContent=item.name;button.append(icon,name);button.addEventListener('click',()=>{openWindow('siteApp',{id:item.id,name:item.name});closeStartMenu();});row.append(button);
     if(data.isAdmin){const remove=document.createElement('button');remove.type='button';remove.className='site-app-menu-delete';remove.title='Удалить приложение';remove.textContent='×';remove.addEventListener('click',event=>{event.stopPropagation();deleteStoreApp(item.id,item.name);});row.append(remove);}
@@ -3250,11 +3343,11 @@ function renderGames(win) {
   async function startChaseGame(roomId){
     const touch=isTouchGameDevice();
     const controls=touch?`<div class="chase-touch-controls"><div class="chase-touch-pad"><button data-chase-dir="up" aria-label="Вперёд">↑</button><div><button data-chase-dir="left" aria-label="Влево">←</button><button data-chase-dir="down" aria-label="Назад">↓</button><button data-chase-dir="right" aria-label="Вправо">→</button></div></div><div class="chase-action-pad"><button class="chase-run" data-chase-action="run">Бег</button><button class="chase-jump" data-chase-action="jump">Прыжок</button></div></div>`:'';
-    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Кнопки движения · удерживай «Бег» для ускорения · «Прыжок» для прыжка.':'WASD/стрелки — движение · Shift — бег · Пробел — прыжок.'} Зажми левую кнопку мыши и двигай мышь, чтобы повернуть камеру; на телефоне проведи пальцем по полю. A/D — влево/вправо относительно камеры.</p>`);
+    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Кнопки движения · удерживай «Бег» для ускорения · «Прыжок» для прыжка.':'W/S — вперёд/назад · A — влево · D — вправо · Shift — бег · Пробел — прыжок.'} Зажми левую кнопку мыши и двигай мышь, чтобы повернуть камеру; на телефоне проведи пальцем по полю. A/D — влево/вправо относительно камеры.</p>`);
     $('.game-restart',stage).classList.add('hidden');
     const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);
     let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,cameraYaw=0,cameraPitch=.48,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0,draggingCamera=false,lastPointerX=0,lastPointerY=0;
-    const keyDown=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(e.code)){if(e.code==='Space'&&!keys.Space&&y<=0.001)verticalVelocity=7.2;keys[e.code]=true;e.preventDefault();}};
+    const keyDown=e=>{const code=e.code||'';if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(code)){if(code==='Space'&&!keys.Space&&y<=0.001)verticalVelocity=7.2;keys[code]=true;if(code==='KeyA')keys.KeyA=true;if(code==='KeyD')keys.KeyD=true;e.preventDefault();}};
     const keyUp=e=>{delete keys[e.code];};
     const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);if(renderer){renderer.dispose();renderer.domElement.remove();}};
     gameCleanup=cleanup;
@@ -3265,15 +3358,15 @@ function renderGames(win) {
       if(!window.THREE)throw new Error('3D-движок недоступен. Проверь подключение к интернету.');
       const T=window.THREE;
       renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(canvas.clientWidth||640,canvas.clientHeight||360,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-      scene=new T.Scene();scene.background=new T.Color(0xa8cbe3);scene.fog=new T.Fog(0xa8cbe3,48,105);camera=new T.PerspectiveCamera(66,1,.1,180);
-      scene.add(new T.HemisphereLight(0xffffff,0x60745a,2.1));const sun=new T.DirectionalLight(0xfff3d8,2.1);sun.position.set(-24,42,-18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
-      const worldSize=96,edge=47.5,obstacles=[];
+      scene=new T.Scene();scene.background=new T.Color(0xa8cbe3);scene.fog=new T.Fog(0xa8cbe3,82,190);camera=new T.PerspectiveCamera(66,1,.1,280);
+      scene.add(new T.HemisphereLight(0xffffff,0x60745a,2.1));const sun=new T.DirectionalLight(0xfff3d8,2.1);sun.position.set(-24,42,-18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-88;sun.shadow.camera.right=88;sun.shadow.camera.top=88;sun.shadow.camera.bottom=-88;scene.add(sun);
+      const worldSize=160,edge=79,obstacles=[];
       const mat=(color,roughness=1)=>new T.MeshStandardMaterial({color,roughness});
       const grass=mat(0x719b68),path=mat(0xc7b58d),stone=mat(0x89949a),wood=mat(0x805a3e),roof=mat(0x9d5947),blue=mat(0x4b91ae),water=mat(0x4c9bb5,.35),leaf1=mat(0x477c45),leaf2=mat(0x62934e),sand=mat(0xd9bd87),white=mat(0xe2ded0),dark=mat(0x58636a);
       function box(w,h,d,material,px,py,pz,cast=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(px,py,pz);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh;}
       const ground=new T.Mesh(new T.PlaneGeometry(worldSize,worldSize),grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
       // Main paths and the central paved square.
-      box(8,.08,92,path,0,.035,0,false);box(92,.08,8,path,0,.04,0,false);box(22,.12,22,stone,0,.08,0,false);
+      box(8,.08,152,path,0,.035,0,false);box(152,.08,8,path,0,.04,0,false);box(22,.12,22,stone,0,.08,0,false);
       for(let i=-1;i<=1;i++){box(.16,.13,20,white,i*7,.16,0,false);box(20,.13,.16,white,0,.16,i*7,false);}
       // Small park square and playground in the south-east.
       box(29,.09,23,sand,26,.045,-28,false);box(12,.13,12,mat(0x759aaf),26,.13,-28,false);
@@ -3282,6 +3375,49 @@ function renderGames(win) {
       // Western neighbourhood: colourful compact houses with collision bounds.
       function house(px,pz,w=7,d=7,color=0xd9c4a0){const bodyMat=mat(color),x0=px,z0=pz;box(w,3.4,d,bodyMat,x0,1.75,z0);const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.78,2.7,4),roof);r.position.set(x0,4.65,z0);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r);box(1.3,2,.16,wood,x0,1.1,z0-d/2-.09);box(1.1,1,.18,blue,x0-w*.25,2,z0-d/2-.1,false);obstacles.push({type:'box',x:px,z:pz,hx:w*.58,hz:d*.58});}
       house(-31,-28,8,8,0xd8c4a0);house(-19,-34,7,8,0xc5d6cb);house(-33,-13,8,7,0xd8b1a4);house(-18,-17,7,7,0xe0d5b3);
+      // A larger town district with genuinely walk-in interiors. The front wall
+      // is split into two sections, leaving a doorway players can pass through.
+      function walkInBuilding(px,pz,w,d,color,kind='home'){
+        const wallMat=mat(color),floorMat=mat(0xb9ad98),insideMat=mat(0x8e7762),glassMat=new T.MeshStandardMaterial({color:0x86c5dd,transparent:true,opacity:.55,roughness:.2});
+        box(w,.22,d,floorMat,px,.11,pz,false);
+        const thick=.55,height=4.2,frontZ=pz-d/2,backZ=pz+d/2;
+        const solid=(ww,dd,x0,z0)=>{box(ww,height,dd,wallMat,x0,height/2,z0);obstacles.push({type:'box',x:x0,z:z0,hx:ww/2,hz:dd/2});};
+        solid(thick,d,px-w/2, pz);solid(thick,d,px+w/2,pz);solid(w,thick,px,backZ);
+        const door=2.6,side=(w-door)/2;
+        solid(side,thick,px-(door/2+side/2),frontZ);solid(side,thick,px+(door/2+side/2),frontZ);
+        box(door,.55,thick,wallMat,px,height-.25,frontZ);
+        // Door frame, windows and a low interior roof rim make the entrance obvious.
+        for(const dx of [-door/2,door/2])box(.18,3.65,.22,wood,px+dx,1.82,frontZ-.12);
+        box(w+.35,.22,d+.35,wood,px,height+.16,pz,false);
+        box(1.4,1.45,.12,glassMat,px-w*.28,2.25,frontZ-.12,false);
+        box(1.4,1.45,.12,glassMat,px+w*.28,2.25,frontZ-.12,false);
+        // Different interiors help each building read as a different place.
+        if(kind==='shop'||kind==='cafe'){
+          box(w*.55,1.05,.9,insideMat,px,.65,pz+1.25);obstacles.push({type:'box',x:px,z:pz+1.25,hx:w*.28,hz:.55});
+          for(let i=0;i<3;i++)box(.42,.5,.42,wood,px-w*.3+i*w*.3,.38,pz-1.2,false);
+          box(2.2,.8,.45,wood,px,2.55,pz+d*.32,false);
+        }else if(kind==='library'){
+          for(const dx of [-w*.29,w*.29]){box(.65,2.3,d*.55,wood,px+dx,1.25,pz+.45);for(let k=0;k<4;k++)box(.12,.18,d*.48,insideMat,px+dx,0.5+k*.45,pz+.45,false);}
+          box(2.6,.9,1.1,insideMat,px,.55,pz-1.15);obstacles.push({type:'box',x:px,z:pz-1.15,hx:1.4,hz:.65});
+        }else{
+          box(2.7,.7,1.2,insideMat,px,.48,pz+.8);obstacles.push({type:'box',x:px,z:pz+.8,hx:1.45,hz:.7});
+          box(1.6,.85,.8,wood,px-2.8,.53,pz-1.4);obstacles.push({type:'box',x:px-2.8,z:pz-1.4,hx:.9,hz:.5});
+        }
+      }
+      walkInBuilding(-57,-35,13,11,0xd9c4a0,'shop');
+      walkInBuilding(-57,3,14,12,0xc7d6ce,'cafe');
+      walkInBuilding(55,-49,14,12,0xd8c2ac,'home');
+      walkInBuilding(55,-13,13,11,0xd7d3bb,'library');
+      walkInBuilding(56,28,14,12,0xd2c7df,'home');
+      walkInBuilding(18,61,13,11,0xe0c5a8,'shop');
+      // Long streets connect the original park to the new residential district.
+      box(6,.09,146,path,-42,.035,0,false);box(6,.09,146,path,42,.035,0,false);
+      box(146,.09,6,path,0,.04,43,false);box(146,.09,6,path,0,.04,-65,false);
+      for(const [px,pz] of [[-70,-10],[-70,40],[70,-30],[70,35],[0,70]]){
+        const pole=new T.Mesh(new T.CylinderGeometry(.12,.16,3.4,8),dark);pole.position.set(px,1.7,pz);pole.castShadow=true;scene.add(pole);
+        const lamp=new T.Mesh(new T.SphereGeometry(.3,8,8),mat(0xffedb2,.4));lamp.position.set(px,3.5,pz);scene.add(lamp);
+      }
+
       // North-west woodland with trunks, layered canopies, rocks and clearings.
       function tree(px,pz,size=1){const trunk=new T.Mesh(new T.CylinderGeometry(.18*size,.28*size,1.6*size,7),wood);trunk.position.set(px,.8*size,pz);trunk.castShadow=true;scene.add(trunk);const crown=new T.Mesh(new T.ConeGeometry(1.15*size,2.8*size,7),Math.abs(Math.round(px+pz))%2?leaf1:leaf2);crown.position.set(px,2.45*size,pz);crown.castShadow=true;scene.add(crown);const crown2=new T.Mesh(new T.SphereGeometry(.72*size,8,7),leaf2);crown2.position.set(px,2.65*size,pz);crown2.castShadow=true;scene.add(crown2);obstacles.push({type:'circle',x:px,z:pz,r:.65*size});}
       for(let i=0;i<34;i++){const px=-37+(i*13%29),pz=13+(i*17%30);if(Math.abs(px)<7&&Math.abs(pz)<7)continue;if(Math.abs(px)<7&&Math.abs(pz)<12)continue;tree(px,pz,.8+(i%4)*.12);}
@@ -3296,7 +3432,7 @@ function renderGames(win) {
       for(const [px,pz] of [[-9,0],[9,0],[0,-9],[0,9],[-30,1],[8,30]]){const pole=new T.Mesh(new T.CylinderGeometry(.09,.12,3,7),dark);pole.position.set(px,1.5,pz);pole.castShadow=true;scene.add(pole);const lamp=new T.Mesh(new T.SphereGeometry(.28,8,8),mat(0xffedb2,.4));lamp.position.set(px,3.1,pz);scene.add(lamp);}
       for(const [px,pz] of [[-7,8],[7,-8],[8,8],[-8,-8]]){box(2.3,.22,.65,wood,px,.72,pz);for(const dx of [-.8,.8])box(.14,.65,.14,dark,px+dx,.38,pz,false);}
       // Outer boundary walls.
-      const wallMat=mat(0x89959d);for(const [px,pz,sx,sz] of [[0,-48,96,.7],[0,48,96,.7],[-48,0,.7,96],[48,0,.7,96]])box(sx,2.4,sz,wallMat,px,1.2,pz);
+      const wallMat=mat(0x89959d);for(const [px,pz,sx,sz] of [[0,-80,160,.7],[0,80,160,.7],[-80,0,.7,160],[80,0,.7,160]])box(sx,2.4,sz,wallMat,px,1.2,pz);
       const meshes=new Map();
       function makePlayer(id){const group=new T.Group(),body=new T.Mesh(new T.CapsuleGeometry(.32,.55,4,8),new T.MeshStandardMaterial({color:0x6f6bd8,roughness:.6}));body.position.y=.72;body.castShadow=true;group.add(body);const head=new T.Mesh(new T.SphereGeometry(.23,12,10),mat(0xf0c9a7));head.position.y=1.35;group.add(head);const marker=new T.Mesh(new T.ConeGeometry(.16,.35,8),mat(0xffffff));marker.position.set(0,1.8,.3);marker.rotation.x=Math.PI/2;group.add(marker);scene.add(group);meshes.set(id,group);return group;}
       function isBlocked(px,pz){for(const o of obstacles){if(o.type==='circle'){if(Math.hypot(px-o.x,pz-o.z)<o.r+.42)return true;}else if(Math.abs(px-o.x)<o.hx+.4&&Math.abs(pz-o.z)<o.hz+.4)return true;}return false;}
@@ -3310,7 +3446,7 @@ function renderGames(win) {
       stage.querySelectorAll('[data-chase-action]').forEach(b=>{const action=b.dataset.chaseAction;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);if(action==='run')keys['touch-run']=true;else if(y<=.001)verticalVelocity=7.2;});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{if(action==='run')keys['touch-run']=false;}));});
       function animate(now=performance.now()){
         if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
-        const roundOver=stateEl.textContent.includes('Раунд завершён');const forward=roundOver?0:(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),side=roundOver?0:(keys.KeyD||keys.ArrowRight||keys['touch-right']?1:0)-(keys.KeyA||keys.ArrowLeft||keys['touch-left']?1:0);
+        const roundOver=stateEl.textContent.includes('Раунд завершён');const forward=roundOver?0:(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),moveRight=Boolean(keys.KeyD||keys.ArrowRight||keys['touch-right']),moveLeft=Boolean(keys.KeyA||keys.ArrowLeft||keys['touch-left']),side=roundOver?0:(moveRight?1:0)-(moveLeft?1:0);
         if(forward||side){const length=Math.hypot(forward,side)||1,run=keys.ShiftLeft||keys.ShiftRight||keys['touch-run'],speed=run?8.8:5.2,fx=forward/length,sx=side/length;const dx=(Math.sin(cameraYaw)*fx+Math.cos(cameraYaw)*sx)*speed*dt,dz=(Math.cos(cameraYaw)*fx-Math.sin(cameraYaw)*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;rotation=Math.atan2(dx,dz);}
         if(y>0||verticalVelocity>0){y+=verticalVelocity*dt;verticalVelocity-=19*dt;if(y<=0){y=0;verticalVelocity=0;}}
         const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.y=y;own.rotation=rotation;}

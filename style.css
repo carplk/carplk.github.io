@@ -1784,3 +1784,34 @@ body{font-size:calc(14px * var(--ui-scale,1))}#desktop{font-size:calc(14px * var
 .app-store-admin-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--md-outline-variant,rgba(128,128,128,.25));padding-bottom:10px}.app-store-admin-tabs button.active{background:var(--md-primary-container,rgba(128,128,128,.18));border-color:var(--md-primary,var(--border-color))}.app-feedback-card.is-new{border-color:var(--md-primary,#8b80ff);box-shadow:inset 3px 0 0 var(--md-primary,#8b80ff)}.app-feedback-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.app-feedback-head small{color:var(--md-on-surface-variant,#999)}.app-feedback-message{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.app-store-admin-tabs [data-feedback-count]{font-size:11px}
 
 .app-store-submit input[type=file]{max-width:100%;padding:8px;background:var(--surface-container,rgba(128,128,128,.08));border:1px dashed var(--border-color,rgba(128,128,128,.35));border-radius:10px}.app-store-submit [data-app-file-name]{overflow-wrap:anywhere}
+
+/* v1.30.0 beta — unified chats, community handles, app visibility and expanded chase map */
+.people-sidebar-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.people-sidebar-tools .room-directory-open{font-size:12px;padding:7px 10px;white-space:nowrap}
+.people-room-list-section{display:grid;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--md-outline-variant)}
+.people-room-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 5px 3px;color:var(--md-on-surface-variant);font-size:13px}
+.people-inline-action{border:0;background:transparent;color:var(--md-primary);font:inherit;font-size:12px;cursor:pointer;padding:4px 7px;border-radius:8px}
+.people-inline-action:hover{background:var(--md-surface-3)}
+.people-room-empty{padding:2px 7px}
+.people-room-contact .people-avatar{font-size:18px}
+.room-type-filter{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.room-type-filter button{border:1px solid var(--md-outline-variant);border-radius:999px;background:var(--md-surface-2);color:var(--md-on-surface);padding:7px 13px}
+.room-type-filter button.selected{background:var(--md-secondary-container);color:var(--md-on-secondary-container);border-color:transparent}
+.room-create-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;padding:12px;border:1px solid var(--md-outline-variant);border-radius:16px;background:var(--md-surface-2)}
+.room-create-form input,.room-create-form select{min-width:0;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--md-outline-variant);border-radius:11px;background:var(--md-surface-1);color:var(--md-on-surface)}
+.room-create-form button{grid-column:1/-1}
+.room-card-handle{color:var(--md-primary);font-weight:600;letter-spacing:.02em}
+.app-managed-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.app-managed-row>span{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.app-managed-row .app-store-actions{flex:0 1 auto}
+.app-coming-soon{display:inline-flex;align-items:center;justify-self:start;width:max-content;max-width:100%;padding:5px 9px;border-radius:999px;background:var(--md-tertiary-container);color:var(--md-on-tertiary-container);font-size:12px;font-weight:650}
+.chase-canvas-wrap{height:clamp(340px,62vh,620px)}
+@media(max-width:760px){
+  .people-sidebar-tools{justify-content:flex-start}
+  .people-sidebar-tools .room-directory-open{font-size:11px;padding:6px 8px}
+  .room-create-form{grid-template-columns:1fr}
+  .room-create-form button{grid-column:auto}
+  .chase-canvas-wrap{height:56dvh;min-height:300px}
+}
+
+.app-store-submit select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border-color,rgba(128,128,128,.3));border-radius:10px;background:var(--surface,rgba(128,128,128,.08));color:inherit;font:inherit}
