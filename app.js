@@ -285,9 +285,10 @@ async function loadStoreAppRuntime(frame, runtimePath) {
   }
   if (!/<html[\s>]/i.test(html)) throw new Error('Сервер вернул некорректный HTML приложения.');
   const csp = `<meta http-equiv="Content-Security-Policy" content="${STORE_APP_RUNTIME_CSP}">`;
+  const darkDefaults = `<style id="chat-app-dark-default">html,body{background:#000!important;color:#f4f4f5!important;color-scheme:dark}body{min-height:100vh}</style>`;
   const protectedHtml = /<head[^>]*>/i.test(html)
-    ? html.replace(/<head([^>]*)>/i, (_match, attrs) => `<head${attrs}>${csp}`)
-    : `<!doctype html><html><head>${csp}</head><body>${html}</body></html>`;
+    ? html.replace(/<head([^>]*)>/i, (_match, attrs) => `<head${attrs}>${csp}`) + darkDefaults
+    : `<!doctype html><html><head>${csp}</head><body>${html}${darkDefaults}</body></html>`;
   frame.srcdoc = protectedHtml;
 }
 function attachStoreAppBridge(appId, frame) {
