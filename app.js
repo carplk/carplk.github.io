@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.7-beta-build-20261212-41';
+const FRONTEND_BUILD_ID = '1.28.8-beta-build-20261213-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -53,7 +53,10 @@ async function checkFrontendBuildVersion() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (typeof data.buildId !== 'string' || !data.buildId) throw new Error('Missing buildId');
-    if (data.buildId !== FRONTEND_BUILD_ID) {
+    const versionOf = value => { const m=String(value).match(/(\d+)\.(\d+)\.(\d+)/); return m ? m.slice(1).map(Number) : null; };
+    const remoteVersion=versionOf(data.buildId), localVersion=versionOf(FRONTEND_BUILD_ID);
+    const remoteIsNewer=remoteVersion&&localVersion&&remoteVersion.some((n,i)=>n>localVersion[i]&&remoteVersion.slice(0,i).every((v,j)=>v===localVersion[j]));
+    if (remoteIsNewer) {
       banner.dataset.state = 'outdated';
       if (message) message.textContent = 'Доступна другая версия сайта. Обнови страницу, чтобы загрузить последние файлы.';
       banner.classList.remove('hidden');
@@ -150,7 +153,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { clicker: ['🪙','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['🎮','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -688,7 +691,7 @@ function openWindow(type, data = {}) {
   win.dataset.type = type;
   if (data.id) win.dataset.chatId = data.id;
   win.style.zIndex = String(++zTop);
-  const icons = { clicker: '🪙', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '🎮', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
+  const icons = { clicker: '◉', chat: '✧', settings: '⌘', history: '◷', people: '♡', music: '♫', photo: '▧', games: '◇', code: '⌘', notifications: '♢', appearance: '✺', about: 'ⓘ' };
   win.innerHTML = `
     <div class="window-header">
       <div class="window-heading"><span class="window-app-icon">${icons[type] || '◈'}</span><div class="window-title-wrap"><div class="window-title">${escapeHTML(titles[type] || 'Окно')}</div></div></div>
@@ -1635,6 +1638,7 @@ function applyAppearance(settings = getAppearance()) {
   const root=document.documentElement;
   root.style.setProperty('--ui-scale', String((Number(settings.uiScale)||100)/100));
   root.style.setProperty('--message-scale', String((Number(settings.messageScale)||100)/100));
+  root.dataset.uiScale=String(Number(settings.uiScale)||100); root.dataset.messageScale=String(Number(settings.messageScale)||100);
   const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
   const mode=settings.mode||'dark';
   const seed=/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:preset.accent;
@@ -1691,7 +1695,7 @@ function renderAppearance(win) {
   $('.theme-seed-control',body)?.addEventListener('input',event=>{const next={...getAppearance(),seed:event.target.value};localStorage.setItem('ai2000.appearance',JSON.stringify(next));applyAppearance(next);});
   $('.theme-seed-control',body)?.addEventListener('change',event=>save({seed:event.target.value}));
   $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
-  const applyScales=()=>{const ui=Number($('.ui-scale-control',body)?.value||100),msg=Number($('.message-scale-control',body)?.value||100);document.documentElement.style.setProperty('--ui-scale',String(ui/100));document.documentElement.style.setProperty('--message-scale',String(msg/100));$('.ui-scale-value',body).textContent=ui+'%';$('.message-scale-value',body).textContent=msg+'%';};
+  const applyScales=()=>{const ui=Number($('.ui-scale-control',body)?.value||100),msg=Number($('.message-scale-control',body)?.value||100);document.documentElement.style.setProperty('--ui-scale',String(ui/100));document.documentElement.style.setProperty('--message-scale',String(msg/100));document.documentElement.dataset.uiScale=String(ui);document.documentElement.dataset.messageScale=String(msg);$('.ui-scale-value',body).textContent=ui+'%';$('.message-scale-value',body).textContent=msg+'%';};
   const persistScales=()=>save({uiScale:Number($('.ui-scale-control',body).value),messageScale:Number($('.message-scale-control',body).value)});
   $('.ui-scale-control',body)?.addEventListener('input',applyScales);$('.message-scale-control',body)?.addEventListener('input',applyScales);$('.ui-scale-control',body)?.addEventListener('change',persistScales);$('.message-scale-control',body)?.addEventListener('change',persistScales);
   $('.custom-wallpaper-input',body).addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showToast('Файл обоев должен быть меньше 2 МБ.','warning');return;}const reader=new FileReader();reader.onload=()=>{save({customWallpaper:reader.result});showToast('Свои обои применены.','success');};reader.readAsDataURL(file);});
@@ -1723,14 +1727,14 @@ function renderPeople(win) {
       <div class="people-layout">
         <aside class="people-sidebar">
           <div class="people-sidebar-head"><div><h2>Чаты</h2><p>Личные сообщения между аккаунтами</p></div><button class="secondary people-refresh" type="button" title="Обновить">↻</button></div>
-          <label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи логин…" maxlength="24" autocomplete="off"></label>
+          <label class="people-search-label">Найти пользователя<input class="people-search" placeholder="Введи юзернейм…" maxlength="24" autocomplete="off"></label>
           <div class="people-search-results"></div>
           <div class="people-divider"></div>
           <strong class="people-list-title">Недавние диалоги</strong>
           <div class="people-conversations"><p class="muted">Загружаю…</p></div>
         </aside>
         <section class="people-chat">
-          <div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div>
+          <div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по публичному юзернейму или открой недавний диалог.</small></div>
         </section>
       </div>
     </div>`;
@@ -1767,7 +1771,7 @@ function renderPeople(win) {
     peer = null;
     setTab('chats');
     layout.classList.remove('chat-open');
-    chatPane.innerHTML = '<div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по логину или открой недавний диалог.</small></div>';
+    chatPane.innerHTML = '<div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по публичному юзернейму или открой недавний диалог.</small></div>';
     drawConversations();
     conversationPoll = setInterval(() => {
       if (!win.isConnected) { stop(); return; }
@@ -2146,7 +2150,7 @@ function renderPeople(win) {
           <button class="secondary public-profile-back" type="button">← Назад к чату</button>
           <div class="profile-card">
             <div class="profile-avatar-wrap">${profile.avatar ? `<img class="profile-avatar-img" src="${profile.avatar}" alt="Аватар">` : `<span class="profile-avatar-fallback">${escapeHTML(profile.username[0].toUpperCase())}</span>`}</div>
-            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · логин: ${escapeHTML(profile.username)}</small>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · публичный профиль</small>
               <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
               <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
             </div>
@@ -2275,7 +2279,7 @@ function renderPeople(win) {
           <h2>Профиль</h2><nav class="profile-subtabs"><button class="primary" type="button" data-profile-section="profile">Профиль</button><button class="secondary" type="button" data-profile-section="gifts">Подарки</button><button class="secondary" type="button" data-profile-section="privacy">Приватность</button></nav>
           <div class="profile-card">
             <div class="profile-avatar-wrap"><img class="profile-avatar-img ${profile.avatar ? '' : 'hidden'}" alt="Аватар"><span class="profile-avatar-fallback ${profile.avatar ? 'hidden' : ''}">${escapeHTML(profile.username[0].toUpperCase())}</span></div>
-            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · логин: ${escapeHTML(profile.username)}</small>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · публичный профиль</small>
               <p class="muted">${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
               <p>Баланс: <b>${data.infiniteCoins ? '∞' : Number(data.coins || 0).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1}) + ' 🪙'}</b></p>
             </div>
@@ -2316,7 +2320,7 @@ function renderPeople(win) {
       $('.profile-save', chatPane).addEventListener('click', async () => {
         try {
           await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, displayName: $('.profile-display-name',chatPane).value.trim(), publicUsername: $('.profile-public-username',chatPane).value.trim(), balancePublic: $('.profile-public-balance', chatPane).checked }) });
-          currentUser.displayName=$('.profile-display-name',chatPane).value.trim(); currentUser.publicUsername=$('.profile-public-username',chatPane).value.trim(); currentUser.avatar=avatar; updateCurrentUserDisplay();
+          currentUser.displayName=$('.profile-display-name',chatPane).value.trim(); currentUser.publicUsername=$('.profile-public-username',chatPane).value.trim(); currentUser.username=currentUser.publicUsername; currentUser.avatar=avatar; updateCurrentUserDisplay();
           showToast('Профиль сохранён.', 'success'); openProfile();
         } catch (error) { showToast(error.message, 'error'); }
       });
@@ -2325,7 +2329,7 @@ function renderPeople(win) {
           const handle=$('.profile-public-username',chatPane).value.trim();
           if(!handle){showToast('Сначала сохрани публичный юзернейм.','warning');return;}
           const saved=await api('/api/profile',{method:'PUT',body:JSON.stringify({publicUsername:handle})});
-          currentUser.publicUsername=saved.profile.publicUsername; updateCurrentUserDisplay();
+          currentUser.publicUsername=saved.profile.publicUsername; currentUser.username=saved.profile.publicUsername; updateCurrentUserDisplay();
           const price=Number($('.username-sale-price',chatPane).value);
           await api('/api/usernames/list',{method:'POST',body:JSON.stringify({price})});
           showToast('Юзернейм выставлен на продажу.','success'); openProfile();
@@ -2343,7 +2347,7 @@ function renderPeople(win) {
           market.listings.forEach(item=>{
             const row=document.createElement('article');row.className='username-market-item';
             const details=document.createElement('div');const handle=document.createElement('b');handle.textContent='@'+item.handle;const seller=document.createElement('small');seller.textContent=`Продавец: ${item.seller_name}`;details.append(handle,seller);
-            const action=document.createElement('div');action.className='username-market-action';const price=document.createElement('b');price.textContent=`${item.price.toLocaleString('ru-RU')} 🪙`;const buy=document.createElement('button');buy.type='button';buy.className='primary';buy.textContent='Купить';buy.addEventListener('click',async()=>{if(!await confirmDialog({title:'Купить юзернейм?',message:`@${item.handle} будет назначен твоему аккаунту. Стоимость: ${item.price} монет. Текущий публичный юзернейм нужно предварительно освободить.`,confirmText:'Купить'}))return;try{const result=await api(`/api/usernames/buy/${item.id}`,{method:'POST',body:JSON.stringify({})});showToast(`Куплен @${result.handle}!`,'success');openProfile();}catch(error){showToast(error.message,'error');}});action.append(price,buy);row.append(details,action);target.append(row);
+            const action=document.createElement('div');action.className='username-market-action';const price=document.createElement('b');price.textContent=`${item.price.toLocaleString('ru-RU')} 🪙`;const buy=document.createElement('button');buy.type='button';buy.className='primary';buy.textContent='Купить';buy.addEventListener('click',async()=>{if(!await confirmDialog({title:'Купить юзернейм?',message:`@${item.handle} будет назначен тебе, а твой текущий @${currentUser?.publicUsername||currentUser?.username||'юзернейм'} перейдёт продавцу. Стоимость: ${item.price} монет.`,confirmText:'Купить'}))return;try{const result=await api(`/api/usernames/buy/${item.id}`,{method:'POST',body:JSON.stringify({})});currentUser.username=result.handle;currentUser.publicUsername=result.handle;updateCurrentUserDisplay();showToast(`Куплен @${result.handle}! Твой прежний юзернейм перешёл продавцу.`,'success');openProfile();}catch(error){showToast(error.message,'error');}});action.append(price,buy);row.append(details,action);target.append(row);
           });
         }catch(error){target.textContent=error.message;}
       })();
@@ -2988,7 +2992,7 @@ function renderPhotoEditor(win) {
 function renderGames(win) {
   const body=$('.window-body',win);
   body.innerHTML=`<section class="games-app"><div class="games-home"><div class="utility-hero"><span class="utility-icon">🎮</span><div><h2>Игры</h2><p>Мини-игры в одном приложении. Выбери игру, а для возврата используй кнопку «Назад».</p></div></div>
-    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>Бот, онлайн или вдвоём</small></button><button class="game-card" data-game="chess"><span>♟</span><b>Шахматы</b><small>Бот, онлайн или вдвоём</small></button></div></div><div class="game-stage hidden"></div></section>`;
+    <div class="games-grid"><button class="game-card" data-game="snake"><span>🐍</span><b>Змейка</b><small>3 режима · управление под устройство</small></button><button class="game-card" data-game="mines"><span>💣</span><b>Сапёр</b><small>Ищи безопасные клетки и ставь флажки</small></button><button class="game-card" data-game="2048"><span>🔢</span><b>2048</b><small>Соединяй одинаковые числа</small></button><button class="game-card" data-game="ttt"><span>⭕</span><b>Крестики-нолики</b><small>Бот, онлайн или вдвоём</small></button><button class="game-card" data-game="chess"><span>♟</span><b>Шахматы</b><small>Бот, онлайн или вдвоём</small></button><button class="game-card" data-game="chase"><span>◇</span><b>Догонялки 3D</b><small>Онлайн-лобби · 2–8 игроков</small></button></div></div><div class="game-stage hidden"></div></section>`;
   const home=$('.games-home',body), stage=$('.game-stage',body); let gameCleanup=()=>{};
   function goHome(){gameCleanup();gameCleanup=()=>{};stage.classList.add('hidden');stage.replaceChildren();home.classList.remove('hidden');}
   function startStage(title,icon,markup){home.classList.add('hidden');stage.classList.remove('hidden');stage.innerHTML=`<div class="game-head"><button class="secondary game-back" type="button">← Назад</button><div><span>${icon}</span><b>${title}</b></div><button class="secondary game-restart" type="button">↻ Заново</button></div><div class="game-content">${markup}</div>`;$('.game-back',stage).addEventListener('click',goHome);}
@@ -3054,8 +3058,37 @@ function renderGames(win) {
     function move(dir){const before=board.join(',');for(let line=0;line<4;line++){let ids=Array.from({length:4},(_,k)=>dir==='left'?line*4+k:dir==='right'?line*4+(3-k):dir==='up'?k*4+line:(3-k)*4+line);let vals=ids.map(i=>board[i]).filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++;}else out.push(vals[i]);}while(out.length<4)out.push(0);ids.forEach((id,i)=>board[id]=out[i]);}if(before!==board.join(',')){addTile();render();}}
     const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();move(m[e.key]);}};if(!touchControls)document.addEventListener('keydown',key);stage.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));$('.game-restart',stage).addEventListener('click',()=>{board=Array(16).fill(0);score=0;addTile();addTile();render();});addTile();addTile();render();gameCleanup=()=>{if(!touchControls)document.removeEventListener('keydown',key);};
   }
+  async function startChaseLobby(){
+    startStage('Догонялки 3D','◇',`<section class="chase-lobby"><div class="chase-lobby-top"><p>Создай комнату или присоединись к другим игрокам. Когда соберутся хотя бы двое, начнутся догонялки.</p><label>Игроков максимум<select class="chase-max"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label><button class="primary chase-create">Создать лобби</button></div><div class="chase-rooms"><small class="muted">Загружаю лобби…</small></div><form class="chase-join-form"><input class="chase-code" maxlength="8" placeholder="Код комнаты"><button class="secondary" type="submit">Войти по коду</button></form><p class="game-hint chase-lobby-status">На компьютере: WASD/стрелки. На телефоне: экранные кнопки.</p></section>`);
+    $('.game-restart',stage).classList.add('hidden');const rooms=$('.chase-rooms',stage),status=$('.chase-lobby-status',stage);let timer=null;
+    async function load(){try{const d=await api('/api/games/chase/lobby');rooms.replaceChildren();if(!d.rooms.length){const p=document.createElement('p');p.className='muted';p.textContent='Открытых лобби пока нет.';rooms.append(p);}d.rooms.forEach(room=>{const row=document.createElement('div');row.className='chase-room-row';const info=document.createElement('div');info.innerHTML=`<b>Комната ${escapeHTML(room.id)}</b><small>${room.players}/${room.max_players} игроков · создатель @${escapeHTML(room.host)}</small>`;const join=document.createElement('button');join.className='secondary';join.textContent='Присоединиться';join.addEventListener('click',()=>joinRoom(room.id));row.append(info,join);rooms.append(row);});}catch(e){status.textContent=e.message;}}
+    async function joinRoom(id){try{await api(`/api/games/chase/rooms/${encodeURIComponent(id)}/join`,{method:'POST'});if(timer)clearInterval(timer);startChaseGame(id);}catch(e){showToast(e.message,'error');}}
+    $('.chase-create',stage).addEventListener('click',async()=>{try{const d=await api('/api/games/chase/rooms',{method:'POST',body:JSON.stringify({maxPlayers:Number($('.chase-max',stage).value)})});joinRoom(d.id);}catch(e){showToast(e.message,'error');}});
+    $('.chase-join-form',stage).addEventListener('submit',e=>{e.preventDefault();const id=$('.chase-code',stage).value.trim().toUpperCase();if(id)joinRoom(id);});load();timer=setInterval(load,3000);gameCleanup=()=>{if(timer)clearInterval(timer);};
+  }
+  async function startChaseGame(roomId){
+    const touch=isTouchGameDevice();const controls=touch?`<div class="chase-touch-pad"><button data-chase-dir="up">↑</button><div><button data-chase-dir="left">←</button><button data-chase-dir="down">↓</button><button data-chase-dir="right">→</button></div></div>`:'';
+    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Используй экранные кнопки для движения.':'Движение: WASD или стрелки. Камера следует за персонажем.'} Один игрок водит — коснись другого, чтобы передать роль.</p>`);
+    $('.game-restart',stage).classList.add('hidden');const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,rotation=0,dead=false;
+    const keyDown=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){keys[e.code]=true;e.preventDefault();}};
+    const keyUp=e=>{delete keys[e.code];};
+    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();if(!touch)document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);if(renderer){renderer.dispose();renderer.domElement.remove();}};
+    gameCleanup=cleanup;
+    async function leave(){cleanup();try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/leave`,{method:'POST'});}catch{}goHome();}
+    $('.chase-leave',stage).addEventListener('click',leave);
+    try{if(!window.THREE)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/three@0.160.0/build/three.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-движок. Проверь подключение к интернету.'));document.head.append(script);});if(!window.THREE)throw new Error('3D-движок недоступен. Проверь подключение к интернету.');const T=window.THREE;renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.setSize(canvas.clientWidth||640,canvas.clientHeight||360,false);renderer.shadowMap.enabled=true;scene=new T.Scene();scene.background=new T.Color(0x9fc4df);scene.fog=new T.Fog(0x9fc4df,16,42);camera=new T.PerspectiveCamera(65,1,.1,100);scene.add(new T.HemisphereLight(0xffffff,0x607080,2));const sun=new T.DirectionalLight(0xffffff,2.2);sun.position.set(8,14,6);sun.castShadow=true;scene.add(sun);const floor=new T.Mesh(new T.PlaneGeometry(34,34),new T.MeshStandardMaterial({color:0x789c76,roughness:1}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);const grid=new T.GridHelper(34,34,0xffffff,0x6e8b6b);grid.position.y=.015;scene.add(grid);const wallMat=new T.MeshStandardMaterial({color:0xc7d2dc});for(const [px,pz,sx,sz] of [[0,-17,34,.6],[0,17,34,.6],[-17,0,.6,34],[17,0,.6,34]]){const wall=new T.Mesh(new T.BoxGeometry(sx,2,sz),wallMat);wall.position.set(px,1,pz);wall.castShadow=true;scene.add(wall);}const meshes=new Map();function makePlayer(id){const group=new T.Group(),mat=new T.MeshStandardMaterial({color:0x6f6bd8,roughness:.6}),body=new T.Mesh(new T.CapsuleGeometry(.32,.55,4,8),mat);body.position.y=.72;body.castShadow=true;group.add(body);const head=new T.Mesh(new T.SphereGeometry(.23,12,10),new T.MeshStandardMaterial({color:0xf0c9a7}));head.position.y=1.35;group.add(head);scene.add(group);meshes.set(id,group);return group;}
+      function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resizeObserver=new ResizeObserver(resize);resizeObserver.observe(canvas);resize();
+      if(!touch){document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);}
+      stage.querySelectorAll('[data-chase-dir]').forEach(b=>{const d=b.dataset.chaseDir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys['touch-'+d]=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys['touch-'+d]=false));});
+      function animate(){if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const forward=(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),side=(keys.KeyD||keys.ArrowRight||keys['touch-right']?1:0)-(keys.KeyA||keys.ArrowLeft||keys['touch-left']?1:0);if(forward||side){const speed=.095;x+=Math.sin(rotation)*forward*speed+Math.cos(rotation)*side*speed;z+=Math.cos(rotation)*forward*speed-Math.sin(rotation)*side*speed;x=Math.max(-15.5,Math.min(15.5,x));z=Math.max(-15.5,Math.min(15.5,z));}const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.rotation=rotation;}players.forEach(p=>{let m=meshes.get(p.id)||makePlayer(p.id);m.position.set(p.x,.0,p.z);m.rotation.y=p.rotation||0;const body=m.children[0];body.material.color.setHex(p.tagged?0xd94e61:(p.me?0x5b67d8:0x36a68b));});camera.position.set(x-Math.sin(rotation)*6,5.5,z-Math.cos(rotation)*6);camera.lookAt(x,0.7,z);renderer.render(scene,camera);}
+      animate();
+      async function refresh(){try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const self=players.find(p=>p.me);if(self){me=self;x=self.x;z=self.z;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':(players.find(p=>p.tagged)?.username||'Игрок')+' водит');list.replaceChildren();players.forEach(p=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · '+p.score;list.append(b);});}catch(e){stateEl.textContent=e.message;}}
+      poll=setInterval(refresh,650);moveTimer=setInterval(()=>{if(!dead)api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/move`,{method:'POST',body:JSON.stringify({x,z,rotation})}).catch(()=>{});},160);await refresh();
+    }catch(e){stateEl.textContent=e.message;}
+    gameCleanup=cleanup;
+  }
   function startTtt(){
-    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Играй против компьютера</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашение другого пользователя по логину</small></button><button class="secondary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди</small></button></div>`);
+    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Играй против компьютера</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашение другого пользователя по юзернейму</small></button><button class="secondary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди</small></button></div>`);
     $('.game-restart',stage).classList.add('hidden');
     $('.ttt-bot-mode',stage).addEventListener('click',()=>startLocalTtt(true));
     $('.ttt-local-mode',stage).addEventListener('click',()=>startLocalTtt(false));
@@ -3074,7 +3107,7 @@ function renderGames(win) {
   }
   async function startOnlineLobby(gameType='ttt'){
     const isChess=gameType==='chess', routePrefix=`/api/games/${gameType}`;
-    startStage(isChess?'Шахматы · онлайн':'Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по логину<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
+    startStage(isChess?'Шахматы · онлайн':'Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по юзернейму<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
     $('.game-restart',stage).classList.add('hidden');
     const searchForm=$('.ttt-search-form',stage), searchInput=$('.ttt-search-input',stage), searchResults=$('.ttt-search-results',stage);
     const contactList=$('.ttt-contact-list',stage), incomingList=$('.ttt-incoming-list',stage), outgoingList=$('.ttt-outgoing-list',stage), activeList=$('.ttt-active-list',stage), lobbyStatus=$('.ttt-lobby-status',stage);
@@ -3092,13 +3125,13 @@ function renderGames(win) {
       catch(error){showToast(error.message,'warning');if(button)button.disabled=false;}
     }
     async function loadContacts(){
-      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по логину выше.');return;}
+      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по юзернейму выше.');return;}
         for(const item of data.conversations)userRow(contactList,item.username,'Есть личный чат','Играть',event=>sendInvite(item.username,event.currentTarget),Boolean(item.is_admin));
       }catch(error){empty(contactList,error.message);}
     }
     async function searchPlayers(query){
       searchResults.replaceChildren();if(query.length<2)return;
-      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь логин.');return;}
+      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь юзернейм.');return;}
         for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin),user.display_username||user.username);}
       }catch(error){empty(searchResults,error.message);}
     }
@@ -3170,7 +3203,7 @@ function renderGames(win) {
     await loadContacts();await refreshLobby();lobbyTimer=setInterval(refreshLobby,2200);gameCleanup=stop;
   }
   function startChess(){
-    startStage('Шахматы','♟',`<div class="ttt-mode-chooser chess-mode-chooser"><button class="primary chess-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Партия против компьютера</small></button><button class="secondary chess-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашай игроков по логину</small></button><button class="secondary chess-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока за одним экраном</small></button></div>`);
+    startStage('Шахматы','♟',`<div class="ttt-mode-chooser chess-mode-chooser"><button class="primary chess-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Партия против компьютера</small></button><button class="secondary chess-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашай игроков по юзернейму</small></button><button class="secondary chess-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока за одним экраном</small></button></div>`);
     $('.game-restart',stage).classList.add('hidden');
     $('.chess-bot-mode',stage).addEventListener('click',()=>startLocalChess(true));
     $('.chess-online-mode',stage).addEventListener('click',()=>startOnlineLobby('chess'));
@@ -3206,7 +3239,7 @@ function renderGames(win) {
     function reset(){if(botTimer)clearTimeout(botTimer);botTimer=null;fen=ChessEngine.START_FEN;history=[ChessEngine.positionKey(state())];selected=-1;thinking=false;promotion.classList.add('hidden');if(colorSelect)humanColor=colorSelect.value;if(withBot&&humanColor==='b')queueBot();else render();}
     colorSelect?.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{if(botTimer)clearTimeout(botTimer);};
   }
-  const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt,chess:startChess};
+  const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt,chess:startChess,chase:startChaseLobby};
   $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
   win._cleanup=()=>{gameCleanup();};
 }
@@ -3290,7 +3323,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.7 beta — публичные юзернеймы и маркет</span></div>
+        <div><strong>Версия</strong><span>v1.28.8 beta — публичные юзернеймы и маркет</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

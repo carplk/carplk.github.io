@@ -8,10 +8,11 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
     <title>Чат</title>
-  <link rel="stylesheet" href="/style.css?v=1.28.7-beta-41">
-  <script src="/config.js?v=1.28.7-beta-41"></script>
-  <script src="/chess-engine.js?v=1.28.7-beta-41" defer></script>
-  <script src="/app.js?v=1.28.7-beta-41" defer></script>
+  <link rel="stylesheet" href="/style.css?v=1.28.8-beta-01">
+  <script src="/config.js?v=1.28.8-beta-01"></script>
+  <script src="/chess-engine.js?v=1.28.8-beta-01" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
+  <script src="/app.js?v=1.28.8-beta-01" defer></script>
 </head>
 <body>
   <div id="pagesUpdateBanner" class="pages-update-banner hidden" role="status" aria-live="polite">
@@ -52,7 +53,7 @@
     <header class="desktop-topline glass-panel">
       <button class="start-button" id="startButton" type="button" aria-label="Меню приложений"><span class="start-symbol">✳</span><span>Меню приложений</span></button>
       <div id="taskItems" class="task-items"></div>
-      <div class="topline-center" aria-label="Версия приложения">v1.28.7 beta</div>
+      <div class="topline-center" aria-label="Версия приложения">v1.28.8 beta</div>
       <div class="tray"><span id="clock"></span></div>
       <div class="user-chip"><span class="user-avatar" id="userAvatar">U</span><span id="currentUser">—</span><span class="admin-badge hidden" id="adminBadge" title="Администратор">♛ АДМИН</span></div>
     </header>
@@ -66,10 +67,10 @@
     <aside id="startMenu" class="start-menu glass-panel hidden">
           <button data-open="chat" type="button"><span>✧</span> ИИ</button>
       <button data-open="people" type="button"><span>♡</span> Мессенджер</button>
-      <button data-open="clicker" type="button"><span>🪙</span> Кликер монеток</button>
+      <button data-open="clicker" type="button"><span>◉</span> Кликер монеток</button>
       <button data-open="music" type="button"><span>♫</span> Музыка</button>
 <button data-open="photo" type="button"><span>▧</span> Фото</button>
-      <button data-open="games" type="button"><span>🎮</span> Игры</button>
+      <button data-open="games" type="button"><span>◇</span> Игры</button>
       <button data-open="code" type="button"><span>⌘</span> Выполнение кода</button>
       <button data-open="settings" type="button"><span>⌘</span> API-подключения</button>
       <button data-open="notifications" type="button"><span>♢</span> Уведомления</button>
