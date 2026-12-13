@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.6-beta-build-20261212-40';
+const FRONTEND_BUILD_ID = '1.28.7-beta-build-20261212-41';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -608,16 +608,30 @@ $('#authForm').addEventListener('submit', async event => {
   }
 });
 
+function showAppMenuHint(){
+  if(localStorage.getItem('ai2000.appMenuHintSeen')==='1')return;
+  const button=$('#startButton'); if(!button)return;
+  const hint=document.createElement('div');hint.className='app-menu-hint';hint.setAttribute('role','status');
+  hint.innerHTML='<span class="app-menu-hint-arrow">↙</span><b>Это меню приложений</b><span>Нажми сюда, чтобы открыть приложения</span><button type="button" aria-label="Закрыть подсказку">×</button>';
+  document.body.append(hint);
+  const dismiss=()=>{hint.classList.add('is-hiding');localStorage.setItem('ai2000.appMenuHintSeen','1');setTimeout(()=>hint.remove(),180);};
+  hint.querySelector('button').addEventListener('click',dismiss);
+  button.addEventListener('click',()=>{dismiss();},{once:true});
+  window.addEventListener('resize',()=>{if(!hint.isConnected)return;const r=button.getBoundingClientRect();hint.style.left=`${Math.max(8,Math.min(window.innerWidth-260,r.left))}px`;hint.style.top=`${Math.max(8,r.top-100)}px`;},{passive:true});
+  const r=button.getBoundingClientRect();hint.style.left=`${Math.max(8,Math.min(window.innerWidth-260,r.left))}px`;hint.style.top=`${Math.max(8,r.top-100)}px`;
+}
+
 async function showDesktop() {
   $('#authScreen').classList.add('hidden');
   $('#desktop').classList.remove('hidden');
   try {
     const profileData=await api('/api/profile');
-    currentUser={...currentUser,displayName:profileData.profile.displayName,avatar:profileData.profile.avatar};
+    currentUser={...currentUser,displayName:profileData.profile.displayName,publicUsername:profileData.profile.publicUsername,avatar:profileData.profile.avatar};
     localStorage.setItem('ai2000.appearance',JSON.stringify(profileData.appearance || getAppearance()));
     applyAppearance(profileData.appearance || getAppearance());
     updateCurrentUserDisplay();
     await Promise.all([refreshKeys(), refreshChats()]);
+    showAppMenuHint();
     addLog('success', `Рабочий стол загружен для ${currentUser?.username || 'пользователя'}`);
     // The workspace opens empty. A chat is opened only when an explicit
     // notification/deep link includes ?chat=<id>.
@@ -1789,10 +1803,10 @@ function renderPeople(win) {
         button.type = 'button';
         const avatar = document.createElement('span');
         avatar.className = 'people-avatar';
-        avatar.textContent = item.username[0].toUpperCase();
+        avatar.textContent = String(item.display_username||item.username)[0].toUpperCase();
         const copy = document.createElement('span');
         const title = document.createElement('b');
-        title.textContent = item.username;
+        title.textContent = item.display_username || item.username;
         if (item.is_admin) {
           const badge = document.createElement('span');
           badge.className = 'admin-badge-mini';
@@ -1826,7 +1840,7 @@ function renderPeople(win) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'people-result';
-        button.textContent = user.username;
+        button.textContent = user.display_username || user.username;
         if (user.is_admin) {
           const badge = document.createElement('span');
           badge.className = 'admin-badge-mini';
@@ -2113,7 +2127,7 @@ function renderPeople(win) {
       <div class="people-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
         ${peerProfile?.avatar ? `<img class="people-avatar large" src="${peerProfile.avatar}" alt="">` : `<span class="people-avatar large">${escapeHTML(peerName[0].toUpperCase())}</span>`}
-        <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>Личный диалог</small></div>
+        <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>@${escapeHTML(peerProfile?.publicUsername||username)} · Личный диалог</small></div>
         <button class="secondary people-profile-peer" type="button">Профиль</button>
       </div>
       <div class="people-pinned-banner hidden" role="status"></div>
@@ -2132,7 +2146,7 @@ function renderPeople(win) {
           <button class="secondary public-profile-back" type="button">← Назад к чату</button>
           <div class="profile-card">
             <div class="profile-avatar-wrap">${profile.avatar ? `<img class="profile-avatar-img" src="${profile.avatar}" alt="Аватар">` : `<span class="profile-avatar-fallback">${escapeHTML(profile.username[0].toUpperCase())}</span>`}</div>
-            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.username)}</small>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · логин: ${escapeHTML(profile.username)}</small>
               <p>${profile.balance !== undefined && profile.balance !== null ? `Баланс: ${profile.balance} 🪙` : 'Баланс скрыт'}</p>
               <p>${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
             </div>
@@ -2261,15 +2275,20 @@ function renderPeople(win) {
           <h2>Профиль</h2><nav class="profile-subtabs"><button class="primary" type="button" data-profile-section="profile">Профиль</button><button class="secondary" type="button" data-profile-section="gifts">Подарки</button><button class="secondary" type="button" data-profile-section="privacy">Приватность</button></nav>
           <div class="profile-card">
             <div class="profile-avatar-wrap"><img class="profile-avatar-img ${profile.avatar ? '' : 'hidden'}" alt="Аватар"><span class="profile-avatar-fallback ${profile.avatar ? 'hidden' : ''}">${escapeHTML(profile.username[0].toUpperCase())}</span></div>
-            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.username)}</small>
+            <div><b>${escapeHTML(profile.displayName||profile.username)} ${profile.isAdmin ? '<span class="admin-badge-mini">♛ АДМИН</span>' : ''}</b><small>@${escapeHTML(profile.publicUsername||profile.username)} · логин: ${escapeHTML(profile.username)}</small>
               <p class="muted">${(profile.badges || []).map(b => `${escapeHTML(b.icon)} ${escapeHTML(b.title)}`).join(' · ')}</p>
               <p>Баланс: <b>${data.infiniteCoins ? '∞' : Number(data.coins || 0).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1}) + ' 🪙'}</b></p>
             </div>
           </div>
-          <label class="profile-nickname-label">Отображаемый никнейм<input class="profile-display-name" maxlength="32" value="${escapeHTML(profile.displayName||profile.username)}" placeholder="Никнейм"></label><label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label>
+          <label class="profile-nickname-label">Отображаемый никнейм<input class="profile-display-name" maxlength="32" value="${escapeHTML(profile.displayName||profile.username)}" placeholder="Никнейм"></label>
+          <label class="profile-nickname-label">Публичный юзернейм (не логин)<input class="profile-public-username" maxlength="24" value="${escapeHTML(profile.hasCustomUsername?profile.publicUsername:'')}" placeholder="Например, carplk_2" autocomplete="off"></label>
+          <p class="profile-note">Логин для входа не меняется. Публичный юзернейм видят другие пользователи. 3–24 символа: латиница, цифры, _ или -.</p>
+          <div class="username-market-tools"><label>Цена продажи, монеты<input class="username-sale-price" type="number" min="1" max="1000000" step="1" value="${profile.usernameListing?.price||100}"></label><button class="secondary username-list-button" type="button">${profile.usernameListing?'Обновить цену':'Выставить юзернейм на продажу'}</button>${profile.usernameListing?'<button class="secondary username-unlist-button" type="button">Снять с продажи</button>':''}</div>
+          <label class="profile-upload">Изменить аватар<input class="profile-avatar-input" type="file" accept="image/*" hidden></label>
           <label class="profile-public-toggle"><input class="profile-public-balance" type="checkbox" ${profile.balancePublic ? 'checked' : ''}> Показывать баланс другим пользователям</label>
           <button class="primary profile-save" type="button">Сохранить профиль</button>
-          <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер.</div>
+          <div class="profile-note">Аватар автоматически уменьшается и сжимается перед отправкой на сервер. Продажа юзернеймов происходит только за внутренние монеты; логин аккаунта не продаётся и не меняется.</div>
+          <section class="username-market-section"><h3>Маркет юзернеймов</h3><div class="username-market-list"><p class="muted">Загружаю объявления…</p></div></section>
           <section class="profile-gifts"><h3>Подарки в профиле</h3><div class="profile-gift-list">${(profile.gifts||[]).map(g=>{const c={rose:['🌹','Роза'],star:['⭐','Звезда'],teddy:['🧸','Мишка'],crown:['👑','Корона'],tulip:['🌷','Тюльпан'],bouquet:['💐','Букет'],heart:['💝','Сердце'],cake:['🎂','Торт'],cupcake:['🧁','Кекс'],diamond:['💎','Алмаз'],rocket:['🚀','Ракета'],trophy:['🏆','Кубок'],crystal:['🔮','Кристалл'],duck:['🦆','Уточка'],dog:['🐶','Щенок'],cat:['🐱','Котик'],coffee:['☕','Кофе'],fire:['🔥','Огонь'],clover:['🍀','Клевер'],balloon:['🎈','Шарик'],moon:['🌙','Луна'],planet:['🪐','Планета'],ring:['💍','Кольцо'],gem:['🪷','Самоцвет'],pearl:['🦪','Жемчужина'],phoenix:['🪽','Феникс'],unicorn:['🦄','Единорог'],dragon:['🐉','Дракон'],coral:['🪸','Коралл'],lavender:['🪻','Лаванда'],owl:['🦉','Сова'],fox:['🦊','Лиса'],koala:['🐨','Коала'],whale:['🐳','Кит'],satellite:['🛰️','Спутник'],castle:['🏰','Замок'],treasure:['🧰','Сокровище'],api:['🎁','Подарок']};const x=c[g.gift_type]||['🎁','Подарок'];return `<div class="profile-gift-item ${((giftPrices[g.gift_type]||0)>100)?'gift-premium':''}" data-gift-type="${escapeHTML(g.gift_type)}"><span>${x[0]}</span><div><b>${x[1]}</b><small>${escapeHTML(g.sender)}${g.caption?' · '+escapeHTML(g.caption):''}</small></div>${g.gift_type!=='api'?`<button class="secondary gift-exchange" data-gift-id="${g.id}" type="button">Обменять · ${Math.max(.1,Math.round(({rose:10,star:15,teddy:80,crown:350,tulip:12,bouquet:90,heart:45,cake:55,cupcake:30,diamond:500,rocket:180,trophy:250,crystal:420,duck:1000000,dog:120,cat:100,coffee:8,fire:35,clover:22,balloon:18,moon:650,planet:900,ring:1200,gem:750,pearl:300,phoenix:2500,unicorn:1800,dragon:5000,coral:140,lavender:65,owl:220,fox:160,koala:280,whale:600,satellite:1500,castle:3200,treasure:7500}[g.gift_type]||0)*.9*10)/10)} 🪙</button>`:''}</div>`;}).join('')||'<p class="muted">Пока подарков нет.</p>'}</div><p class="muted">API-ключи, провайдеры и модели в публичном профиле не показываются.</p></section>
           ${profile.isAdmin ? '<div class="admin-badge-manager"><h3>Выдать значок</h3><input class="badge-user" placeholder="Логин пользователя"><div class="badge-fields"><input class="badge-icon" maxlength="8" placeholder="Иконка, например ⭐"><input class="badge-title" maxlength="32" placeholder="Название значка"></div><button class="secondary badge-grant" type="button">Выдать значок</button></div>' : ''}
         </section>`;
@@ -2296,11 +2315,38 @@ function renderPeople(win) {
       });
       $('.profile-save', chatPane).addEventListener('click', async () => {
         try {
-          await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, displayName: $('.profile-display-name',chatPane).value.trim(), balancePublic: $('.profile-public-balance', chatPane).checked }) });
-          currentUser.displayName=$('.profile-display-name',chatPane).value.trim(); currentUser.avatar=avatar; updateCurrentUserDisplay();
-          showToast('Профиль сохранён.', 'success');
+          await api('/api/profile', { method: 'PUT', body: JSON.stringify({ avatar, displayName: $('.profile-display-name',chatPane).value.trim(), publicUsername: $('.profile-public-username',chatPane).value.trim(), balancePublic: $('.profile-public-balance', chatPane).checked }) });
+          currentUser.displayName=$('.profile-display-name',chatPane).value.trim(); currentUser.publicUsername=$('.profile-public-username',chatPane).value.trim(); currentUser.avatar=avatar; updateCurrentUserDisplay();
+          showToast('Профиль сохранён.', 'success'); openProfile();
         } catch (error) { showToast(error.message, 'error'); }
       });
+      $('.username-list-button',chatPane).addEventListener('click',async()=>{
+        try {
+          const handle=$('.profile-public-username',chatPane).value.trim();
+          if(!handle){showToast('Сначала сохрани публичный юзернейм.','warning');return;}
+          const saved=await api('/api/profile',{method:'PUT',body:JSON.stringify({publicUsername:handle})});
+          currentUser.publicUsername=saved.profile.publicUsername; updateCurrentUserDisplay();
+          const price=Number($('.username-sale-price',chatPane).value);
+          await api('/api/usernames/list',{method:'POST',body:JSON.stringify({price})});
+          showToast('Юзернейм выставлен на продажу.','success'); openProfile();
+        } catch(error){showToast(error.message,'error');}
+      });
+      $('.username-unlist-button',chatPane)?.addEventListener('click',async()=>{
+        try{await api(`/api/usernames/list/${profile.usernameListing.id}`,{method:'DELETE'});showToast('Объявление снято.','success');openProfile();}catch(error){showToast(error.message,'error');}
+      });
+      (async()=>{
+        const target=$('.username-market-list',chatPane); if(!target)return;
+        try{
+          const market=await api('/api/usernames/market');
+          target.replaceChildren();
+          if(!market.listings.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет выставленных юзернеймов.';target.append(empty);return;}
+          market.listings.forEach(item=>{
+            const row=document.createElement('article');row.className='username-market-item';
+            const details=document.createElement('div');const handle=document.createElement('b');handle.textContent='@'+item.handle;const seller=document.createElement('small');seller.textContent=`Продавец: ${item.seller_name}`;details.append(handle,seller);
+            const action=document.createElement('div');action.className='username-market-action';const price=document.createElement('b');price.textContent=`${item.price.toLocaleString('ru-RU')} 🪙`;const buy=document.createElement('button');buy.type='button';buy.className='primary';buy.textContent='Купить';buy.addEventListener('click',async()=>{if(!await confirmDialog({title:'Купить юзернейм?',message:`@${item.handle} будет назначен твоему аккаунту. Стоимость: ${item.price} монет. Текущий публичный юзернейм нужно предварительно освободить.`,confirmText:'Купить'}))return;try{const result=await api(`/api/usernames/buy/${item.id}`,{method:'POST',body:JSON.stringify({})});showToast(`Куплен @${result.handle}!`,'success');openProfile();}catch(error){showToast(error.message,'error');}});action.append(price,buy);row.append(details,action);target.append(row);
+          });
+        }catch(error){target.textContent=error.message;}
+      })();
       $$('.gift-exchange',chatPane).forEach(button=>button.addEventListener('click',async()=>{if(!await confirmDialog({title:'Обменять подарок?',message:'Подарок исчезнет из профиля, а на баланс вернётся 90% его стоимости (10% удерживается).',confirmText:'Обменять'}))return;try{const result=await api(`/api/gifts/${button.dataset.giftId}/exchange`,{method:'POST',body:JSON.stringify({})});showToast(`Начислено ${result.coinsEarned} монет.`,'success');openProfile();}catch(e){showToast(e.message,'error');}}));
       if (profile.isAdmin) {
         $('.badge-grant', chatPane).addEventListener('click', async () => {
@@ -2466,7 +2512,7 @@ function renderPeople(win) {
         const card=document.createElement('div');card.className='profile-card room-profile-card';
         const avatar=document.createElement('div');avatar.className='profile-avatar-wrap';
         if(profile.avatar){const img=document.createElement('img');img.className='profile-avatar-img';img.src=profile.avatar;img.alt='Аватар';avatar.append(img);}else{const fallback=document.createElement('span');fallback.className='profile-avatar-fallback';fallback.textContent=String(profile.displayName||profile.username).slice(0,1).toUpperCase();avatar.append(fallback);}
-        const info=document.createElement('div');const title=document.createElement('b');title.textContent=profile.displayName||profile.username;if(profile.isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent=' ♛ АДМИН';title.append(badge);}const login=document.createElement('small');login.textContent='@'+profile.username;info.append(title,login);
+        const info=document.createElement('div');const title=document.createElement('b');title.textContent=profile.displayName||profile.username;if(profile.isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent=' ♛ АДМИН';title.append(badge);}const login=document.createElement('small');login.textContent='@'+(profile.publicUsername||profile.username);info.append(title,login);
         if(profile.balance!==undefined&&profile.balance!==null){const balance=document.createElement('p');balance.textContent=`Баланс: ${profile.balance} 🪙`;info.append(balance);}
         if(profile.badges?.length){const badges=document.createElement('p');badges.className='room-profile-badges';badges.textContent=profile.badges.map(b=>`${b.icon} ${b.title}`).join(' · ');info.append(badges);}
         card.append(avatar,info);panel.append(back,card);
@@ -2483,7 +2529,7 @@ function renderPeople(win) {
     $('.room-add-member',chatPane).addEventListener('click',async()=>{
       const username=await inputDialog({title:'Добавить участника',message:'Укажи логин пользователя, которого нужно пригласить.',label:'Логин пользователя',placeholder:'Например, username или @username',maxLength:24,confirmText:'Добавить'});
       if(!username)return;
-      try{const result=await api(`/api/rooms/${id}/members`,{method:'POST',body:JSON.stringify({username})});showToast(`@${result.username} добавлен(а).`,'success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}
+      try{const result=await api(`/api/rooms/${id}/members`,{method:'POST',body:JSON.stringify({username})});showToast(`@${result.publicUsername||result.username} добавлен(а).`,'success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}
     });
     $('.room-settings-save',chatPane).addEventListener('click',async()=>{
       if(!['owner','admin'].includes(currentRoomRole))return;
@@ -2506,7 +2552,7 @@ function renderPeople(win) {
         const avatarButton=document.createElement('button');avatarButton.type='button';avatarButton.className='room-member-avatar';avatarButton.setAttribute('aria-label',`Открыть профиль @${member.username}`);
         if(member.avatar){const img=document.createElement('img');img.src=member.avatar;img.alt='';avatarButton.append(img);}else avatarButton.textContent=String(member.display_name||member.username).slice(0,1).toUpperCase();
         avatarButton.addEventListener('click',()=>showRoomProfile(member.username));
-        const info=document.createElement('div');info.className='room-member-info';const name=document.createElement('b');name.textContent=member.display_name||member.username;const login=document.createElement('small');login.textContent='@'+member.username;const role=document.createElement('span');role.className='room-role-label';role.textContent=member.role==='owner'?'Владелец':member.role==='admin'?'Администратор':'Участник';info.append(name,login,role);
+        const info=document.createElement('div');info.className='room-member-info';const name=document.createElement('b');name.textContent=member.display_name||member.username;const login=document.createElement('small');login.textContent='@'+(member.public_username||member.username);const role=document.createElement('span');role.className='room-role-label';role.textContent=member.role==='owner'?'Владелец':member.role==='admin'?'Администратор':'Участник';info.append(name,login,role);
         const controls=document.createElement('div');controls.className='room-member-controls';
         if(currentRoomRole==='owner'&&member.role!=='owner'){
           const roleButton=document.createElement('button');roleButton.type='button';roleButton.className='secondary';roleButton.textContent=member.role==='admin'?'Снять админа':'Сделать админом';roleButton.addEventListener('click',async()=>{try{await api(`/api/rooms/${id}/members/${encodeURIComponent(member.username)}/role`,{method:'PATCH',body:JSON.stringify({role:member.role==='admin'?'member':'admin'})});showToast('Роль участника обновлена.','success');await load();membersPanel.classList.remove('hidden');}catch(e){showToast(e.message,'error');}});controls.append(roleButton);
@@ -3035,9 +3081,9 @@ function renderGames(win) {
     let lobbyTimer=null,searchTimer=null,refreshing=false;
     const stop=()=>{if(lobbyTimer)clearInterval(lobbyTimer);if(searchTimer)clearTimeout(searchTimer);lobbyTimer=null;searchTimer=null;};
     function empty(parent,text){const note=document.createElement('small');note.className='muted';note.textContent=text;parent.replaceChildren(note);}
-    function userRow(parent,username,detail,buttonText,handler,isAdmin=false){
+    function userRow(parent,username,detail,buttonText,handler,isAdmin=false,displayUsername=username){
       const row=document.createElement('div');row.className='ttt-list-row';
-      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+username;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
+      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+displayUsername;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
       const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=buttonText;button.addEventListener('click',handler);row.append(copy,button);parent.append(row);return button;
     }
     async function sendInvite(username,button){
@@ -3053,7 +3099,7 @@ function renderGames(win) {
     async function searchPlayers(query){
       searchResults.replaceChildren();if(query.length<2)return;
       try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь логин.');return;}
-        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin));}
+        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin),user.display_username||user.username);}
       }catch(error){empty(searchResults,error.message);}
     }
     async function refreshLobby(){
@@ -3244,7 +3290,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.6 beta — Telegram-бот Gemini и меню чатов</span></div>
+        <div><strong>Версия</strong><span>v1.28.7 beta — публичные юзернеймы и маркет</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
