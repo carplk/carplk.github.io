@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.28.8-beta-build-20261213-01';
+const FRONTEND_BUILD_ID = '1.28.9-beta-build-20261213-02';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3067,23 +3067,77 @@ function renderGames(win) {
     $('.chase-join-form',stage).addEventListener('submit',e=>{e.preventDefault();const id=$('.chase-code',stage).value.trim().toUpperCase();if(id)joinRoom(id);});load();timer=setInterval(load,3000);gameCleanup=()=>{if(timer)clearInterval(timer);};
   }
   async function startChaseGame(roomId){
-    const touch=isTouchGameDevice();const controls=touch?`<div class="chase-touch-pad"><button data-chase-dir="up">↑</button><div><button data-chase-dir="left">←</button><button data-chase-dir="down">↓</button><button data-chase-dir="right">→</button></div></div>`:'';
-    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Используй экранные кнопки для движения.':'Движение: WASD или стрелки. Камера следует за персонажем.'} Один игрок водит — коснись другого, чтобы передать роль.</p>`);
-    $('.game-restart',stage).classList.add('hidden');const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,rotation=0,dead=false;
-    const keyDown=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){keys[e.code]=true;e.preventDefault();}};
+    const touch=isTouchGameDevice();
+    const controls=touch?`<div class="chase-touch-controls"><div class="chase-touch-pad"><button data-chase-dir="up" aria-label="Вперёд">↑</button><div><button data-chase-dir="left" aria-label="Влево">←</button><button data-chase-dir="down" aria-label="Назад">↓</button><button data-chase-dir="right" aria-label="Вправо">→</button></div></div><div class="chase-action-pad"><button class="chase-run" data-chase-action="run">Бег</button><button class="chase-jump" data-chase-action="jump">Прыжок</button></div></div>`:'';
+    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Кнопки движения · удерживай «Бег» для ускорения · «Прыжок» для прыжка.':'WASD/стрелки — движение · Shift — бег · Пробел — прыжок.'} A и D — влево и вправо относительно камеры. Большая карта разделена на несколько зон.</p>`);
+    $('.game-restart',stage).classList.add('hidden');
+    const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);
+    let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0;
+    const keyDown=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(e.code)){if(e.code==='Space'&&!keys.Space&&y<=0.001)verticalVelocity=7.2;keys[e.code]=true;e.preventDefault();}};
     const keyUp=e=>{delete keys[e.code];};
-    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();if(!touch)document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);if(renderer){renderer.dispose();renderer.domElement.remove();}};
+    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);if(renderer){renderer.dispose();renderer.domElement.remove();}};
     gameCleanup=cleanup;
     async function leave(){cleanup();try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/leave`,{method:'POST'});}catch{}goHome();}
     $('.chase-leave',stage).addEventListener('click',leave);
-    try{if(!window.THREE)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/three@0.160.0/build/three.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-движок. Проверь подключение к интернету.'));document.head.append(script);});if(!window.THREE)throw new Error('3D-движок недоступен. Проверь подключение к интернету.');const T=window.THREE;renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.setSize(canvas.clientWidth||640,canvas.clientHeight||360,false);renderer.shadowMap.enabled=true;scene=new T.Scene();scene.background=new T.Color(0x9fc4df);scene.fog=new T.Fog(0x9fc4df,16,42);camera=new T.PerspectiveCamera(65,1,.1,100);scene.add(new T.HemisphereLight(0xffffff,0x607080,2));const sun=new T.DirectionalLight(0xffffff,2.2);sun.position.set(8,14,6);sun.castShadow=true;scene.add(sun);const floor=new T.Mesh(new T.PlaneGeometry(34,34),new T.MeshStandardMaterial({color:0x789c76,roughness:1}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);const grid=new T.GridHelper(34,34,0xffffff,0x6e8b6b);grid.position.y=.015;scene.add(grid);const wallMat=new T.MeshStandardMaterial({color:0xc7d2dc});for(const [px,pz,sx,sz] of [[0,-17,34,.6],[0,17,34,.6],[-17,0,.6,34],[17,0,.6,34]]){const wall=new T.Mesh(new T.BoxGeometry(sx,2,sz),wallMat);wall.position.set(px,1,pz);wall.castShadow=true;scene.add(wall);}const meshes=new Map();function makePlayer(id){const group=new T.Group(),mat=new T.MeshStandardMaterial({color:0x6f6bd8,roughness:.6}),body=new T.Mesh(new T.CapsuleGeometry(.32,.55,4,8),mat);body.position.y=.72;body.castShadow=true;group.add(body);const head=new T.Mesh(new T.SphereGeometry(.23,12,10),new T.MeshStandardMaterial({color:0xf0c9a7}));head.position.y=1.35;group.add(head);scene.add(group);meshes.set(id,group);return group;}
+    try{
+      if(!window.THREE)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/three@0.160.0/build/three.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-движок. Проверь подключение к интернету.'));document.head.append(script);});
+      if(!window.THREE)throw new Error('3D-движок недоступен. Проверь подключение к интернету.');
+      const T=window.THREE;
+      renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(canvas.clientWidth||640,canvas.clientHeight||360,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+      scene=new T.Scene();scene.background=new T.Color(0xa8cbe3);scene.fog=new T.Fog(0xa8cbe3,48,105);camera=new T.PerspectiveCamera(66,1,.1,180);
+      scene.add(new T.HemisphereLight(0xffffff,0x60745a,2.1));const sun=new T.DirectionalLight(0xfff3d8,2.1);sun.position.set(-24,42,-18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+      const worldSize=96,edge=47.5,obstacles=[];
+      const mat=(color,roughness=1)=>new T.MeshStandardMaterial({color,roughness});
+      const grass=mat(0x719b68),path=mat(0xc7b58d),stone=mat(0x89949a),wood=mat(0x805a3e),roof=mat(0x9d5947),blue=mat(0x4b91ae),water=mat(0x4c9bb5,.35),leaf1=mat(0x477c45),leaf2=mat(0x62934e),sand=mat(0xd9bd87),white=mat(0xe2ded0),dark=mat(0x58636a);
+      function box(w,h,d,material,px,py,pz,cast=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(px,py,pz);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh;}
+      const ground=new T.Mesh(new T.PlaneGeometry(worldSize,worldSize),grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+      // Main paths and the central paved square.
+      box(8,.08,92,path,0,.035,0,false);box(92,.08,8,path,0,.04,0,false);box(22,.12,22,stone,0,.08,0,false);
+      for(let i=-1;i<=1;i++){box(.16,.13,20,white,i*7,.16,0,false);box(20,.13,.16,white,0,.16,i*7,false);}
+      // Small park square and playground in the south-east.
+      box(29,.09,23,sand,26,.045,-28,false);box(12,.13,12,mat(0x759aaf),26,.13,-28,false);
+      for(const [px,pz] of [[17,-19],[35,-19],[17,-37],[35,-37]]){const post=box(.45,3,.45,wood,px,1.6,pz);post.castShadow=true;}
+      box(18,.35,.45,roof,26,3.1,-19);box(18,.35,.45,roof,26,3.1,-37);box(.45,.35,18,roof,17,3.1,-28);box(.45,.35,18,roof,35,3.1,-28);
+      // Western neighbourhood: colourful compact houses with collision bounds.
+      function house(px,pz,w=7,d=7,color=0xd9c4a0){const bodyMat=mat(color),x0=px,z0=pz;box(w,3.4,d,bodyMat,x0,1.75,z0);const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.78,2.7,4),roof);r.position.set(x0,4.65,z0);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r);box(1.3,2,.16,wood,x0,1.1,z0-d/2-.09);box(1.1,1,.18,blue,x0-w*.25,2,z0-d/2-.1,false);obstacles.push({type:'box',x:px,z:pz,hx:w*.58,hz:d*.58});}
+      house(-31,-28,8,8,0xd8c4a0);house(-19,-34,7,8,0xc5d6cb);house(-33,-13,8,7,0xd8b1a4);house(-18,-17,7,7,0xe0d5b3);
+      // North-west woodland with trunks, layered canopies, rocks and clearings.
+      function tree(px,pz,size=1){const trunk=new T.Mesh(new T.CylinderGeometry(.18*size,.28*size,1.6*size,7),wood);trunk.position.set(px,.8*size,pz);trunk.castShadow=true;scene.add(trunk);const crown=new T.Mesh(new T.ConeGeometry(1.15*size,2.8*size,7),Math.abs(Math.round(px+pz))%2?leaf1:leaf2);crown.position.set(px,2.45*size,pz);crown.castShadow=true;scene.add(crown);const crown2=new T.Mesh(new T.SphereGeometry(.72*size,8,7),leaf2);crown2.position.set(px,2.65*size,pz);crown2.castShadow=true;scene.add(crown2);obstacles.push({type:'circle',x:px,z:pz,r:.65*size});}
+      for(let i=0;i<34;i++){const px=-37+(i*13%29),pz=13+(i*17%30);if(Math.abs(px)<7&&Math.abs(pz)<7)continue;if(Math.abs(px)<7&&Math.abs(pz)<12)continue;tree(px,pz,.8+(i%4)*.12);}
+      // Eastern lake, grassy shore and a narrow footbridge.
+      const shore=new T.Mesh(new T.CylinderGeometry(13,13,.24,48),sand);shore.position.set(29,.08,25);shore.scale.z=.88;shore.receiveShadow=true;scene.add(shore);
+      const lake=new T.Mesh(new T.CircleGeometry(11.4,48),water);lake.rotation.x=-Math.PI/2;lake.position.set(29,.23,25);lake.scale.y=.88;scene.add(lake);
+      box(3,.3,18,wood,15,.32,25);for(let i=0;i<9;i++)box(3.2,.12,.22,white,15,.52,17+i*2,false);
+      // Rocks around the lake and a small hill in the far north-east.
+      for(let i=0;i<13;i++){const a=i*.48,r=13.2+(i%3)*.8,px=29+Math.cos(a)*r,pz=25+Math.sin(a)*r*.88;const rock=new T.Mesh(new T.DodecahedronGeometry(.65+(i%3)*.18,0),stone);rock.position.set(px,.5,pz);rock.scale.y=.7;rock.castShadow=true;scene.add(rock);obstacles.push({type:'circle',x:px,z:pz,r:.55});}
+      const hill=new T.Mesh(new T.ConeGeometry(8,5,8),mat(0x829b69));hill.position.set(35,2.5,39);hill.castShadow=true;scene.add(hill);
+      // Lamp posts and benches along the paths.
+      for(const [px,pz] of [[-9,0],[9,0],[0,-9],[0,9],[-30,1],[8,30]]){const pole=new T.Mesh(new T.CylinderGeometry(.09,.12,3,7),dark);pole.position.set(px,1.5,pz);pole.castShadow=true;scene.add(pole);const lamp=new T.Mesh(new T.SphereGeometry(.28,8,8),mat(0xffedb2,.4));lamp.position.set(px,3.1,pz);scene.add(lamp);}
+      for(const [px,pz] of [[-7,8],[7,-8],[8,8],[-8,-8]]){box(2.3,.22,.65,wood,px,.72,pz);for(const dx of [-.8,.8])box(.14,.65,.14,dark,px+dx,.38,pz,false);}
+      // Outer boundary walls.
+      const wallMat=mat(0x89959d);for(const [px,pz,sx,sz] of [[0,-48,96,.7],[0,48,96,.7],[-48,0,.7,96],[48,0,.7,96]])box(sx,2.4,sz,wallMat,px,1.2,pz);
+      const meshes=new Map();
+      function makePlayer(id){const group=new T.Group(),body=new T.Mesh(new T.CapsuleGeometry(.32,.55,4,8),new T.MeshStandardMaterial({color:0x6f6bd8,roughness:.6}));body.position.y=.72;body.castShadow=true;group.add(body);const head=new T.Mesh(new T.SphereGeometry(.23,12,10),mat(0xf0c9a7));head.position.y=1.35;group.add(head);const marker=new T.Mesh(new T.ConeGeometry(.16,.35,8),mat(0xffffff));marker.position.set(0,1.8,.3);marker.rotation.x=Math.PI/2;group.add(marker);scene.add(group);meshes.set(id,group);return group;}
+      function isBlocked(px,pz){for(const o of obstacles){if(o.type==='circle'){if(Math.hypot(px-o.x,pz-o.z)<o.r+.42)return true;}else if(Math.abs(px-o.x)<o.hx+.4&&Math.abs(pz-o.z)<o.hz+.4)return true;}return false;}
       function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resizeObserver=new ResizeObserver(resize);resizeObserver.observe(canvas);resize();
-      if(!touch){document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);}
-      stage.querySelectorAll('[data-chase-dir]').forEach(b=>{const d=b.dataset.chaseDir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys['touch-'+d]=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys['touch-'+d]=false));});
-      function animate(){if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const forward=(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),side=(keys.KeyD||keys.ArrowRight||keys['touch-right']?1:0)-(keys.KeyA||keys.ArrowLeft||keys['touch-left']?1:0);if(forward||side){const speed=.095;x+=Math.sin(rotation)*forward*speed+Math.cos(rotation)*side*speed;z+=Math.cos(rotation)*forward*speed-Math.sin(rotation)*side*speed;x=Math.max(-15.5,Math.min(15.5,x));z=Math.max(-15.5,Math.min(15.5,z));}const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.rotation=rotation;}players.forEach(p=>{let m=meshes.get(p.id)||makePlayer(p.id);m.position.set(p.x,.0,p.z);m.rotation.y=p.rotation||0;const body=m.children[0];body.material.color.setHex(p.tagged?0xd94e61:(p.me?0x5b67d8:0x36a68b));});camera.position.set(x-Math.sin(rotation)*6,5.5,z-Math.cos(rotation)*6);camera.lookAt(x,0.7,z);renderer.render(scene,camera);}
+      document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);
+      stage.querySelectorAll('[data-chase-dir]').forEach(b=>{const d=b.dataset.chaseDir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);keys['touch-'+d]=true;});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys['touch-'+d]=false));});
+      stage.querySelectorAll('[data-chase-action]').forEach(b=>{const action=b.dataset.chaseAction;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);if(action==='run')keys['touch-run']=true;else if(y<=.001)verticalVelocity=7.2;});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{if(action==='run')keys['touch-run']=false;}));});
+      function animate(now=performance.now()){
+        if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
+        const forward=(keys.KeyW||keys.ArrowUp||keys['touch-up']?1:0)-(keys.KeyS||keys.ArrowDown||keys['touch-down']?1:0),side=(keys.KeyD||keys.ArrowRight||keys['touch-right']?1:0)-(keys.KeyA||keys.ArrowLeft||keys['touch-left']?1:0);
+        if(forward||side){const length=Math.hypot(forward,side)||1,run=keys.ShiftLeft||keys.ShiftRight||keys['touch-run'],speed=run?8.8:5.2,fx=forward/length,sx=side/length;const dx=(Math.sin(rotation)*fx-Math.cos(rotation)*sx)*speed*dt,dz=(Math.cos(rotation)*fx+Math.sin(rotation)*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;}
+        if(y>0||verticalVelocity>0){y+=verticalVelocity*dt;verticalVelocity-=19*dt;if(y<=0){y=0;verticalVelocity=0;}}
+        const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.y=y;own.rotation=rotation;}
+        for(const p of players){let m=meshes.get(p.id)||makePlayer(p.id);if(p.me){m.position.set(x,y,z);}else{const targetY=Number(p.y)||0;m.position.x+=(p.x-m.position.x)*Math.min(1,dt*12);m.position.z+=(p.z-m.position.z)*Math.min(1,dt*12);m.position.y+=(targetY-m.position.y)*Math.min(1,dt*12);}m.rotation.y=p.rotation||0;const body=m.children[0];body.material.color.setHex(p.tagged?0xd94e61:(p.me?0x5b67d8:0x36a68b));}
+        const liveIds=new Set(players.map(p=>String(p.id)));for(const [id,m] of meshes){if(!liveIds.has(String(id))){scene.remove(m);meshes.delete(id);}}
+        camera.position.set(x-Math.sin(rotation)*7,6.2+y*.35,z-Math.cos(rotation)*7);camera.lookAt(x,y+.8,z+1.8);renderer.render(scene,camera);
+      }
       animate();
-      async function refresh(){try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const self=players.find(p=>p.me);if(self){me=self;x=self.x;z=self.z;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':(players.find(p=>p.tagged)?.username||'Игрок')+' водит');list.replaceChildren();players.forEach(p=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · '+p.score;list.append(b);});}catch(e){stateEl.textContent=e.message;}}
-      poll=setInterval(refresh,650);moveTimer=setInterval(()=>{if(!dead)api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/move`,{method:'POST',body:JSON.stringify({x,z,rotation})}).catch(()=>{});},160);await refresh();
+      async function refresh(){if(refreshInFlight||dead)return;refreshInFlight=true;try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const self=players.find(p=>p.me);if(self&&!hasInitialPosition){x=self.x;z=self.z;y=Number(self.y)||0;hasInitialPosition=true;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':(players.find(p=>p.tagged)?.username||'Игрок')+' водит');list.replaceChildren();players.forEach(p=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · '+p.score;list.append(b);});}catch(e){stateEl.textContent=e.message;}finally{refreshInFlight=false;}}
+      poll=setInterval(refresh,350);
+      moveTimer=setInterval(async()=>{if(dead||moveInFlight||!hasInitialPosition)return;moveInFlight=true;try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/move`,{method:'POST',body:JSON.stringify({x,z,y,rotation})});}catch{}finally{moveInFlight=false;}},120);
+      await refresh();
     }catch(e){stateEl.textContent=e.message;}
     gameCleanup=cleanup;
   }
@@ -3323,7 +3377,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.28.8 beta — публичные юзернеймы и маркет</span></div>
+        <div><strong>Версия</strong><span>v1.28.9 beta — улучшенные 3D-догонялки</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
