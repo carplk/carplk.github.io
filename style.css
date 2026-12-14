@@ -1959,3 +1959,75 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 
 /* v1.40.3 hidden gifts viewer */
 .gift-hidden-overlay{position:fixed;inset:0;z-index:1000000;background:#000a;display:grid;place-items:center;padding:16px}.gift-hidden-panel{width:min(560px,100%);max-height:min(80dvh,700px);overflow:auto;background:var(--panel,#211e18);border:1px solid var(--border,#66583e);border-radius:18px;padding:16px}.gift-hidden-panel header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.gift-hidden-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid #ffffff20}
+
+
+/* v1.40.4 beta — fix messenger list height on mobile and desktop */
+.window[data-type="people"] > .window-body {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.window[data-type="people"] .people-shell {
+  display: flex !important;
+  flex: 1 1 0% !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.window[data-type="people"] .people-layout {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+.window[data-type="people"] .people-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.window[data-type="people"] .people-conversations {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  align-content: start !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 760px) {
+  .window[data-type="people"] > .window-body {
+    padding: 9px !important;
+  }
+  .window[data-type="people"] .people-shell {
+    gap: 9px !important;
+  }
+  .window[data-type="people"] .people-layout {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+  .window[data-type="people"] .people-sidebar {
+    flex: 1 1 0% !important;
+    width: 100% !important;
+    max-height: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .window[data-type="people"] .people-conversations {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+  }
+}
