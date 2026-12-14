@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.5-beta-ai-high-demand-retry-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.6-beta-chase-enhanced-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3367,311 +3367,1569 @@ function renderGames(win) {
     function move(dir){const before=board.join(',');for(let line=0;line<4;line++){let ids=Array.from({length:4},(_,k)=>dir==='left'?line*4+k:dir==='right'?line*4+(3-k):dir==='up'?k*4+line:(3-k)*4+line);let vals=ids.map(i=>board[i]).filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++;}else out.push(vals[i]);}while(out.length<4)out.push(0);ids.forEach((id,i)=>board[id]=out[i]);}if(before!==board.join(',')){addTile();render();if(!rewardSubmitted&&Math.max(...board)>=2048)claim2048Reward();}}
     const key=e=>{if(win.classList.contains('minimized')||!win.classList.contains('mobile-active'))return;const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();move(m[e.key]);}};if(!touchControls)document.addEventListener('keydown',key);stage.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>move(b.dataset.move)));$('.game-restart',stage).addEventListener('click',()=>{board=Array(16).fill(0);score=0;beginRewardSession();addTile();addTile();render();});addTile();addTile();render();gameCleanup=()=>{if(!touchControls)document.removeEventListener('keydown',key);};
   }
-  async function startChaseLobby(){
-    startStage('Догонялки 3D','◇',`<section class="chase-lobby"><div class="chase-lobby-top"><p>Создай комнату или присоединись к другим игрокам. Когда соберутся хотя бы двое, начнутся догонялки.</p><label>Игроков максимум<select class="chase-max"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label><label>Время раунда<select class="chase-duration"><option value="60">1 минута</option><option value="120">2 минуты</option><option value="180" selected>3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option></select></label><button class="primary chase-create">Создать лобби</button></div><div class="chase-rooms"><small class="muted">Загружаю лобби…</small></div><form class="chase-join-form"><input class="chase-code" maxlength="8" placeholder="Код комнаты"><button class="secondary" type="submit">Войти по коду</button></form><p class="game-hint chase-lobby-status">На компьютере: WASD/стрелки. На телефоне: экранные кнопки.</p></section>`);
-    $('.game-restart',stage).classList.add('hidden');const rooms=$('.chase-rooms',stage),status=$('.chase-lobby-status',stage);let timer=null;
-    async function load(){try{const d=await api('/api/games/chase/lobby');rooms.replaceChildren();if(!d.rooms.length){const p=document.createElement('p');p.className='muted';p.textContent='Открытых лобби пока нет.';rooms.append(p);}d.rooms.forEach(room=>{const row=document.createElement('div');row.className='chase-room-row';const info=document.createElement('div');info.innerHTML=`<b>Комната ${escapeHTML(room.id)}</b><small>${room.players}/${room.max_players} игроков · ${Math.round(room.duration_seconds/60)} мин · создатель @${escapeHTML(room.host)}</small>`;const join=document.createElement('button');join.className='secondary';join.textContent='Присоединиться';join.addEventListener('click',()=>joinRoom(room.id));row.append(info,join);rooms.append(row);});}catch(e){status.textContent=e.message;}}
-    async function joinRoom(id){try{await api(`/api/games/chase/rooms/${encodeURIComponent(id)}/join`,{method:'POST'});if(timer)clearInterval(timer);startChaseGame(id);}catch(e){showToast(e.message,'error');}}
-    $('.chase-create',stage).addEventListener('click',async()=>{try{const d=await api('/api/games/chase/rooms',{method:'POST',body:JSON.stringify({maxPlayers:Number($('.chase-max',stage).value),durationSeconds:Number($('.chase-duration',stage).value)})});joinRoom(d.id);}catch(e){showToast(e.message,'error');}});
-    $('.chase-join-form',stage).addEventListener('submit',e=>{e.preventDefault();const id=$('.chase-code',stage).value.trim().toUpperCase();if(id)joinRoom(id);});load();timer=setInterval(load,3000);gameCleanup=()=>{if(timer)clearInterval(timer);};
-  }
-  async function startChaseGame(roomId){
-    const touch=isTouchGameDevice();
-    const controls=touch?`<div class="chase-mobile-control-dock" aria-label="Мобильное управление"><div class="chase-joystick" data-chase-joystick role="application" aria-label="Джойстик движения"><div class="chase-joystick-base"><span class="chase-joystick-stick"></span></div><span class="chase-joystick-caption">ДВИЖЕНИЕ</span></div><div class="chase-action-pad"><button type="button" class="chase-run-toggle" data-chase-action="run" aria-pressed="false">🏃 Бег: выкл</button><button type="button" class="chase-jump" data-chase-action="jump">⬆ Прыжок</button></div></div>`:'';
-    startStage('Догонялки 3D','◇',`<div class="chase-game-toolbar"><b class="chase-state">Подключение…</b><button class="secondary chase-leave">Покинуть комнату</button></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas></div>${controls}<div class="chase-player-list"></div><p class="game-hint">${touch?'Двигай джойстик · нажимай «Бег» для переключения ускорения · «Прыжок» для прыжка.':'W/S или ↑/↓ — вперёд/назад · A и ← — вправо · D и → — влево · Shift — бег · Пробел — прыжок.'} Камеру можно поворачивать перетаскиванием по игровому полю. A/D двигают влево/вправо относительно камеры.</p>`);
-    $('.game-content',stage).classList.add('chase-game-content');
-    $('.game-restart',stage).classList.add('hidden');
-    const canvas=$('.chase-canvas',stage),stateEl=$('.chase-state',stage),list=$('.chase-player-list',stage);
-    let renderer=null,scene=null,camera=null,raf=0,poll=null,moveTimer=null,resizeObserver=null,me=null,players=[],keys={},x=0,z=0,y=0,rotation=0,cameraYaw=0,cameraPitch=.48,verticalVelocity=0,dead=false,hasInitialPosition=false,moveInFlight=false,refreshInFlight=false,lastFrame=0,draggingCamera=false,lastPointerX=0,lastPointerY=0,joystickX=0,joystickY=0,joystickPointerId=null,mobileSprintEnabled=false;
-    const keyControls={ArrowUp:'forward',KeyW:'forward',w:'forward',ArrowDown:'backward',KeyS:'backward',s:'backward',ArrowLeft:'right',KeyA:'right',a:'right',ArrowRight:'left',KeyD:'left',d:'left',ShiftLeft:'sprint',ShiftRight:'sprint'};
-    const keyDown=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space'){if(!keys.jump&&y<=.001)verticalVelocity=7.2;keys.jump=true;e.preventDefault();return;}if(control){keys[control]=true;e.preventDefault();}};
-    const keyUp=e=>{const code=e.code||'',control=keyControls[code]||keyControls[e.key]||keyControls[String(e.key||'').toLowerCase()];if(code==='Space')keys.jump=false;if(control)keys[control]=false;};
-    const clearControls=()=>{keys={};joystickX=0;joystickY=0;joystickPointerId=null;mobileSprintEnabled=false;const stick=stage.querySelector('.chase-joystick-stick');if(stick)stick.style.transform='translate(0px, 0px)';const runButton=stage.querySelector('.chase-run-toggle');if(runButton){runButton.setAttribute('aria-pressed','false');runButton.textContent='🏃 Бег: выкл';runButton.classList.remove('is-active');}};
-    const onWindowBlur=()=>clearControls();
-    const onVisibilityChange=()=>{if(document.hidden)clearControls();};
-    const cleanup=()=>{dead=true;if(raf)cancelAnimationFrame(raf);if(poll)clearInterval(poll);if(moveTimer)clearInterval(moveTimer);resizeObserver?.disconnect();document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);window.removeEventListener('blur',onWindowBlur);document.removeEventListener('visibilitychange',onVisibilityChange);if(renderer){renderer.dispose();renderer.domElement.remove();}};
-    gameCleanup=cleanup;
-    async function leave(){cleanup();try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/leave`,{method:'POST'});}catch{}goHome();}
-    $('.chase-leave',stage).addEventListener('click',leave);
-    try{
-      if(!window.THREE)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/three@0.160.0/build/three.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить 3D-движок. Проверь подключение к интернету.'));document.head.append(script);});
-      if(!window.THREE)throw new Error('3D-движок недоступен. Проверь подключение к интернету.');
-      const T=window.THREE;
-      renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(canvas.clientWidth||640,canvas.clientHeight||360,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-      scene=new T.Scene();scene.background=new T.Color(0xa8cbe3);scene.fog=new T.Fog(0xa8cbe3,82,190);camera=new T.PerspectiveCamera(66,1,.1,280);
-      scene.add(new T.HemisphereLight(0xffffff,0x60745a,2.1));const sun=new T.DirectionalLight(0xfff3d8,2.1);sun.position.set(-24,42,-18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-88;sun.shadow.camera.right=88;sun.shadow.camera.top=88;sun.shadow.camera.bottom=-88;scene.add(sun);
-      const worldSize=160,edge=79,obstacles=[];
-      const mat=(color,roughness=1)=>new T.MeshStandardMaterial({color,roughness});
-      const grass=mat(0x719b68),path=mat(0xc7b58d),stone=mat(0x89949a),wood=mat(0x805a3e),roof=mat(0x9d5947),blue=mat(0x4b91ae),water=mat(0x4c9bb5,.35),leaf1=mat(0x477c45),leaf2=mat(0x62934e),sand=mat(0xd9bd87),white=mat(0xe2ded0),dark=mat(0x58636a);
-      function box(w,h,d,material,px,py,pz,cast=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(px,py,pz);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh;}
-      const ground=new T.Mesh(new T.PlaneGeometry(worldSize,worldSize),grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-      // Main paths and the central paved square.
-      box(8,.08,152,path,0,.035,0,false);box(152,.08,8,path,0,.04,0,false);box(22,.12,22,stone,0,.08,0,false);
-      for(let i=-1;i<=1;i++){box(.16,.13,20,white,i*7,.16,0,false);box(20,.13,.16,white,0,.16,i*7,false);}
-      // Small park square and playground in the south-east.
-      box(29,.09,23,sand,26,.045,-28,false);box(12,.13,12,mat(0x759aaf),26,.13,-28,false);
-      for(const [px,pz] of [[17,-19],[35,-19],[17,-37],[35,-37]]){const post=box(.45,3,.45,wood,px,1.6,pz);post.castShadow=true;}
-      box(18,.35,.45,roof,26,3.1,-19);box(18,.35,.45,roof,26,3.1,-37);box(.45,.35,18,roof,17,3.1,-28);box(.45,.35,18,roof,35,3.1,-28);
-      // Western neighbourhood: colourful compact houses with collision bounds.
-      function house(px,pz,w=7,d=7,color=0xd9c4a0){const bodyMat=mat(color),x0=px,z0=pz;box(w,3.4,d,bodyMat,x0,1.75,z0);const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.78,2.7,4),roof);r.position.set(x0,4.65,z0);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r);box(1.3,2,.16,wood,x0,1.1,z0-d/2-.09);box(1.1,1,.18,blue,x0-w*.25,2,z0-d/2-.1,false);obstacles.push({type:'box',x:px,z:pz,hx:w*.58,hz:d*.58});}
-      house(-31,-28,8,8,0xd8c4a0);house(-19,-34,7,8,0xc5d6cb);house(-33,-13,8,7,0xd8b1a4);house(-18,-17,7,7,0xe0d5b3);
-      // A larger town district with genuinely walk-in interiors. The front wall
-      // is split into two sections, leaving a doorway players can pass through.
-      function walkInBuilding(px,pz,w,d,color,kind='home'){
-        const wallMat=mat(color),floorMat=mat(0xb9ad98),insideMat=mat(0x8e7762),glassMat=new T.MeshStandardMaterial({color:0x86c5dd,transparent:true,opacity:.55,roughness:.2});
-        box(w,.22,d,floorMat,px,.11,pz,false);
-        const thick=.55,height=4.2,frontZ=pz-d/2,backZ=pz+d/2;
-        const solid=(ww,dd,x0,z0)=>{box(ww,height,dd,wallMat,x0,height/2,z0);obstacles.push({type:'box',x:x0,z:z0,hx:ww/2,hz:dd/2});};
-        solid(thick,d,px-w/2, pz);solid(thick,d,px+w/2,pz);solid(w,thick,px,backZ);
-        const door=2.6,side=(w-door)/2;
-        solid(side,thick,px-(door/2+side/2),frontZ);solid(side,thick,px+(door/2+side/2),frontZ);
-        box(door,.55,thick,wallMat,px,height-.25,frontZ);
-        // Door frame, windows and a low interior roof rim make the entrance obvious.
-        for(const dx of [-door/2,door/2])box(.18,3.65,.22,wood,px+dx,1.82,frontZ-.12);
-        box(w+.35,.22,d+.35,wood,px,height+.16,pz,false);
-        box(1.4,1.45,.12,glassMat,px-w*.28,2.25,frontZ-.12,false);
-        box(1.4,1.45,.12,glassMat,px+w*.28,2.25,frontZ-.12,false);
-        // Different interiors help each building read as a different place.
-        if(kind==='shop'||kind==='cafe'){
-          box(w*.55,1.05,.9,insideMat,px,.65,pz+1.25);obstacles.push({type:'box',x:px,z:pz+1.25,hx:w*.28,hz:.55});
-          for(let i=0;i<3;i++)box(.42,.5,.42,wood,px-w*.3+i*w*.3,.38,pz-1.2,false);
-          box(2.2,.8,.45,wood,px,2.55,pz+d*.32,false);
-        }else if(kind==='library'){
-          for(const dx of [-w*.29,w*.29]){box(.65,2.3,d*.55,wood,px+dx,1.25,pz+.45);for(let k=0;k<4;k++)box(.12,.18,d*.48,insideMat,px+dx,0.5+k*.45,pz+.45,false);}
-          box(2.6,.9,1.1,insideMat,px,.55,pz-1.15);obstacles.push({type:'box',x:px,z:pz-1.15,hx:1.4,hz:.65});
-        }else{
-          box(2.7,.7,1.2,insideMat,px,.48,pz+.8);obstacles.push({type:'box',x:px,z:pz+.8,hx:1.45,hz:.7});
-          box(1.6,.85,.8,wood,px-2.8,.53,pz-1.4);obstacles.push({type:'box',x:px-2.8,z:pz-1.4,hx:.9,hz:.5});
-        }
-      }
-      walkInBuilding(-57,-35,13,11,0xd9c4a0,'shop');
-      walkInBuilding(-57,3,14,12,0xc7d6ce,'cafe');
-      walkInBuilding(55,-49,14,12,0xd8c2ac,'home');
-      walkInBuilding(55,-13,13,11,0xd7d3bb,'library');
-      walkInBuilding(56,28,14,12,0xd2c7df,'home');
-      walkInBuilding(18,61,13,11,0xe0c5a8,'shop');
-      // Long streets connect the original park to the new residential district.
-      box(6,.09,146,path,-42,.035,0,false);box(6,.09,146,path,42,.035,0,false);
-      box(146,.09,6,path,0,.04,43,false);box(146,.09,6,path,0,.04,-65,false);
-      for(const [px,pz] of [[-70,-10],[-70,40],[70,-30],[70,35],[0,70]]){
-        const pole=new T.Mesh(new T.CylinderGeometry(.12,.16,3.4,8),dark);pole.position.set(px,1.7,pz);pole.castShadow=true;scene.add(pole);
-        const lamp=new T.Mesh(new T.SphereGeometry(.3,8,8),mat(0xffedb2,.4));lamp.position.set(px,3.5,pz);scene.add(lamp);
-      }
+/*
+ * Догонялки 3D — улучшенный клиентский фрагмент.
+ * Совместим с оболочкой Чата: startChaseLobby(), startChaseGame(roomId),
+ * маршруты /api/games/chase/* и формат JSON не менялись.
+ *
+ * Оболочка предоставляет: $, stage, api(), startStage(), gameCleanup,
+ * goHome(), showToast(), escapeHTML(), isTouchGameDevice(), при необходимости window.THREE.
+ */
 
-      // North-west woodland with trunks, layered canopies, rocks and clearings.
-      function tree(px,pz,size=1){const trunk=new T.Mesh(new T.CylinderGeometry(.18*size,.28*size,1.6*size,7),wood);trunk.position.set(px,.8*size,pz);trunk.castShadow=true;scene.add(trunk);const crown=new T.Mesh(new T.ConeGeometry(1.15*size,2.8*size,7),Math.abs(Math.round(px+pz))%2?leaf1:leaf2);crown.position.set(px,2.45*size,pz);crown.castShadow=true;scene.add(crown);const crown2=new T.Mesh(new T.SphereGeometry(.72*size,8,7),leaf2);crown2.position.set(px,2.65*size,pz);crown2.castShadow=true;scene.add(crown2);obstacles.push({type:'circle',x:px,z:pz,r:.65*size});}
-      for(let i=0;i<34;i++){const px=-37+(i*13%29),pz=13+(i*17%30);if(Math.abs(px)<7&&Math.abs(pz)<7)continue;if(Math.abs(px)<7&&Math.abs(pz)<12)continue;tree(px,pz,.8+(i%4)*.12);}
-      // Eastern lake, grassy shore and a narrow footbridge.
-      const shore=new T.Mesh(new T.CylinderGeometry(13,13,.24,48),sand);shore.position.set(29,.08,25);shore.scale.z=.88;shore.receiveShadow=true;scene.add(shore);
-      const lake=new T.Mesh(new T.CircleGeometry(11.4,48),water);lake.rotation.x=-Math.PI/2;lake.position.set(29,.23,25);lake.scale.y=.88;scene.add(lake);
-      box(3,.3,18,wood,15,.32,25);for(let i=0;i<9;i++)box(3.2,.12,.22,white,15,.52,17+i*2,false);
-      // Rocks around the lake and a small hill in the far north-east.
-      for(let i=0;i<13;i++){const a=i*.48,r=13.2+(i%3)*.8,px=29+Math.cos(a)*r,pz=25+Math.sin(a)*r*.88;const rock=new T.Mesh(new T.DodecahedronGeometry(.65+(i%3)*.18,0),stone);rock.position.set(px,.5,pz);rock.scale.y=.7;rock.castShadow=true;scene.add(rock);obstacles.push({type:'circle',x:px,z:pz,r:.55});}
-      const hill=new T.Mesh(new T.ConeGeometry(8,5,8),mat(0x829b69));hill.position.set(35,2.5,39);hill.castShadow=true;scene.add(hill);
-      // Lamp posts and benches along the paths.
-      for(const [px,pz] of [[-9,0],[9,0],[0,-9],[0,9],[-30,1],[8,30]]){const pole=new T.Mesh(new T.CylinderGeometry(.09,.12,3,7),dark);pole.position.set(px,1.5,pz);pole.castShadow=true;scene.add(pole);const lamp=new T.Mesh(new T.SphereGeometry(.28,8,8),mat(0xffedb2,.4));lamp.position.set(px,3.1,pz);scene.add(lamp);}
-      for(const [px,pz] of [[-7,8],[7,-8],[8,8],[-8,-8]]){box(2.3,.22,.65,wood,px,.72,pz);for(const dx of [-.8,.8])box(.14,.65,.14,dark,px+dx,.38,pz,false);}
-      // Outer boundary walls.
-      const wallMat=mat(0x89959d);for(const [px,pz,sx,sz] of [[0,-80,160,.7],[0,80,160,.7],[-80,0,.7,160],[80,0,.7,160]])box(sx,2.4,sz,wallMat,px,1.2,pz);
-      const meshes=new Map();
-      function makePlayer(id){const group=new T.Group(),body=new T.Mesh(new T.CapsuleGeometry(.32,.55,4,8),new T.MeshStandardMaterial({color:0x6f6bd8,roughness:.6}));body.position.y=.72;body.castShadow=true;group.add(body);const head=new T.Mesh(new T.SphereGeometry(.23,12,10),mat(0xf0c9a7));head.position.y=1.35;group.add(head);const marker=new T.Mesh(new T.ConeGeometry(.16,.35,8),mat(0xffffff));marker.position.set(0,1.8,.3);marker.rotation.x=Math.PI/2;group.add(marker);scene.add(group);meshes.set(id,group);return group;}
-      function isBlocked(px,pz){for(const o of obstacles){if(o.type==='circle'){if(Math.hypot(px-o.x,pz-o.z)<o.r+.42)return true;}else if(Math.abs(px-o.x)<o.hx+.4&&Math.abs(pz-o.z)<o.hz+.4)return true;}return false;}
-      function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resizeObserver=new ResizeObserver(resize);resizeObserver.observe(canvas);resize();
-      const cameraPointerDown=e=>{if(e.button!==undefined&&e.button!==0)return;draggingCamera=true;lastPointerX=e.clientX;lastPointerY=e.clientY;canvas.setPointerCapture?.(e.pointerId);};
-      const cameraPointerMove=e=>{if(!draggingCamera)return;const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;lastPointerX=e.clientX;lastPointerY=e.clientY;cameraYaw-=dx*.006;cameraPitch=Math.max(.16,Math.min(1.05,cameraPitch+dy*.004));};
-      const cameraPointerUp=()=>{draggingCamera=false;};
-      canvas.addEventListener('pointerdown',cameraPointerDown);canvas.addEventListener('pointermove',cameraPointerMove);canvas.addEventListener('pointerup',cameraPointerUp);canvas.addEventListener('pointercancel',cameraPointerUp);canvas.addEventListener('lostpointercapture',cameraPointerUp);
-      document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);window.addEventListener('blur',onWindowBlur);document.addEventListener('visibilitychange',onVisibilityChange);
-      if(touch){
-        const joystick=stage.querySelector('[data-chase-joystick]'),stick=stage.querySelector('.chase-joystick-stick'),runButton=stage.querySelector('.chase-run-toggle'),jumpButton=stage.querySelector('.chase-jump');
-        const updateJoystick=e=>{if(!joystick||e.pointerId!==joystickPointerId)return;const rect=joystick.getBoundingClientRect(),radius=Math.max(20,Math.min(rect.width,rect.height)*.37),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const distance=Math.hypot(dx,dy)||1;if(distance>radius){dx=dx/distance*radius;dy=dy/distance*radius;}joystickX=dx/radius;joystickY=dy/radius;if(Math.hypot(joystickX,joystickY)<.1){joystickX=0;joystickY=0;}if(stick)stick.style.transform=`translate(${dx}px, ${dy}px)`;};
-        const endJoystick=e=>{if(joystickPointerId===null||(e&&e.pointerId!==undefined&&e.pointerId!==joystickPointerId))return;joystickPointerId=null;joystickX=0;joystickY=0;if(stick)stick.style.transform='translate(0px, 0px)';};
-        joystick?.addEventListener('pointerdown',e=>{e.preventDefault();joystickPointerId=e.pointerId;joystick.setPointerCapture?.(e.pointerId);updateJoystick(e);});
-        joystick?.addEventListener('pointermove',e=>{if(joystickPointerId===e.pointerId){e.preventDefault();updateJoystick(e);}});
-        ['pointerup','pointercancel','lostpointercapture'].forEach(type=>joystick?.addEventListener(type,endJoystick));
-        const toggleMobileSprint=()=>{mobileSprintEnabled=!mobileSprintEnabled;runButton?.setAttribute('aria-pressed',String(mobileSprintEnabled));if(runButton){runButton.textContent=mobileSprintEnabled?'🏃 Бег: вкл':'🏃 Бег: выкл';runButton.classList.toggle('is-active',mobileSprintEnabled);}};
-        // Pointer events allow the joystick, sprint and jump to be operated by separate fingers.
-        runButton?.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;toggleMobileSprint();});
-        jumpButton?.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;if(y<=.001)verticalVelocity=7.2;});
+function chaseClamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function chaseLerp(a, b, t){ return a + (b - a) * t; }
+function chaseLerpAngle(a, b, t){
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+function chaseHash(id){
+  const s = String(id);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function chaseColorFromId(id){
+  const palette = [0x2f9d78, 0xd0893a, 0x6d63d6, 0x3b86c8, 0xc45d86, 0x6aaa3a, 0xb86b4a, 0x3aa0a8];
+  return palette[chaseHash(id) % palette.length];
+}
+function chaseRng(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function chaseRadial(x, y, dz){
+  const m = Math.hypot(x, y);
+  if (m < dz || m === 0) return { x: 0, y: 0 };
+  const s = ((m - dz) / (1 - dz)) / m;
+  return { x: x * s, y: y * s };
+}
+function chaseFormatTime(sec){
+  sec = Math.max(0, Math.floor(Number(sec) || 0));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+function chaseDetectQuality(touch){
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory || 8;
+  const save = !!(navigator.connection && navigator.connection.saveData);
+  const small = Math.min(screen.width || 1280, screen.height || 800) < 720;
+  if (save || cores <= 2) return 'low';
+  if ((touch || small) && (cores <= 4 || mem <= 3)) return 'low';
+  if (touch || small) return 'med';
+  return 'high';
+}
+function chaseLoadThree(){
+  if (window.THREE) return Promise.resolve(window.THREE);
+  if (window.__chaseThreePromise) return window.__chaseThreePromise;
+  window.__chaseThreePromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
+    script.async = true;
+    script.onload = () => window.THREE ? resolve(window.THREE) : reject(new Error('3D-движок недоступен. Проверь подключение к интернету.'));
+    script.onerror = () => { window.__chaseThreePromise = null; reject(new Error('Не удалось загрузить 3D-движок. Проверь подключение к интернету.')); };
+    document.head.append(script);
+  });
+  return window.__chaseThreePromise;
+}
+function chaseRoundRect(g, x, y, w, h, r){
+  const rr = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rr, y);
+  g.arcTo(x + w, y, x + w, y + h, rr);
+  g.arcTo(x + w, y + h, x, y + h, rr);
+  g.arcTo(x, y + h, x, y, rr);
+  g.arcTo(x, y, x + w, y, rr);
+  g.closePath();
+}
+function chaseNameSprite(T, text){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  const label = String(text || 'Игрок').slice(0, 16);
+  g.clearRect(0, 0, 256, 64);
+  g.font = '600 28px system-ui, sans-serif';
+  const tw = Math.min(236, Math.ceil(g.measureText(label).width + 28));
+  const x = (256 - tw) / 2;
+  g.fillStyle = 'rgba(14, 22, 30, 0.62)';
+  chaseRoundRect(g, x, 10, tw, 42, 14);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(label, 128, 32);
+  const tex = new T.CanvasTexture(c);
+  tex.needsUpdate = true;
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  tex.minFilter = T.LinearFilter;
+  tex.magFilter = T.LinearFilter;
+  const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  mat.userData.unique = true;
+  const sprite = new T.Sprite(mat);
+  sprite.scale.set(2.15, 0.54, 1);
+  sprite.position.y = 2.22;
+  return sprite;
+}
+function chaseCreateAudio(){
+  let ctx = null, master = null, muted = false, dead = false, noiseBuf = null;
+  const timers = [];
+  try { muted = sessionStorage.getItem('chase-muted') === '1'; } catch (e) {}
+  function ensure(){
+    if (dead || muted) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx){
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.2;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+  function env(peak, dur){
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.03, dur));
+    g.connect(master);
+    return g;
+  }
+  function tone(freq, dur, type, peak, slideTo){
+    if (!ensure()) return;
+    const o = ctx.createOscillator();
+    o.type = type || 'sine';
+    const t = ctx.currentTime;
+    o.frequency.setValueAtTime(Math.max(1, freq), t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + dur);
+    o.connect(env(peak, dur));
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  function noise(dur, peak, freq){
+    if (!ensure()) return;
+    if (!noiseBuf){
+      const len = Math.floor(ctx.sampleRate * 0.2);
+      noiseBuf = ctx.createBuffer(1, Math.max(1, len), ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let s = 0x1234567;
+      for (let i = 0; i < data.length; i++){
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        data[i] = (s / 4294967296) * 2 - 1;
       }
-      function animate(now=performance.now()){
-        if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
-        const roundOver=stateEl.textContent.includes('Раунд завершён');
-        const keyboardForward=(keys.forward?1:0)-(keys.backward?1:0),keyboardSide=(keys.right?1:0)-(keys.left?1:0);
-        const forward=roundOver?0:Math.max(-1,Math.min(1,keyboardForward-joystickY)),side=roundOver?0:Math.max(-1,Math.min(1,keyboardSide-joystickX));
-        if(forward||side){const length=Math.hypot(forward,side)||1,run=touch?mobileSprintEnabled:Boolean(keys.sprint),speed=run?8.8:5.2,fx=forward/length,sx=side/length;
-          // Camera-relative axes: A/Left and a leftward joystick tilt move right; D/Right and a rightward tilt move left.
-          const forwardX=Math.sin(cameraYaw),forwardZ=Math.cos(cameraYaw),rightX=Math.cos(cameraYaw),rightZ=-Math.sin(cameraYaw);
-          const dx=(forwardX*fx+rightX*sx)*speed*dt,dz=(forwardZ*fx+rightZ*sx)*speed*dt;const nx=Math.max(-edge,Math.min(edge,x+dx)),nz=Math.max(-edge,Math.min(edge,z+dz));if(!isBlocked(nx,z))x=nx;if(!isBlocked(x,nz))z=nz;
-          rotation=Math.abs(forward)>.08?Math.atan2(forwardX*Math.sign(forward),forwardZ*Math.sign(forward)):cameraYaw;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = freq || 700;
+    const g = env(peak, dur);
+    src.connect(filter);
+    filter.connect(g);
+    src.start();
+    src.stop(ctx.currentTime + dur + 0.02);
+  }
+  function later(ms, fn){
+    const id = setTimeout(() => { if (!dead) fn(); }, ms);
+    timers.push(id);
+  }
+  return {
+    resume(){ ensure(); },
+    isMuted(){ return muted; },
+    setMuted(v){
+      muted = !!v;
+      try { sessionStorage.setItem('chase-muted', muted ? '1' : '0'); } catch (e) {}
+      if (master) master.gain.value = muted ? 0 : 0.2;
+      if (!muted) ensure();
+    },
+    step(){ noise(0.045, 0.04, 360); },
+    jump(){ tone(200, 0.12, 'sine', 0.07, 540); },
+    land(){ noise(0.07, 0.08, 210); tone(90, 0.06, 'sine', 0.045); },
+    tick(){ tone(880, 0.055, 'square', 0.03); },
+    heart(){ tone(62, 0.08, 'sine', 0.055); },
+    caught(){ tone(300, 0.1, 'sawtooth', 0.045); later(90, () => tone(180, 0.16, 'triangle', 0.05)); },
+    success(){ tone(523, 0.09, 'sine', 0.06); later(85, () => tone(659, 0.09, 'sine', 0.055)); later(170, () => tone(784, 0.15, 'sine', 0.05)); },
+    finish(){ [523, 659, 784, 1046].forEach((f, i) => later(i * 105, () => tone(f, 0.16, 'sine', 0.06))); },
+    dispose(){
+      dead = true;
+      timers.forEach(clearTimeout);
+      if (ctx){ const c = ctx; ctx = null; c.close().catch(() => {}); }
+    }
+  };
+}
+function chaseInjectStyles(){
+  if (document.getElementById('chase-enhanced-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'chase-enhanced-styles';
+  style.textContent = [
+    '.chase-v2,.chase-v2 *{box-sizing:border-box}',
+    '.chase-lobby.chase-v2{width:100%;max-width:720px;margin:0 auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}',
+    '.chase-v2 .chase-lobby-top{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}',
+    '.chase-v2 .chase-lobby-top p{flex:1 1 100%;margin:0;line-height:1.4}',
+    '.chase-v2 .chase-lobby-top label{flex:1 1 140px;display:flex;flex-direction:column;gap:4px;font-size:13px}',
+    '.chase-v2 .chase-max,.chase-v2 .chase-duration,.chase-v2 .chase-code{min-height:44px;width:100%;border-radius:12px;padding:8px 10px}',
+    '.chase-v2 .chase-create{flex:1 1 180px;min-height:48px}',
+    '.chase-v2 .chase-rooms-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}',
+    '.chase-v2 .chase-rooms{display:flex;flex-direction:column;gap:8px;max-height:min(42vh,380px);max-height:min(42dvh,380px);overflow:auto;-webkit-overflow-scrolling:touch}',
+    '.chase-v2 .chase-room-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb, currentColor 14%, transparent);background:color-mix(in srgb, currentColor 6%, transparent)}',
+    '.chase-v2 .chase-room-info{min-width:0;display:flex;flex-direction:column;gap:3px;flex:1}',
+    '.chase-v2 .chase-room-info b,.chase-v2 .chase-room-info small{overflow-wrap:anywhere}',
+    '.chase-v2 .chase-cap-track{display:block;height:5px;border-radius:99px;background:color-mix(in srgb, currentColor 12%, transparent);overflow:hidden;margin-top:4px}',
+    '.chase-v2 .chase-cap{display:block;height:100%;background:#3d9a68;border-radius:inherit}',
+    '.chase-v2 .chase-join-form{display:flex;gap:8px;flex-wrap:wrap;margin:0}',
+    '.chase-v2 .chase-join-form .chase-code{flex:1 1 160px}',
+    '.chase-v2 .chase-join-form button{min-height:44px}',
+    '.chase-v2 .game-hint{font-size:12.5px;line-height:1.35;margin:0}',
+    '.chase-v2 .chase-lobby-status{min-height:1.2em;margin:0;font-size:13px}',
+    '@media (max-width:640px){.chase-v2 .chase-join-form,.chase-v2 .chase-room-row{flex-direction:column;align-items:stretch}.chase-v2 .chase-create,.chase-v2 .chase-join-form button,.chase-v2 .chase-room-row button{width:100%}}',
+    '.chase-game-content.chase-v2{width:100%;max-width:1100px;margin:0 auto;padding-bottom:calc(8px + env(safe-area-inset-bottom))}',
+    '.chase-v2 .chase-game-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:2px 0 8px}',
+    '.chase-v2 .chase-state-wrap{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 180px}',
+    '.chase-v2 .chase-state{display:block;overflow-wrap:anywhere;font-size:14px;line-height:1.3}',
+    '.chase-v2 .chase-toolbar-actions{display:flex;flex-wrap:wrap;gap:6px}',
+    '.chase-v2 .chase-toolbar-actions button{min-height:40px}',
+    '.chase-v2 .chase-stamina{height:7px;width:min(240px,52vw);border-radius:99px;overflow:hidden;background:color-mix(in srgb, currentColor 14%, transparent)}',
+    '.chase-v2 .chase-stamina i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fba78,#e0d36a)}',
+    '.chase-v2 .chase-stamina.is-low i{background:#e15b5b}',
+    '.chase-v2 .chase-canvas-wrap{position:relative;width:100%;height:min(46vh,520px);height:min(46dvh,520px);min-height:180px;border-radius:16px;overflow:hidden;background:#8eb6d4;touch-action:none}',
+    '@media (max-height:720px){.chase-v2 .chase-canvas-wrap{height:min(40vh,420px);height:min(40dvh,420px);min-height:160px}}',
+    '.chase-v2 .chase-canvas{width:100%!important;height:100%!important;display:block!important;touch-action:none!important}',
+    '.chase-v2 .chase-minimap{position:absolute;right:8px;bottom:8px;width:92px;height:92px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(10,20,16,.4);pointer-events:none}',
+    '@media (max-width:380px){.chase-v2 .chase-minimap{width:72px;height:72px}}',
+    '.chase-v2 .chase-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:92%;padding:6px 12px;border-radius:999px;background:rgba(12,18,26,.72);color:#fff;font-size:13px;text-align:center;pointer-events:none;line-height:1.3}',
+    '.chase-v2 .chase-banner.is-urgent{background:#9d2436}',
+    '.chase-v2 .chase-teach{position:absolute;left:8px;right:8px;bottom:8px;text-align:center;color:#fff;font-size:12.5px;line-height:1.35;background:rgba(10,16,22,.5);border-radius:10px;padding:6px 8px;pointer-events:none}',
+    '.chase-v2 .chase-tracker{position:absolute;left:50%;top:46px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65);font-size:12px}',
+    '.chase-v2 .chase-tracker-arrow{font-size:16px;line-height:1;display:block}',
+    '.chase-v2 .chase-vignette,.chase-v2 .chase-flash{position:absolute;inset:0;pointer-events:none}',
+    '.chase-v2 .chase-vignette{opacity:0;transition:opacity .25s;background:radial-gradient(circle at center, transparent 42%, rgba(168,32,52,.48) 100%)}',
+    '.chase-v2 .chase-canvas-wrap.is-tagged .chase-vignette{opacity:1}',
+    '.chase-v2 .chase-flash{opacity:0}',
+    '.chase-v2 .chase-flash.is-bad{animation:chaseFlashBad .45s ease}',
+    '.chase-v2 .chase-flash.is-good{animation:chaseFlashGood .45s ease}',
+    '@keyframes chaseFlashBad{0%{opacity:.5;background:#d94e61}100%{opacity:0}}',
+    '@keyframes chaseFlashGood{0%{opacity:.4;background:#86f0c2}100%{opacity:0}}',
+    '@media (prefers-reduced-motion:reduce){.chase-v2 .chase-flash.is-bad,.chase-v2 .chase-flash.is-good{animation:none}}',
+    '.chase-v2 .chase-mobile-control-dock{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:8px 2px calc(4px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}',
+    '.chase-v2 .chase-joystick{width:132px;height:128px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;touch-action:none}',
+    '.chase-v2 .chase-joystick-base{width:112px;height:112px;border-radius:50%;position:relative;touch-action:none;background:radial-gradient(circle at 50% 42%, color-mix(in srgb, #fff 55%, transparent), color-mix(in srgb, currentColor 18%, transparent));border:2px solid color-mix(in srgb, currentColor 28%, transparent)}',
+    '.chase-v2 .chase-joystick-stick{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#fff;box-shadow:0 6px 14px rgba(0,0,0,.25)}',
+    '.chase-v2 .chase-joystick-caption{font-size:10px;letter-spacing:.08em;opacity:.7}',
+    '.chase-v2 .chase-action-pad{display:flex;flex-direction:column;align-items:center;gap:8px;touch-action:none}',
+    '.chase-v2 .chase-run-toggle{min-width:112px;min-height:48px;border-radius:999px;touch-action:none}',
+    '.chase-v2 .chase-run-toggle.is-active{background:color-mix(in srgb, #2fba78 38%, transparent)}',
+    '.chase-v2 .chase-jump{width:84px;height:84px;border-radius:50%;font-weight:700;touch-action:none}',
+    '.chase-v2 .chase-jump.is-active{transform:scale(.96)}',
+    '.chase-v2 .chase-player-list{display:flex;flex-wrap:wrap;gap:6px;max-height:84px;overflow:auto;margin-top:8px}',
+    '.chase-v2 .chase-player-chip{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;font-size:12px;line-height:1.3;border:1px solid color-mix(in srgb, currentColor 14%, transparent);background:color-mix(in srgb, currentColor 6%, transparent)}',
+    '.chase-v2 .chase-player-chip.tagged{background:color-mix(in srgb, #d94e61 24%, transparent)}',
+    '.chase-v2 .chase-player-chip.is-me{outline:1px solid color-mix(in srgb, currentColor 35%, transparent)}',
+    '.chase-v2 button:focus-visible,.chase-v2 select:focus-visible,.chase-v2 input:focus-visible{outline:2px solid #2f6fed;outline-offset:2px}'
+  ].join('');
+  document.head.append(style);
+}
+function chaseBuzz(ms){
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+function chaseCapture(el, id){
+  try { if (el && el.setPointerCapture) el.setPointerCapture(id); } catch (e) {}
+}
+function chaseMapData(){
+  return {
+    houses: [
+      { x: -31, z: -28, w: 8, d: 8, color: 0xd8c4a0 },
+      { x: -19, z: -34, w: 7, d: 8, color: 0xc5d6cb },
+      { x: -33, z: -13, w: 8, d: 7, color: 0xd8b1a4 },
+      { x: -18, z: -17, w: 7, d: 7, color: 0xe0d5b3 }
+    ],
+    walks: [
+      { x: -57, z: -35, w: 13, d: 11, color: 0xd9c4a0, kind: 'shop' },
+      { x: -57, z: 3, w: 14, d: 12, color: 0xc7d6ce, kind: 'cafe' },
+      { x: 55, z: -49, w: 14, d: 12, color: 0xd8c2ac, kind: 'home' },
+      { x: 55, z: -13, w: 13, d: 11, color: 0xd7d3bb, kind: 'library' },
+      { x: 56, z: 28, w: 14, d: 12, color: 0xd2c7df, kind: 'home' },
+      { x: 18, z: 61, w: 13, d: 11, color: 0xe0c5a8, kind: 'shop' }
+    ],
+    lamps: [[-9, 0], [9, 0], [0, -9], [0, 9], [-30, 1], [8, 30], [-70, -10], [-70, 40], [70, -30], [70, 35], [0, 70], [-42, 22], [42, -22]],
+    benches: [[-7, 8], [7, -8], [8, 8], [-8, -8], [-36, -20], [36, 18]],
+    posts: [[17, -19], [35, -19], [17, -37], [35, -37]]
+  };
+}
+
+async function startChaseLobby(){
+  chaseInjectStyles();
+  startStage('Догонялки 3D', '◇', `<section class="chase-lobby chase-v2"><div class="chase-lobby-top"><p>Создай комнату или присоединись к другим игрокам. Когда соберутся хотя бы двое, начнутся догонялки.</p><label>Игроков максимум<select class="chase-max"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label><label>Время раунда<select class="chase-duration"><option value="60">1 минута</option><option value="120">2 минуты</option><option value="180" selected>3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option></select></label><button class="primary chase-create" type="button">Создать лобби</button></div><div class="chase-rooms-head"><b>Открытые комнаты</b><small class="chase-lobby-meta muted"></small></div><div class="chase-rooms"><small class="muted">Загружаю лобби…</small></div><form class="chase-join-form"><input class="chase-code" maxlength="8" placeholder="Код комнаты" autocomplete="off" enterkeyhint="go"><button class="secondary" type="submit">Войти по коду</button></form><p class="game-hint">На компьютере: WASD или стрелки, Shift — бег, пробел — прыжок. На телефоне: джойстик, кнопки «Бег» и «Прыжок» можно держать одновременно. Камера — жест по полю.</p><p class="chase-lobby-status" aria-live="polite"></p></section>`);
+  const restart = $('.game-restart', stage);
+  if (restart) restart.classList.add('hidden');
+  const rooms = $('.chase-rooms', stage);
+  const status = $('.chase-lobby-status', stage);
+  const meta = $('.chase-lobby-meta', stage);
+  const createBtn = $('.chase-create', stage);
+  let timer = null, loading = false, joining = false, lastSig = '';
+  function stop(){ if (timer){ clearInterval(timer); timer = null; } }
+  async function load(){
+    if (loading) return;
+    loading = true;
+    try {
+      const d = await api('/api/games/chase/lobby');
+      const list = d.rooms || [];
+      const sig = JSON.stringify(list);
+      if (sig !== lastSig){
+        lastSig = sig;
+        rooms.replaceChildren();
+        if (!list.length){
+          const p = document.createElement('p');
+          p.className = 'muted';
+          p.textContent = 'Открытых лобби пока нет.';
+          rooms.append(p);
         }
-        if(y>0||verticalVelocity>0){y+=verticalVelocity*dt;verticalVelocity-=19*dt;if(y<=0){y=0;verticalVelocity=0;}}
-        const own=players.find(p=>p.me);if(own){own.x=x;own.z=z;own.y=y;own.rotation=rotation;}
-        for(const p of players){let m=meshes.get(p.id)||makePlayer(p.id);if(p.me){m.position.set(x,y,z);}else{const targetY=Number(p.y)||0;m.position.x+=(p.x-m.position.x)*Math.min(1,dt*12);m.position.z+=(p.z-m.position.z)*Math.min(1,dt*12);m.position.y+=(targetY-m.position.y)*Math.min(1,dt*12);}m.rotation.y=p.rotation||0;const body=m.children[0];body.material.color.setHex(p.tagged?0xd94e61:(p.me?0x5b67d8:0x36a68b));}
-        const liveIds=new Set(players.map(p=>String(p.id)));for(const [id,m] of meshes){if(!liveIds.has(String(id))){scene.remove(m);meshes.delete(id);}}
-        const orbitDistance=7.5,horizontal=Math.cos(cameraPitch)*orbitDistance;camera.position.set(x-Math.sin(cameraYaw)*horizontal,y+1.2+Math.sin(cameraPitch)*orbitDistance,z-Math.cos(cameraYaw)*horizontal);camera.lookAt(x,y+.85,z);renderer.render(scene,camera);
-      }
-      animate();
-      let roundFinishedNotified=false;
-      async function refresh(){if(refreshInFlight||dead)return;refreshInFlight=true;try{const d=await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}`);players=d.players||[];const ranked=[...players].sort((a,b)=>(a.caught_count||0)-(b.caught_count||0)||(b.score||0)-(a.score||0));if(d.room.status==='finished'&&!roundFinishedNotified){roundFinishedNotified=true;const place=ranked.findIndex(p=>p.me)+1;const prize=place===1?6:place===2?4:Math.max(1,Math.floor((13-place)/5));showToast(`Раунд завершён! Место: ${place}. +${prize} монет.`,'success');} const self=players.find(p=>p.me);if(self&&!hasInitialPosition){x=self.x;z=self.z;y=Number(self.y)||0;hasInitialPosition=true;}stateEl.textContent=`Комната ${roomId} · `+(d.room.status==='waiting'?'ожидание игроков…':d.room.status==='finished'?'Раунд завершён':(players.find(p=>p.tagged)?.username||'Игрок')+' водит · '+Math.floor((d.room.remainingSeconds||0)/60)+':'+String((d.room.remainingSeconds||0)%60).padStart(2,'0'));list.replaceChildren();ranked.forEach((p,index)=>{const b=document.createElement('span');b.className='chase-player-chip'+(p.tagged?' tagged':'');b.textContent=`${index+1}. `+(p.me?'Ты: ':'@')+p.username+(p.tagged?' · водит':'')+' · поймали: '+(p.caught_count||0);list.append(b);});}catch(e){stateEl.textContent=e.message;}finally{refreshInFlight=false;}}
-      poll=setInterval(refresh,350);
-      moveTimer=setInterval(async()=>{if(dead||moveInFlight||!hasInitialPosition||stateEl.textContent.includes('Раунд завершён'))return;moveInFlight=true;try{await api(`/api/games/chase/rooms/${encodeURIComponent(roomId)}/move`,{method:'POST',body:JSON.stringify({x,z,y,rotation})});}catch{}finally{moveInFlight=false;}},120);
-      await refresh();
-    }catch(e){stateEl.textContent=e.message;}
-    gameCleanup=cleanup;
-  }
-  function startTtt(){
-    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Играй против компьютера</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашение другого пользователя по юзернейму</small></button><button class="secondary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди</small></button></div>`);
-    $('.game-restart',stage).classList.add('hidden');
-    $('.ttt-bot-mode',stage).addEventListener('click',()=>startLocalTtt(true));
-    $('.ttt-local-mode',stage).addEventListener('click',()=>startLocalTtt(false));
-    $('.ttt-online-mode',stage).addEventListener('click',()=>startOnlineLobby('ttt'));
-  }
-  function startLocalTtt(withBot=false){
-    let board=Array(9).fill(''),turn='X',done=false,botTimer=null,thinking=false;
-    startStage('Крестики-нолики','⭕',`<div class="ttt-status">Ходит: X</div><div class="ttt-board"></div><p class="game-hint">${withBot?'Ты играешь за X, бот — за O.':'Локальная игра на двоих за одним устройством.'}</p>`);const grid=$('.ttt-board',stage),status=$('.ttt-status',stage);
-    const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-    function result(){const winner=lines.find(line=>board[line[0]]&&board[line[0]]===board[line[1]]&&board[line[1]]===board[line[2]]);if(winner)return board[winner[0]];return board.every(Boolean)?'draw':null;}
-    function minimax(player,depth){const outcome=result();if(outcome==='O')return 10-depth;if(outcome==='X')return depth-10;if(outcome==='draw')return 0;const choices=[];for(let i=0;i<9;i++)if(!board[i]){board[i]=player;const score=minimax(player==='O'?'X':'O',depth+1);board[i]='';choices.push({i,score});}return player==='O'?Math.max(...choices.map(c=>c.score)):Math.min(...choices.map(c=>c.score));}
-    function botMove(){if(done||!withBot||turn!=='O')return;thinking=true;status.textContent='Бот думает…';botTimer=setTimeout(()=>{if(done)return;let best=-Infinity,opts=[];for(let i=0;i<9;i++)if(!board[i]){board[i]='O';const score=minimax('X',0);board[i]='';if(score>best){best=score;opts=[i];}else if(score===best)opts.push(i);}if(opts.length)board[opts[Math.floor(Math.random()*opts.length)]]='O';turn='X';thinking=false;check();render();},300);}
-    function check(){const outcome=result();if(outcome==='X'||outcome==='O'){done=true;status.textContent=withBot?(outcome==='X'?'Ты победил!':'Бот победил!'):`Победили ${outcome}!`;return;}if(outcome==='draw'){done=true;status.textContent='Ничья!';return;}status.textContent=withBot?(turn==='X'?'Твой ход':'Бот думает…'):`Ходит: ${turn}`;}
-    function render(){const previousMarks=Array.isArray(grid._tttPreviousMarks)?grid._tttPreviousMarks:[];grid.replaceChildren();board.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='ttt-cell'+(v==='X'?' mark-x':v==='O'?' mark-o':'');if(v&&previousMarks[i]!==v)b.classList.add('mark-arrive');b.textContent=v;b.disabled=!!v||done||thinking||(withBot&&turn==='O');b.addEventListener('click',()=>{if(done||thinking||board[i]|| (withBot&&turn!=='X'))return;board[i]=turn;turn=turn==='X'?'O':'X';check();render();if(withBot&&!done&&turn==='O')botMove();});grid.append(b);});grid._tttPreviousMarks=board.slice();}
-    function reset(){if(botTimer)clearTimeout(botTimer);board=Array(9).fill('');turn='X';done=false;thinking=false;check();render();}$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{if(botTimer)clearTimeout(botTimer);};
-  }
-  async function startOnlineLobby(gameType='ttt'){
-    const isChess=gameType==='chess', routePrefix=`/api/games/${gameType}`;
-    startStage(isChess?'Шахматы · онлайн':'Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по юзернейму<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
-    $('.game-restart',stage).classList.add('hidden');
-    const searchForm=$('.ttt-search-form',stage), searchInput=$('.ttt-search-input',stage), searchResults=$('.ttt-search-results',stage);
-    const contactList=$('.ttt-contact-list',stage), incomingList=$('.ttt-incoming-list',stage), outgoingList=$('.ttt-outgoing-list',stage), activeList=$('.ttt-active-list',stage), lobbyStatus=$('.ttt-lobby-status',stage);
-    let lobbyTimer=null,searchTimer=null,refreshing=false;
-    const stop=()=>{if(lobbyTimer)clearInterval(lobbyTimer);if(searchTimer)clearTimeout(searchTimer);lobbyTimer=null;searchTimer=null;};
-    function empty(parent,text){const note=document.createElement('small');note.className='muted';note.textContent=text;parent.replaceChildren(note);}
-    function userRow(parent,username,detail,buttonText,handler,isAdmin=false,displayUsername=username){
-      const row=document.createElement('div');row.className='ttt-list-row';
-      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+displayUsername;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
-      const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=buttonText;button.addEventListener('click',handler);row.append(copy,button);parent.append(row);return button;
-    }
-    async function sendInvite(username,button){
-      if(button)button.disabled=true;
-      try{const data=await api(`${routePrefix}/invites`,{method:'POST',body:JSON.stringify({username})});showToast(data.existing?'Приглашение уже ожидает ответа.':`Приглашение отправлено игроку ${data.username}.`,'success');await refreshLobby();}
-      catch(error){showToast(error.message,'warning');if(button)button.disabled=false;}
-    }
-    async function loadContacts(){
-      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по юзернейму выше.');return;}
-        for(const item of data.conversations)userRow(contactList,item.username,'Есть личный чат','Играть',event=>sendInvite(item.username,event.currentTarget),Boolean(item.is_admin));
-      }catch(error){empty(contactList,error.message);}
-    }
-    async function searchPlayers(query){
-      searchResults.replaceChildren();if(query.length<2)return;
-      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь юзернейм.');return;}
-        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin),user.display_username||user.username);}
-      }catch(error){empty(searchResults,error.message);}
-    }
-    async function refreshLobby(){
-      if(refreshing||!stage.isConnected)return;refreshing=true;
-      try{const data=await api(`${routePrefix}/lobby`);
-        incomingList.replaceChildren();if(!data.incoming.length)empty(incomingList,'Пока нет приглашений.');
-        for(const item of data.incoming){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Приглашает сыграть';copy.append(name,note);const actions=document.createElement('div');actions.className='ttt-row-actions';const accept=document.createElement('button');accept.className='primary';accept.type='button';accept.textContent='Принять';accept.addEventListener('click',async()=>{accept.disabled=true;try{const result=await api(`${routePrefix}/invites/${item.id}/accept`,{method:'POST'});openOnlineGame(result.game);}catch(error){showToast(error.message,'error');accept.disabled=false;await refreshLobby();}});const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Отклонить';decline.addEventListener('click',async()=>{try{await api(`${routePrefix}/invites/${item.id}/decline`,{method:'POST'});await refreshLobby();}catch(error){showToast(error.message,'error');}});actions.append(accept,decline);row.append(copy,actions);incomingList.append(row);}
-        outgoingList.replaceChildren();if(!data.outgoing.length)empty(outgoingList,'Нет ожидающих приглашений.');
-        for(const item of data.outgoing){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Ожидает ответа';copy.append(name,note);row.append(copy);outgoingList.append(row);}
-        activeList.replaceChildren();if(!data.games.length)empty(activeList,'Активных игр пока нет.');
-        for(const game of data.games){const mine=isChess?game.white_player===currentUser?.username:game.player_x===currentUser?.username;const opponent=isChess?(mine?game.black_player:game.white_player):(mine?game.player_o:game.player_x);userRow(activeList,opponent,'Игра не завершена','Продолжить',async()=>{try{const result=await api(`${routePrefix}/${encodeURIComponent(game.id)}`);openOnlineGame(result.game);}catch(error){showToast(error.message,'error');}},isChess?(mine?Boolean(game.black_is_admin):Boolean(game.white_is_admin)):(mine?Boolean(game.player_o_is_admin):Boolean(game.player_x_is_admin)));}
-        lobbyStatus.textContent='Приглашение действует 15 минут. Ходы обновляются автоматически.';
-      }catch(error){lobbyStatus.textContent=`Не удалось обновить список: ${error.message}`;}
-      finally{refreshing=false;}
-    }
-    function openOnlineGame(initialGame){
-      gameCleanup();gameCleanup=()=>{};
-      const gameId=initialGame.id;
-      if(isChess){openOnlineChessGame(initialGame);return;}
-      startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online-match"><p class="ttt-status"></p><div class="ttt-match-players"></div><div class="ttt-board"></div><p class="game-hint ttt-match-hint">Игра синхронизируется с сервером.</p></div>`);
-      $('.game-restart',stage).classList.add('hidden');
-      const grid=$('.ttt-board',stage),status=$('.ttt-status',stage),players=$('.ttt-match-players',stage),hint=$('.ttt-match-hint',stage);
-      let game=initialGame,pollTimer=null,loadingMove=false,renderedKey='';
-      function render(){
-        const key=[game.board.join(''),game.status,game.turnUsername,game.winnerUsername,game.youAre].join('|');if(key===renderedKey)return;renderedKey=key;
-        players.textContent=`X — @${game.playerX}${game.playerXIsAdmin?' ♛':''} · O — @${game.playerO}${game.playerOIsAdmin?' ♛':''} · Ты играешь за ${game.youAre}`;
-        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 4 монеты.','success');}}
-        else if(game.status==='draw')status.textContent='Ничья!';
-        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход (${game.youAre})`:`Ходит @${game.turnUsername}.`;
-        hint.textContent=game.status==='active'?'Поле обновляется автоматически на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к списку игр.';
-        grid.replaceChildren();game.board.forEach((value,index)=>{const cell=document.createElement('button');cell.type='button';cell.className='ttt-cell'+(value==='X'?' mark-x':value==='O'?' mark-o':'');cell.textContent=value||'';cell.disabled=Boolean(value)||game.status!=='active'||game.turnUsername!==currentUser?.username||loadingMove;cell.addEventListener('click',async()=>{if(loadingMove)return;loadingMove=true;renderedKey='';render();try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({cell:index})});game=result.game;}catch(error){showToast(error.message,'warning');try{const latest=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=latest.game;}catch{/* Game may have been removed. */}}finally{loadingMove=false;renderedKey='';render();}});grid.append(cell);});
-      }
-      async function pollGame(){if(!stage.isConnected)return; if(loadingMove)return;try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить игру: ${error.message}`;}}
-      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
-    }
-    function openOnlineChessGame(initialGame){
-      gameCleanup();gameCleanup=()=>{};const gameId=initialGame.id;
-      startStage('Шахматы · онлайн','♟',`<div class="chess-match"><div class="chess-player-card chess-player-opponent"><span class="chess-player-avatar chess-opponent-icon">♚</span><span class="chess-player-info"><b class="chess-opponent-name">Соперник</b><small class="chess-opponent-side">Ожидание данных…</small></span></div><p class="chess-status"></p><div class="chess-board" role="group" aria-label="Шахматная доска"></div><div class="chess-player-card chess-player-self"><span class="chess-player-avatar chess-self-icon">♔</span><span class="chess-player-info"><b class="chess-self-name">Ты</b><small class="chess-self-side">Твоя сторона</small></span></div><div class="chess-promotion hidden"><span>Превратить пешку в:</span></div><p class="game-hint chess-match-hint">Партия синхронизируется с сервером.</p></div>`);
-      $('.game-restart',stage).classList.add('hidden');
-      const grid=$('.chess-board',stage),status=$('.chess-status',stage),hint=$('.chess-match-hint',stage),promotion=$('.chess-promotion',stage);
-      const opponentNameEl=$('.chess-opponent-name',stage),opponentSideEl=$('.chess-opponent-side',stage),opponentIcon=$('.chess-opponent-icon',stage),selfNameEl=$('.chess-self-name',stage),selfSideEl=$('.chess-self-side',stage),selfIcon=$('.chess-self-icon',stage);
-      let game=initialGame,pollTimer=null,loadingMove=false,selected=-1,renderedKey='';
-      function render(){
-        const key=[game.fen,game.status,game.turnUsername,game.winnerUsername,selected].join('|');if(key===renderedKey)return;renderedKey=key;
-        const opponentIsBlack=game.youAre==='w',opponentName=opponentIsBlack?game.playerBlack:game.playerWhite,opponentAdmin=opponentIsBlack?game.playerBlackIsAdmin:game.playerWhiteIsAdmin,selfAdmin=opponentIsBlack?game.playerWhiteIsAdmin:game.playerBlackIsAdmin;
-        opponentNameEl.textContent=`@${opponentName}${opponentAdmin?' ♛':''}`;opponentSideEl.textContent=`Соперник · ${opponentIsBlack?'чёрные':'белые'}`;opponentIcon.textContent=opponentIsBlack?'♚':'♔';
-        selfNameEl.textContent=`@${currentUser?.username||'Ты'}${selfAdmin?' ♛':''}`;selfSideEl.textContent=`Ты · ${game.youAre==='w'?'белые':'чёрные'}`;selfIcon.textContent=game.youAre==='w'?'♔':'♚';
-        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 6 монет.','success');}}
-        else if(game.status==='draw')status.textContent=game.resultText||'Ничья!';
-        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход${game.check?' · Шах':''}`:`Ходит @${game.turnUsername}${game.check?' · Шах':''}.`;
-        hint.textContent=game.status==='active'?'Ходы проверяются сервером и синхронизируются на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к играм.';
-        const state=ChessEngine.parseFen(game.fen),mine=game.turnUsername===currentUser?.username&&game.status==='active'&&!loadingMove;
-        drawChessBoard(grid,state,game.moves,game.youAre,selected,mine,(index,legal)=>{
-          if(!mine)return;const piece=state.b[index],own=ChessEngine.colorOf(piece)===state.t;
-          if(selected>=0){const candidates=legal.filter(move=>move.slice(0,2)===ChessEngine.squareName(selected)&&move.slice(2,4)===ChessEngine.squareName(index));
-            if(candidates.length){if(candidates.length>1){showOnlinePromotion(candidates);return;}sendMove(candidates[0]);return;}}
-          if(own){selected=selected===index?-1:index;renderedKey='';render();}else if(selected>=0){selected=-1;renderedKey='';render();}
+        list.forEach(room => {
+          const row = document.createElement('div');
+          row.className = 'chase-room-row';
+          const info = document.createElement('div');
+          info.className = 'chase-room-info';
+          const title = document.createElement('b');
+          title.innerHTML = 'Комната ' + escapeHTML(String(room.id ?? ''));
+          const small = document.createElement('small');
+          const mins = Math.round((Number(room.duration_seconds) || 0) / 60);
+          small.innerHTML = (room.players || 0) + '/' + (room.max_players || 0) + ' игроков · ' + mins + ' мин · @' + escapeHTML(String(room.host || '—'));
+          const track = document.createElement('span');
+          track.className = 'chase-cap-track';
+          const bar = document.createElement('i');
+          bar.className = 'chase-cap';
+          const max = Number(room.max_players) || 1;
+          bar.style.width = chaseClamp(Math.round((Number(room.players) || 0) / max * 100), 0, 100) + '%';
+          track.append(bar);
+          info.append(title, small, track);
+          const join = document.createElement('button');
+          join.type = 'button';
+          join.className = 'secondary';
+          const full = max > 0 && Number(room.players) >= max;
+          join.disabled = full;
+          join.textContent = full ? 'Мест нет' : 'Присоединиться';
+          join.addEventListener('click', () => joinRoom(room.id));
+          row.append(info, join);
+          rooms.append(row);
         });
-        promotion.classList.add('hidden');
       }
-      function showOnlinePromotion(candidates){promotion.replaceChildren();promotion.classList.remove('hidden');const label=document.createElement('span');label.textContent='Превратить пешку в:';promotion.append(label);for(const type of ['q','r','b','n']){const move=candidates.find(value=>value.endsWith(type));if(!move)continue;const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=({q:'Ферзь',r:'Ладья',b:'Слон',n:'Конь'})[type];button.addEventListener('click',()=>{promotion.classList.add('hidden');sendMove(move);});promotion.append(button);}}
-      async function sendMove(move){promotion.classList.add('hidden');loadingMove=true;selected=-1;renderedKey='';render();try{const result=await api(`/api/games/chess/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({move})});game=result.game;}catch(error){showToast(error.message,'warning');try{game=(await api(`/api/games/chess/${encodeURIComponent(gameId)}`)).game;}catch{/* game may have been removed */}}finally{loadingMove=false;renderedKey='';render();}}
-      async function pollGame(){if(!stage.isConnected||loadingMove)return;try{const result=await api(`/api/games/chess/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить партию: ${error.message}`;}}
-      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
+      if (meta){
+        const people = list.reduce((s, r) => s + (Number(r.players) || 0), 0);
+        meta.textContent = list.length ? (list.length + ' комн. · ' + people + ' в игре') : '';
+      }
+      if (status) status.textContent = '';
+    } catch (e) {
+      if (status) status.textContent = e.message || 'Не удалось загрузить лобби';
+    } finally {
+      loading = false;
     }
-    searchForm.addEventListener('submit',event=>{event.preventDefault();const query=searchInput.value.trim();if(query.length<2){showToast('Введи минимум 2 символа логина.','warning');return;}searchPlayers(query);});
-    searchInput.addEventListener('input',()=>{if(searchTimer)clearTimeout(searchTimer);const query=searchInput.value.trim();searchTimer=setTimeout(()=>searchPlayers(query),250);});
-    await loadContacts();await refreshLobby();lobbyTimer=setInterval(refreshLobby,2200);gameCleanup=stop;
   }
-  function startChess(){
-    startStage('Шахматы','♟',`<div class="ttt-mode-chooser chess-mode-chooser"><button class="primary chess-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Партия против компьютера</small></button><button class="secondary chess-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашай игроков по юзернейму</small></button><button class="secondary chess-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока за одним экраном</small></button></div>`);
-    $('.game-restart',stage).classList.add('hidden');
-    $('.chess-bot-mode',stage).addEventListener('click',()=>startLocalChess(true));
-    $('.chess-online-mode',stage).addEventListener('click',()=>startOnlineLobby('chess'));
-    $('.chess-local-mode',stage).addEventListener('click',()=>startLocalChess(false));
+  async function joinRoom(id){
+    if (joining || !id) return;
+    joining = true;
+    try {
+      await api('/api/games/chase/rooms/' + encodeURIComponent(id) + '/join', { method: 'POST' });
+      stop();
+      startChaseGame(id);
+    } catch (e) {
+      joining = false;
+      createBtn.disabled = false;
+      showToast(e.message || 'Не удалось войти', 'error');
+    }
   }
-  function startLocalChess(withBot=false){
-    let fen=ChessEngine.START_FEN,history=[],selected=-1,botTimer=null,thinking=false,promotionFrom=-1,promotionTargets=[];
-    const colorControl=withBot?`<label class="chess-color-choice">Играть за <select class="chess-human-color"><option value="w">Белых</option><option value="b">Чёрных</option></select></label>`:'';
-    startStage('Шахматы','♟',`<div class="chess-match"><div class="chess-player-card chess-player-opponent"><span class="chess-player-avatar chess-opponent-icon">${withBot?'🤖':'♚'}</span><span class="chess-player-info"><b class="chess-opponent-name">${withBot?'Компьютер':'Игрок 2'}</b><small class="chess-opponent-side">${withBot?'Соперник':'Чёрные'}</small></span></div><div class="chess-toolbar">${colorControl}<span class="chess-status"></span></div><div class="chess-board" role="group" aria-label="Шахматная доска"></div><div class="chess-player-card chess-player-self"><span class="chess-player-avatar chess-self-icon">♔</span><span class="chess-player-info"><b class="chess-self-name">${withBot?'Ты':'Игрок 1'}</b><small class="chess-self-side">Белые</small></span></div><div class="chess-promotion hidden"><span>Превратить пешку в:</span></div><p class="game-hint chess-local-hint">${withBot?'Ты играешь против бота.':'Два игрока ходят по очереди за одним устройством.'}</p></div>`);
-    const grid=$('.chess-board',stage),status=$('.chess-status',stage),hint=$('.chess-local-hint',stage),promotion=$('.chess-promotion',stage),colorSelect=$('.chess-human-color',stage);
-    const opponentNameEl=$('.chess-opponent-name',stage),opponentSideEl=$('.chess-opponent-side',stage),opponentIcon=$('.chess-opponent-icon',stage),selfNameEl=$('.chess-self-name',stage),selfSideEl=$('.chess-self-side',stage),selfIcon=$('.chess-self-icon',stage);
-    let humanColor=colorSelect?.value||'w';
-    function state(){return ChessEngine.parseFen(fen);}
-    function currentStatus(){return ChessEngine.gameStatus(state(),history);}
-    function render(){
-      const pos=state(),result=currentStatus(),humanTurn=!withBot||((pos.t===1?'w':'b')===humanColor&&!thinking);
-      const opponentColor=withBot?(humanColor==='w'?'b':'w'):'b',selfColor=withBot?humanColor:'w';
-      opponentNameEl.textContent=withBot?'Компьютер':'Игрок 2';opponentSideEl.textContent=`${withBot?'Бот':'Второй игрок'} · ${opponentColor==='w'?'белые':'чёрные'}`;opponentIcon.textContent=withBot?'🤖':(opponentColor==='w'?'♔':'♚');
-      selfNameEl.textContent=withBot?'Ты':'Игрок 1';selfSideEl.textContent=`${withBot?'Твоя сторона':'Первый игрок'} · ${selfColor==='w'?'белые':'чёрные'}`;selfIcon.textContent=selfColor==='w'?'♔':'♚';
-      if(result.done)status.textContent=result.text;
-      else status.textContent=withBot?(humanTurn?`Твой ход (${humanColor==='w'?'белые':'чёрные'})${result.check?' · Шах':''}`:`Бот думает…${result.check?' · Шах':''}`):result.text;
-      drawChessBoard(grid,pos,ChessEngine.legalMoves(pos).map(ChessEngine.moveToUci),humanColor,selected,humanTurn&&!result.done,(index,legal)=>{
-        if(!humanTurn||result.done)return;const piece=pos.b[index],own=ChessEngine.colorOf(piece)===pos.t;
-        if(selected>=0){const from=ChessEngine.squareName(selected),to=ChessEngine.squareName(index),options=legal.filter(m=>m.slice(0,2)===from&&m.slice(2,4)===to);
-          if(options.length){if(options.length>1){showPromotion(options);return;}playMove(options[0]);return;}}
-        if(own){selected=selected===index?-1:index;render();}else if(selected>=0){selected=-1;render();}
+  createBtn.addEventListener('click', async () => {
+    if (createBtn.disabled) return;
+    createBtn.disabled = true;
+    try {
+      const d = await api('/api/games/chase/rooms', { method: 'POST', body: JSON.stringify({ maxPlayers: Number($('.chase-max', stage).value), durationSeconds: Number($('.chase-duration', stage).value) }) });
+      joinRoom(d.id);
+    } catch (e) {
+      createBtn.disabled = false;
+      showToast(e.message || 'Не удалось создать комнату', 'error');
+    }
+  });
+  $('.chase-join-form', stage).addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('.chase-code', stage).value.trim().toUpperCase();
+    if (id) joinRoom(id);
+  });
+  const codeInput = $('.chase-code', stage);
+  codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase(); });
+  load();
+  timer = setInterval(load, 3000);
+  gameCleanup = () => { stop(); };
+}
+
+async function startChaseGame(roomId){
+  chaseInjectStyles();
+  const touch = isTouchGameDevice();
+  const quality = chaseDetectQuality(touch);
+  const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const controls = touch ? `<div class="chase-mobile-control-dock" aria-label="Мобильное управление"><div class="chase-joystick" data-chase-joystick role="application" aria-label="Джойстик движения"><div class="chase-joystick-base"><span class="chase-joystick-stick"></span></div><span class="chase-joystick-caption">ДВИЖЕНИЕ</span></div><div class="chase-action-pad"><button type="button" class="chase-run-toggle" data-chase-action="run" aria-pressed="false">Бег: выкл</button><button type="button" class="chase-jump" data-chase-action="jump">Прыжок</button></div></div>` : '';
+  const hint = touch
+    ? 'Джойстик — движение. «Бег»: удерживай или коротко нажми, чтобы закрепить. «Прыжок» работает одновременно с джойстиком. Камера — жест по полю.'
+    : 'W/S или ↑/↓ — вперёд и назад. A/← — влево, D/→ — вправо. Shift — бег, пробел — прыжок. Геймпад: стик, A — прыжок, RT/B — бег, правый стик — обзор. Камера — перетаскивание по полю.';
+  startStage('Догонялки 3D', '◇', `<div class="chase-game-toolbar"><div class="chase-state-wrap"><b class="chase-state">Подключение…</b><div class="chase-stamina" hidden><i></i></div></div><div class="chase-toolbar-actions"><button type="button" class="secondary chase-mute">Звук</button><button type="button" class="secondary chase-copy">Код</button><button type="button" class="secondary chase-leave">Покинуть</button></div></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas><canvas class="chase-minimap" width="160" height="160" aria-hidden="true"></canvas><div class="chase-banner" hidden></div><div class="chase-tracker" hidden><span class="chase-tracker-arrow">▲</span><span class="chase-tracker-label"></span></div><div class="chase-teach"></div><div class="chase-vignette"></div><div class="chase-flash"></div></div>${controls}<div class="chase-player-list"></div><p class="game-hint chase-hint">${hint}</p>`);
+  const content = $('.game-content', stage);
+  if (content) content.classList.add('chase-game-content', 'chase-v2');
+  const restart = $('.game-restart', stage);
+  if (restart) restart.classList.add('hidden');
+  const canvas = $('.chase-canvas', stage);
+  const canvasWrap = $('.chase-canvas-wrap', stage);
+  const stateEl = $('.chase-state', stage);
+  const list = $('.chase-player-list', stage);
+  const banner = $('.chase-banner', stage);
+  const teach = $('.chase-teach', stage);
+  const tracker = $('.chase-tracker', stage);
+  const trackerArrow = $('.chase-tracker-arrow', stage);
+  const trackerLabel = $('.chase-tracker-label', stage);
+  const staminaEl = $('.chase-stamina', stage);
+  const minimap = $('.chase-minimap', stage);
+  const flashEl = $('.chase-flash', stage);
+  const minimapCtx = minimap.getContext('2d');
+  stateEl.setAttribute('aria-live', 'polite');
+  if (teach) teach.textContent = touch ? 'Слева джойстик, справа прыжок и бег. Тяни по полю, чтобы смотреть вокруг.' : 'WASD — движение, Shift — бег, пробел — прыжок. Тяни мышью, чтобы повернуть камеру.';
+  let renderer = null, scene = null, camera = null, raf = 0, poll = null, moveTimer = null, resizeObserver = null, teachTimer = 0;
+  let players = [], x = 0, z = 0, y = 0, rotation = 0, cameraYaw = 0.4, targetYaw = 0.4, cameraPitch = 0.46, targetPitch = 0.46;
+  let verticalVelocity = 0, dead = false, cleaned = false, hasInitialPosition = false, moveInFlight = false, refreshInFlight = false;
+  let lastFrame = 0, draggingCamera = false, lastPointerX = 0, lastPointerY = 0, joystickX = 0, joystickY = 0, joystickPointerId = null;
+  let mobileSprintHold = false, mobileSprintLock = false, runPointer = null, sprintDownAt = 0;
+  let vx = 0, vz = 0, stamina = 100, jumpBuffer = 0, coyote = 0, wasAir = false, camShake = 0, camSnap = true, fovBlend = 0;
+  let roundOver = false, roomStatus = '', roundFinishedNotified = false, meIsTagged = false, heartAcc = 0, miniAcc = 0;
+  let seenTag = false, prevTagId = '', prevMeTag = false, lastBeepSec = -1, fancy = quality !== 'low', renderPaused = false;
+  let fpsFrames = 0, fpsSamples = 0, fpsAccum = 0, fpsChecked = false, padJumpWas = false;
+  let freePoint = (px, pz) => ({ x: px, z: pz });
+  const keys = { forward: false, backward: false, left: false, right: false, sprint: false };
+  const obstacles = [];
+  const meshes = new Map();
+  const drift = [];
+  const audio = chaseCreateAudio();
+  const mapData = chaseMapData();
+  let lakeMesh = null, fountainMesh = null, points = null, pGeo = null, pPos = null, pVel = null, pLife = null, pCursor = 0;
+  const KEYMAP = { ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'backward', KeyS: 'backward', ArrowLeft: 'right', KeyA: 'right', ArrowRight: 'left', KeyD: 'left', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
+  function hideTeach(){ if (teach && teach.isConnected) teach.hidden = true; if (teachTimer){ clearTimeout(teachTimer); teachTimer = 0; } }
+  function syncMute(){
+    const btn = $('.chase-mute', stage);
+    if (!btn) return;
+    btn.textContent = audio.isMuted() ? 'Без звука' : 'Звук';
+    btn.setAttribute('aria-pressed', audio.isMuted() ? 'true' : 'false');
+  }
+  function syncSprint(){
+    const runButton = stage.querySelector('.chase-run-toggle');
+    if (!runButton) return;
+    const on = mobileSprintHold || mobileSprintLock;
+    runButton.setAttribute('aria-pressed', mobileSprintLock ? 'true' : 'false');
+    runButton.classList.toggle('is-active', on);
+    runButton.textContent = mobileSprintLock ? 'Бег: вкл' : (mobileSprintHold ? 'Бег…' : 'Бег: выкл');
+  }
+  function clearControls(){
+    keys.forward = keys.backward = keys.left = keys.right = keys.sprint = false;
+    joystickX = 0; joystickY = 0; joystickPointerId = null; mobileSprintHold = false; mobileSprintLock = false; runPointer = null;
+    const stick = stage.querySelector('.chase-joystick-stick');
+    if (stick) stick.style.transform = 'translate(0px, 0px)';
+    const jumpButton = stage.querySelector('.chase-jump');
+    if (jumpButton) jumpButton.classList.remove('is-active');
+    syncSprint();
+  }
+  function onWindowBlur(){ clearControls(); }
+  function onVisibilityChange(){
+    if (document.hidden){
+      clearControls();
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      renderPaused = true;
+    } else if (renderPaused && !dead){
+      renderPaused = false;
+      lastFrame = performance.now();
+      animate(lastFrame);
+    }
+  }
+  function endJoystickListeners(){
+    window.removeEventListener('pointermove', onJoyMove);
+    window.removeEventListener('pointerup', onJoyEnd);
+    window.removeEventListener('pointercancel', onJoyEnd);
+  }
+  function onJoyMove(e){
+    if (joystickPointerId === null || e.pointerId !== joystickPointerId) return;
+    e.preventDefault();
+    const joystick = stage.querySelector('[data-chase-joystick]');
+    const stick = stage.querySelector('.chase-joystick-stick');
+    if (!joystick) return;
+    const base = joystick.querySelector('.chase-joystick-base') || joystick;
+    const rect = base.getBoundingClientRect();
+    const radius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);
+    let dx = e.clientX - (rect.left + rect.width / 2);
+    let dy = e.clientY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist > radius){ dx = dx / dist * radius; dy = dy / dist * radius; }
+    const n = chaseRadial(dx / radius, dy / radius, 0.14);
+    joystickX = n.x; joystickY = n.y;
+    if (stick) stick.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+  }
+  function onJoyEnd(e){
+    if (joystickPointerId === null || (e && e.pointerId !== undefined && e.pointerId !== joystickPointerId)) return;
+    joystickPointerId = null; joystickX = 0; joystickY = 0;
+    endJoystickListeners();
+    const stick = stage.querySelector('.chase-joystick-stick');
+    if (stick) stick.style.transform = 'translate(0px, 0px)';
+  }
+  function flash(kind){
+    if (!flashEl || reducedMotion) return;
+    flashEl.classList.remove('is-good', 'is-bad');
+    void flashEl.offsetWidth;
+    flashEl.classList.add(kind === 'good' ? 'is-good' : 'is-bad');
+  }
+  function disposePlayer(m){
+    m.traverse(obj => {
+      const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+      mats.forEach(mat => {
+        if (mat && mat.userData && mat.userData.unique){
+          if (mat.map) mat.map.dispose();
+          mat.dispose();
+        }
       });
-      if(!result.done){hint.textContent=withBot?'Компьютер отвечает после твоего хода.':'Белые и чёрные ходят по очереди.';}else hint.textContent='Партия завершена. Нажми «Заново», чтобы сыграть ещё.';
-    }
-    function showPromotion(options){promotion.replaceChildren();promotion.classList.remove('hidden');const label=document.createElement('span');label.textContent='Превратить пешку в:';promotion.append(label);for(const type of ['q','r','b','n']){const move=options.find(m=>m.endsWith(type));if(!move)continue;const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=({q:'Ферзь',r:'Ладья',b:'Слон',n:'Конь'})[type];button.addEventListener('click',()=>{promotion.classList.add('hidden');playMove(move);});promotion.append(button);}}
-    function playMove(uci){const next=ChessEngine.playUci(state(),uci);if(!next)return;fen=ChessEngine.toFen(next);history.push(ChessEngine.positionKey(next));selected=-1;promotion.classList.add('hidden');render();if(withBot&&!currentStatus().done&&(next.t===1?'w':'b')!==humanColor)queueBot();}
-    function queueBot(){if(botTimer)clearTimeout(botTimer);thinking=true;render();botTimer=setTimeout(()=>{if(!stage.isConnected)return;const move=ChessEngine.chooseBotMove(state(),2);thinking=false;if(move)playMove(ChessEngine.moveToUci(move));else render();},300);}
-    function reset(){if(botTimer)clearTimeout(botTimer);botTimer=null;fen=ChessEngine.START_FEN;history=[ChessEngine.positionKey(state())];selected=-1;thinking=false;promotion.classList.add('hidden');if(colorSelect)humanColor=colorSelect.value;if(withBot&&humanColor==='b')queueBot();else render();}
-    colorSelect?.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{if(botTimer)clearTimeout(botTimer);};
+    });
+    if (scene) scene.remove(m);
   }
+  function cleanup(){
+    if (cleaned) return;
+    cleaned = true;
+    dead = true;
+    if (raf) cancelAnimationFrame(raf);
+    if (poll) clearInterval(poll);
+    if (moveTimer) clearInterval(moveTimer);
+    if (teachTimer) clearTimeout(teachTimer);
+    if (resizeObserver) resizeObserver.disconnect();
+    document.removeEventListener('keydown', keyDown);
+    document.removeEventListener('keyup', keyUp);
+    window.removeEventListener('blur', onWindowBlur);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    endJoystickListeners();
+    audio.dispose();
+    meshes.forEach(disposePlayer);
+    meshes.clear();
+    if (scene){
+      const seenG = new Set(), seenM = new Set(), seenT = new Set();
+      scene.traverse(obj => {
+        if (obj.geometry && !seenG.has(obj.geometry)){ seenG.add(obj.geometry); obj.geometry.dispose(); }
+        const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+        mats.forEach(mat => {
+          if (!mat || seenM.has(mat)) return;
+          seenM.add(mat);
+          if (mat.map && !seenT.has(mat.map)){ seenT.add(mat.map); mat.map.dispose(); }
+          mat.dispose();
+        });
+      });
+    }
+    if (renderer) renderer.dispose();
+  }
+  gameCleanup = cleanup;
+  async function leave(){
+    cleanup();
+    try { await api('/api/games/chase/rooms/' + encodeURIComponent(roomId) + '/leave', { method: 'POST' }); } catch (e) {}
+    goHome();
+  }
+  $('.chase-leave', stage).addEventListener('click', leave);
+  $('.chase-copy', stage).addEventListener('click', async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(String(roomId));
+      showToast('Код ' + roomId + ' скопирован', 'success');
+    } catch (e) {
+      showToast('Код комнаты: ' + roomId, 'success');
+    }
+  });
+  $('.chase-mute', stage).addEventListener('click', () => { audio.setMuted(!audio.isMuted()); syncMute(); });
+  syncMute();
+  function keyDown(e){
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    if (e.code === 'Space'){
+      if (!e.repeat) jumpBuffer = 0.12;
+      e.preventDefault();
+      hideTeach();
+      audio.resume();
+      return;
+    }
+    const act = KEYMAP[e.code];
+    if (!act) return;
+    keys[act] = true;
+    e.preventDefault();
+    hideTeach();
+    audio.resume();
+  }
+  function keyUp(e){
+    const act = KEYMAP[e.code];
+    if (act) keys[act] = false;
+  }
+  function readPad(){
+    const out = { x: 0, y: 0, lookX: 0, lookY: 0, jump: false, sprint: false };
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : null;
+      if (!list) return out;
+      for (let i = 0; i < list.length; i++){
+        const gp = list[i];
+        if (!gp) continue;
+        let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+        if (gp.buttons[14] && gp.buttons[14].pressed) ax -= 1;
+        if (gp.buttons[15] && gp.buttons[15].pressed) ax += 1;
+        if (gp.buttons[12] && gp.buttons[12].pressed) ay -= 1;
+        if (gp.buttons[13] && gp.buttons[13].pressed) ay += 1;
+        const d = chaseRadial(chaseClamp(ax, -1, 1), chaseClamp(ay, -1, 1), 0.18);
+        out.x = chaseClamp(out.x + d.x, -1, 1);
+        out.y = chaseClamp(out.y + d.y, -1, 1);
+        const look = chaseRadial(gp.axes[2] || 0, gp.axes[3] || 0, 0.2);
+        out.lookX = chaseClamp(out.lookX + look.x, -1, 1);
+        out.lookY = chaseClamp(out.lookY + look.y, -1, 1);
+        if (gp.buttons[0] && gp.buttons[0].pressed) out.jump = true;
+        if ((gp.buttons[1] && gp.buttons[1].pressed) || (gp.buttons[7] && gp.buttons[7].value > 0.45)) out.sprint = true;
+      }
+    } catch (e) {}
+    return out;
+  }
+  try {
+    await chaseLoadThree();
+    if (dead || !stage.isConnected) return;
+    if (!window.THREE) throw new Error('3D-движок недоступен. Проверь подключение к интернету.');
+    const T = window.THREE;
+    const shadows = quality !== 'low';
+    renderer = new T.WebGLRenderer({ canvas, antialias: quality === 'high', alpha: false, powerPreference: 'high-performance' });
+    const dprCap = quality === 'high' ? 1.5 : quality === 'med' ? 1.2 : 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.setSize(canvas.clientWidth || 640, canvas.clientHeight || 360, false);
+    if (shadows){ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; }
+    if (T.SRGBColorSpace) renderer.outputColorSpace = T.SRGBColorSpace;
+    if (T.ACESFilmicToneMapping){ renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+    scene = new T.Scene();
+    scene.background = new T.Color(0x9fc8e6);
+    scene.fog = new T.Fog(0x9fc8e6, quality === 'low' ? 76 : 58, quality === 'low' ? 150 : 178);
+    camera = new T.PerspectiveCamera(66, 1, 0.1, 280);
+    scene.add(new T.HemisphereLight(0xd7ecff, 0x6d8a58, 1.55));
+    scene.add(new T.AmbientLight(0xfff4e4, 0.28));
+    const sun = new T.DirectionalLight(0xfff1d4, 1.85);
+    sun.position.set(-28, 46, -16);
+    if (shadows){
+      sun.castShadow = true;
+      const sm = quality === 'high' ? 1024 : 512;
+      sun.shadow.mapSize.set(sm, sm);
+      sun.shadow.camera.left = -84; sun.shadow.camera.right = 84; sun.shadow.camera.top = 84; sun.shadow.camera.bottom = -84;
+      sun.shadow.camera.near = 2; sun.shadow.camera.far = 150;
+      sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
+    }
+    scene.add(sun);
+    const worldRng = chaseRng(0xD060A1);
+    const texRng = chaseRng(0x71C0FE);
+    function makeTex(size, draw, rx, ry){
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      draw(c.getContext('2d'), size, texRng);
+      const tex = new T.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.repeat.set(rx, ry);
+      if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = Math.min(quality === 'high' ? 6 : 2, renderer.capabilities.getMaxAnisotropy());
+      return tex;
+    }
+    const grassTex = makeTex(128, (g, s, rnd) => {
+      g.fillStyle = '#6e9a5e'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 900; i++){
+        g.fillStyle = rnd() > 0.5 ? 'rgba(86,132,68,.5)' : 'rgba(150,184,96,.4)';
+        g.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 2, 1 + rnd() * 3);
+      }
+    }, 26, 26);
+    const pathTex = makeTex(64, (g, s) => {
+      g.fillStyle = '#c6b089'; g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(116,92,58,.18)';
+      for (let i = 0; i < s; i += 8) g.fillRect(0, i, s, 2);
+    }, 8, 18);
+    const grassMat = new T.MeshStandardMaterial({ map: grassTex, color: 0xffffff, roughness: 1 });
+    const pathMat = new T.MeshStandardMaterial({ map: pathTex, color: 0xffffff, roughness: 0.95 });
+    pathMat.polygonOffset = true; pathMat.polygonOffsetFactor = -1; pathMat.polygonOffsetUnits = -1;
+    const matCache = new Map();
+    function std(hex, rough, metal, opacity){
+      const k = hex + ':' + rough + ':' + (metal || 0) + ':' + (opacity || 1);
+      let m = matCache.get(k);
+      if (!m){
+        m = new T.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal || 0 });
+        if (opacity && opacity < 1){ m.transparent = true; m.opacity = opacity; }
+        matCache.set(k, m);
+      }
+      return m;
+    }
+    const geoCache = new Map();
+    function boxGeo(w, h, d){
+      const k = w + 'x' + h + 'x' + d;
+      let g = geoCache.get(k);
+      if (!g){ g = new T.BoxGeometry(w, h, d); geoCache.set(k, g); }
+      return g;
+    }
+    function addBox(w, h, d, material, px, py, pz, cast){
+      const mesh = new T.Mesh(boxGeo(w, h, d), material);
+      mesh.position.set(px, py, pz);
+      mesh.castShadow = !!(cast && shadows);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+    function blockBox(px, pz, hx, hz){ obstacles.push({ type: 'box', x: px, z: pz, hx: hx, hz: hz }); }
+    function blockCircle(px, pz, r){ obstacles.push({ type: 'circle', x: px, z: pz, r: r }); }
+    const edge = 76.8;
+    const ground = new T.Mesh(new T.PlaneGeometry(168, 168), grassMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    addBox(8, 0.08, 156, pathMat, 0, 0.04, 0, false);
+    addBox(156, 0.08, 8, pathMat, 0, 0.045, 0, false);
+    addBox(6.2, 0.08, 148, pathMat, -42, 0.04, 0, false);
+    addBox(6.2, 0.08, 148, pathMat, 42, 0.04, 0, false);
+    addBox(148, 0.08, 6.2, pathMat, 0, 0.05, 43, false);
+    addBox(148, 0.08, 6.2, pathMat, 0, 0.05, -65, false);
+    const stone = std(0x8e9aa2, 0.92);
+    const wood = std(0x805a3e, 0.84);
+    const roofMat = std(0x9d5947, 0.8);
+    const white = std(0xe7e2d4, 0.7);
+    const dark = std(0x58636a, 0.7);
+    const sand = std(0xd9bd87, 0.95);
+    const waterMat = std(0x3e94b0, 0.18, 0.08, 0.8);
+    addBox(24, 0.12, 24, stone, 0, 0.08, 0, false);
+    for (let i = -1; i <= 1; i++){
+      addBox(0.16, 0.04, 20, white, i * 7, 0.16, 0, false);
+      addBox(20, 0.04, 0.16, white, 0, 0.16, i * 7, false);
+    }
+    addBox(1.7, 0.7, 1.7, stone, 10, 0.45, 10, true);
+    fountainMesh = addBox(1.15, 0.22, 1.15, waterMat, 10, 0.82, 10, false);
+    blockCircle(10, 10, 1.15);
+    function house(b){
+      const body = std(b.color, 0.86);
+      addBox(b.w, 3.3, b.d, body, b.x, 1.7, b.z, true);
+      const roof = new T.Mesh(new T.ConeGeometry(Math.max(b.w, b.d) * 0.74, 2.3, 4), roofMat);
+      roof.position.set(b.x, 4.35, b.z);
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = shadows;
+      scene.add(roof);
+      addBox(1.15, 1.7, 0.12, wood, b.x, 0.95, b.z - b.d / 2 - 0.08, true);
+      addBox(1.05, 0.9, 0.1, std(0x8ec5db, 0.2, 0, 0.72), b.x - b.w * 0.22, 2.15, b.z - b.d / 2 - 0.08, false);
+      addBox(0.7, 0.55, 0.7, std(0x8a9094, 0.9), b.x + b.w * 0.28, 3.55, b.z + b.d * 0.2, true);
+      blockBox(b.x, b.z, b.w / 2, b.d / 2);
+    }
+    mapData.houses.forEach(house);
+    function walkIn(b){
+      const wall = std(b.color, 0.88);
+      const floor = std(0xb9ad98, 0.9);
+      const inside = std(0x8e7762, 0.86);
+      const glass = std(0x9fd4e8, 0.15, 0.05, 0.5);
+      const thick = 0.52, height = 4.15, frontZ = b.z - b.d / 2, backZ = b.z + b.d / 2;
+      addBox(b.w, 0.2, b.d, floor, b.x, 0.1, b.z, false);
+      function solid(ww, dd, x0, z0){
+        addBox(ww, height, dd, wall, x0, height / 2, z0, true);
+        blockBox(x0, z0, ww / 2, dd / 2);
+      }
+      solid(thick, b.d, b.x - b.w / 2, b.z);
+      solid(thick, b.d, b.x + b.w / 2, b.z);
+      solid(b.w, thick, b.x, backZ);
+      const door = 2.8, side = (b.w - door) / 2;
+      solid(side, thick, b.x - (door / 2 + side / 2), frontZ);
+      solid(side, thick, b.x + (door / 2 + side / 2), frontZ);
+      addBox(door, 0.5, thick, wall, b.x, height - 0.22, frontZ, true);
+      addBox(0.16, 3.2, 0.18, wood, b.x - door / 2, 1.6, frontZ - 0.12, true);
+      addBox(0.16, 3.2, 0.18, wood, b.x + door / 2, 1.6, frontZ - 0.12, true);
+      addBox(b.w + 0.4, 0.22, b.d + 0.4, wood, b.x, height + 0.12, b.z, false);
+      addBox(1.35, 1.25, 0.08, glass, b.x - b.w * 0.26, 2.3, frontZ - 0.1, false);
+      addBox(1.35, 1.25, 0.08, glass, b.x + b.w * 0.26, 2.3, frontZ - 0.1, false);
+      if (b.kind === 'shop' || b.kind === 'cafe'){
+        addBox(b.w * 0.5, 1.02, 0.9, inside, b.x, 0.62, b.z + 1.2, true);
+        blockBox(b.x, b.z + 1.2, b.w * 0.25, 0.5);
+        addBox(2.1, 0.7, 0.42, wood, b.x, 2.4, b.z + b.d * 0.28, false);
+      } else if (b.kind === 'library'){
+        addBox(0.6, 2.2, b.d * 0.48, wood, b.x - b.w * 0.28, 1.2, b.z + 0.4, true);
+        addBox(0.6, 2.2, b.d * 0.48, wood, b.x + b.w * 0.28, 1.2, b.z + 0.4, true);
+        blockBox(b.x - b.w * 0.28, b.z + 0.4, 0.36, b.d * 0.24);
+        blockBox(b.x + b.w * 0.28, b.z + 0.4, 0.36, b.d * 0.24);
+        addBox(2.2, 0.85, 1, inside, b.x, 0.52, b.z - 0.7, true);
+        blockBox(b.x, b.z - 0.7, 1.15, 0.55);
+      } else {
+        addBox(2.4, 0.7, 1.15, inside, b.x, 0.46, b.z + 0.85, true);
+        blockBox(b.x, b.z + 0.85, 1.25, 0.62);
+        addBox(1.4, 0.8, 0.75, wood, b.x - 2.4, 0.5, b.z - 1.1, true);
+        blockBox(b.x - 2.4, b.z - 1.1, 0.75, 0.42);
+      }
+    }
+    mapData.walks.forEach(walkIn);
+    addBox(30, 0.08, 24, sand, 26, 0.05, -28, false);
+    addBox(12, 0.1, 12, std(0x759aaf, 0.8), 26, 0.14, -28, false);
+    mapData.posts.forEach(p => { addBox(0.42, 3, 0.42, wood, p[0], 1.55, p[1], true); blockCircle(p[0], p[1], 0.36); });
+    addBox(18, 0.28, 0.4, roofMat, 26, 3.05, -19, true);
+    addBox(18, 0.28, 0.4, roofMat, 26, 3.05, -37, true);
+    addBox(0.4, 0.28, 18, roofMat, 17, 3.05, -28, true);
+    addBox(0.4, 0.28, 18, roofMat, 35, 3.05, -28, true);
+    const shore = new T.Mesh(new T.CylinderGeometry(13.2, 13.2, 0.22, quality === 'low' ? 20 : 36), sand);
+    shore.position.set(29, 0.08, 25); shore.scale.z = 0.88; shore.receiveShadow = true; scene.add(shore);
+    lakeMesh = new T.Mesh(new T.CircleGeometry(11.2, quality === 'low' ? 20 : 40), waterMat);
+    lakeMesh.rotation.x = -Math.PI / 2; lakeMesh.position.set(29, 0.22, 25); lakeMesh.scale.y = 0.88; scene.add(lakeMesh);
+    addBox(16, 0.28, 3.1, wood, 29, 0.32, 25, true);
+    for (let i = 0; i < 8; i++) addBox(0.18, 0.08, 3.2, white, 22 + i * 2, 0.5, 25, false);
+    function overlapsBridge(px, pz, r){
+      return Math.abs(px - 29) < 8 + r + 0.5 && Math.abs(pz - 25) < 1.55 + r + 0.5;
+    }
+    for (let i = 0; i < 12; i++){
+      const a = i * 0.52, rad = 1.65;
+      const px = 29 + Math.cos(a) * 7.2, pz = 25 + Math.sin(a) * 7.2 * 0.88;
+      if (overlapsBridge(px, pz, rad)) continue;
+      blockCircle(px, pz, rad);
+    }
+    for (let i = 0; i < 10; i++){
+      const a = i * 0.62, rr = 12.4 + (i % 3) * 0.7;
+      const px = 29 + Math.cos(a) * rr, pz = 25 + Math.sin(a) * rr * 0.88;
+      if (overlapsBridge(px, pz, 0.7)) continue;
+      const rock = new T.Mesh(new T.DodecahedronGeometry(0.55 + (i % 3) * 0.16, 0), stone);
+      rock.position.set(px, 0.42, pz); rock.scale.y = 0.72; rock.castShadow = shadows; scene.add(rock);
+      blockCircle(px, pz, 0.48);
+    }
+    const hill = new T.Mesh(new T.ConeGeometry(6.4, 4.2, 8), std(0x7f9a64, 1));
+    hill.position.set(64, 2.05, 68); hill.castShadow = shadows; scene.add(hill);
+    blockCircle(64, 68, 3.3);
+    function decorBlocked(px, pz){
+      if (Math.abs(px) > 74 || Math.abs(pz) > 74) return true;
+      if (Math.abs(px) < 6.2 && Math.abs(pz) < 78) return true;
+      if (Math.abs(pz) < 6.2 && Math.abs(px) < 78) return true;
+      if (Math.abs(px + 42) < 4.6 && Math.abs(pz) < 76) return true;
+      if (Math.abs(px - 42) < 4.6 && Math.abs(pz) < 76) return true;
+      if (Math.abs(pz - 43) < 4.6 && Math.abs(px) < 76) return true;
+      if (Math.abs(pz + 65) < 4.6 && Math.abs(px) < 76) return true;
+      if (Math.hypot(px, pz) < 15) return true;
+      if (Math.hypot(px - 10, pz - 10) < 3) return true;
+      if (Math.hypot(px - 29, (pz - 25) / 0.88) < 15) return true;
+      if (Math.abs(px - 26) < 16 && Math.abs(pz + 28) < 14) return true;
+      if (Math.hypot(px - 64, pz - 68) < 6.2) return true;
+      for (let i = 0; i < mapData.houses.length; i++){
+        const b = mapData.houses[i];
+        if (Math.abs(px - b.x) < b.w * 0.75 && Math.abs(pz - b.z) < b.d * 0.75) return true;
+      }
+      for (let i = 0; i < mapData.walks.length; i++){
+        const b = mapData.walks[i];
+        if (Math.abs(px - b.x) < b.w * 0.68 && Math.abs(pz - b.z) < b.d * 0.68) return true;
+      }
+      return false;
+    }
+    const trees = [];
+    let guard = 0;
+    while (trees.length < 36 && guard < 5000){
+      guard++;
+      const px = worldRng() * 146 - 73;
+      const pz = worldRng() * 146 - 73;
+      const s = 0.82 + worldRng() * 0.62;
+      const ry = worldRng() * Math.PI * 2;
+      if (decorBlocked(px, pz)) continue;
+      let close = false;
+      for (let i = 0; i < trees.length; i++){
+        const t = trees[i];
+        if ((t.x - px) * (t.x - px) + (t.z - pz) * (t.z - pz) < 5.2) { close = true; break; }
+      }
+      if (close) continue;
+      trees.push({ x: px, z: pz, s: s, ry: ry });
+      blockCircle(px, pz, 0.55 * s);
+    }
+    function addInstances(geo, mat, items, tint){
+      if (!items.length) return;
+      if (T.InstancedMesh){
+        const mesh = new T.InstancedMesh(geo, mat, items.length);
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = true;
+        const dummy = new T.Object3D();
+        const col = new T.Color();
+        for (let i = 0; i < items.length; i++){
+          const it = items[i];
+          dummy.position.set(it.x, it.y || 0, it.z);
+          dummy.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+          dummy.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          if (tint && mesh.setColorAt){ tint(col, it, i); mesh.setColorAt(i, col); }
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        scene.add(mesh);
+        return;
+      }
+      items.forEach(it => {
+        const mesh = new T.Mesh(geo, mat);
+        mesh.position.set(it.x, it.y || 0, it.z);
+        mesh.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+        mesh.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+        mesh.castShadow = shadows; mesh.receiveShadow = true; scene.add(mesh);
+      });
+    }
+    const trunkGeo = new T.CylinderGeometry(0.18, 0.28, 1.6, 6);
+    const crownGeo = new T.ConeGeometry(1.15, 2.8, 7);
+    const puffGeo = new T.SphereGeometry(0.7, quality === 'low' ? 6 : 8, 6);
+    const leafMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const trunks = [], crowns = [], puffs = [];
+    trees.forEach(t => {
+      trunks.push({ x: t.x, y: 0.8 * t.s, z: t.z, sx: t.s, sy: t.s, sz: t.s, ry: t.ry });
+      crowns.push({ x: t.x, y: 2.45 * t.s, z: t.z, sx: t.s, sy: t.s, sz: t.s });
+      puffs.push({ x: t.x, y: 2.7 * t.s, z: t.z, sx: t.s, sy: t.s * 0.9, sz: t.s });
+    });
+    addInstances(trunkGeo, wood, trunks);
+    addInstances(crownGeo, leafMat, crowns, (col, it, i) => col.setHex(i % 2 ? 0x4d8648 : 0x67a056));
+    addInstances(puffGeo, leafMat, puffs, (col, it, i) => col.setHex(i % 2 ? 0x3f7340 : 0x588c49));
+    const lampPole = new T.CylinderGeometry(0.09, 0.13, 3.2, 6);
+    const lampBulb = new T.SphereGeometry(0.26, 8, 6);
+    const bulbMat = new T.MeshStandardMaterial({ color: 0xffedb2, emissive: 0xffd27a, emissiveIntensity: 0.85, roughness: 0.4 });
+    addInstances(lampPole, dark, mapData.lamps.map(p => ({ x: p[0], y: 1.6, z: p[1] })));
+    addInstances(lampBulb, bulbMat, mapData.lamps.map(p => ({ x: p[0], y: 3.25, z: p[1] })));
+    mapData.benches.forEach(p => {
+      addBox(2.2, 0.18, 0.62, wood, p[0], 0.62, p[1], true);
+      addBox(0.12, 0.55, 0.12, dark, p[0] - 0.8, 0.32, p[1], true);
+      addBox(0.12, 0.55, 0.12, dark, p[0] + 0.8, 0.32, p[1], true);
+      blockBox(p[0], p[1], 1.15, 0.42);
+    });
+    const hedge = std(0x6e8f62, 1);
+    const wall = std(0x8c98a0, 0.95);
+    addBox(164, 1.15, 1.1, hedge, 0, 0.6, -79.2, true);
+    addBox(164, 1.15, 1.1, hedge, 0, 0.6, 79.2, true);
+    addBox(1.1, 1.15, 164, hedge, -79.2, 0.6, 0, true);
+    addBox(1.1, 1.15, 164, hedge, 79.2, 0.6, 0, true);
+    addBox(164, 1.5, 0.7, wall, 0, 1.7, -79.5, true);
+    addBox(164, 1.5, 0.7, wall, 0, 1.7, 79.5, true);
+    addBox(0.7, 1.5, 164, wall, -79.5, 1.7, 0, true);
+    addBox(0.7, 1.5, 164, wall, 79.5, 1.7, 0, true);
+    blockBox(0, -79.4, 82, 0.7);
+    blockBox(0, 79.4, 82, 0.7);
+    blockBox(-79.4, 0, 0.7, 82);
+    blockBox(79.4, 0, 0.7, 82);
+    if (quality !== 'low'){
+      const flowerRng = chaseRng(0xF10EE5);
+      const flowers = [];
+      let fg = 0;
+      while (flowers.length < 28 && fg < 400){
+        fg++;
+        const px = flowerRng() * 140 - 70, pz = flowerRng() * 140 - 70;
+        if (decorBlocked(px, pz)) continue;
+        flowers.push({ x: px, y: 0.18, z: pz, sx: 0.35, sy: 0.35 + flowerRng() * 0.2, sz: 0.35 });
+      }
+      addInstances(new T.ConeGeometry(0.28, 0.45, 5), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), flowers, (col, it, i) => col.setHex(i % 3 === 0 ? 0xe07aa0 : i % 3 === 1 ? 0xf2d36b : 0xe8eef2));
+      const cloudMat = new T.MeshStandardMaterial({ color: 0xf7fbff, roughness: 1, transparent: true, opacity: 0.9 });
+      [[-40, 28, -20], [15, 32, 30], [55, 26, -40], [-20, 30, 60]].forEach((c, i) => {
+        const mesh = new T.Mesh(new T.SphereGeometry(4.5, 8, 6), cloudMat);
+        mesh.position.set(c[0], c[1], c[2]);
+        mesh.scale.set(2.4, 0.55, 1.3);
+        scene.add(mesh);
+        drift.push({ mesh: mesh, speed: 0.7 + i * 0.15 });
+      });
+    }
+    const sky = new T.Mesh(new T.SphereGeometry(210, quality === 'low' ? 12 : 20, 10), new T.MeshBasicMaterial({
+      map: makeTex(32, (g, s) => {
+        const grd = g.createLinearGradient(0, 0, 0, s);
+        grd.addColorStop(0, '#8ebbe0'); grd.addColorStop(0.55, '#c5e2f6'); grd.addColorStop(1, '#e7f4ea');
+        g.fillStyle = grd; g.fillRect(0, 0, s, s);
+      }, 1, 1),
+      side: T.BackSide, depthWrite: false, fog: false
+    }));
+    sky.frustumCulled = false;
+    scene.add(sky);
+    const PCOUNT = quality === 'low' ? 16 : 40;
+    pPos = new Float32Array(PCOUNT * 3);
+    pVel = new Float32Array(PCOUNT * 3);
+    pLife = new Float32Array(PCOUNT);
+    for (let i = 0; i < PCOUNT; i++) pPos[i * 3 + 1] = -40;
+    pGeo = new T.BufferGeometry();
+    pGeo.setAttribute('position', new T.BufferAttribute(pPos, 3));
+    points = new T.Points(pGeo, new T.PointsMaterial({ color: 0xe6d3b0, size: quality === 'low' ? 0.14 : 0.18, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true }));
+    points.frustumCulled = false;
+    scene.add(points);
+    function spawnBurst(px, py, pz, n, speed, up){
+      if (!fancy && n > 2) n = 2;
+      for (let i = 0; i < n; i++){
+        const idx = pCursor; pCursor = (pCursor + 1) % PCOUNT;
+        pLife[idx] = 0.28 + (i % 5) * 0.04;
+        pPos[idx * 3] = px + (Math.random() - 0.5) * 0.35;
+        pPos[idx * 3 + 1] = py;
+        pPos[idx * 3 + 2] = pz + (Math.random() - 0.5) * 0.35;
+        pVel[idx * 3] = (Math.random() - 0.5) * speed;
+        pVel[idx * 3 + 1] = up * (0.45 + Math.random() * 0.6);
+        pVel[idx * 3 + 2] = (Math.random() - 0.5) * speed;
+      }
+      pGeo.attributes.position.needsUpdate = true;
+    }
+    const shared = {
+      leg: boxGeo(0.16, 0.5, 0.16),
+      arm: boxGeo(0.12, 0.46, 0.12),
+      torso: boxGeo(0.44, 0.5, 0.26),
+      shoe: boxGeo(0.17, 0.1, 0.24),
+      head: new T.SphereGeometry(0.2, quality === 'low' ? 8 : 12, quality === 'low' ? 6 : 10),
+      nose: new T.ConeGeometry(0.07, 0.18, 6),
+      hat: new T.ConeGeometry(0.23, 0.3, 8),
+      ring: new T.TorusGeometry(0.52, 0.04, 6, 14),
+      blob: new T.CircleGeometry(0.48, quality === 'low' ? 10 : 16),
+      skin: std(0xf0c9a7, 0.72),
+      hair: new T.MeshStandardMaterial({ color: 0x3a2a24, roughness: 0.85 }),
+      shoeMat: std(0x2c3138, 0.6),
+      hatMat: new T.MeshStandardMaterial({ color: 0xffd35c, roughness: 0.45, emissive: 0x8a5a10, emissiveIntensity: 0.3 }),
+      ringMat: new T.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb020, emissiveIntensity: 0.85, roughness: 0.35 }),
+      blobMat: new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: shadows ? 0.18 : 0.32, depthWrite: false })
+    };
+    function makePlayer(p){
+      const group = new T.Group();
+      const root = new T.Group();
+      group.add(root);
+      const base = p.me ? 0x4f62e0 : chaseColorFromId(p.id);
+      const cloth = new T.MeshStandardMaterial({ color: base, roughness: 0.62 });
+      cloth.userData.unique = true;
+      function limb(geo, mat, px, py){
+        const pivot = new T.Group();
+        pivot.position.set(px, py, 0);
+        const mesh = new T.Mesh(geo, mat);
+        mesh.position.y = -0.24;
+        mesh.castShadow = shadows;
+        pivot.add(mesh);
+        return { pivot: pivot, mesh: mesh };
+      }
+      const legL = limb(shared.leg, cloth, -0.12, 0.9);
+      const legR = limb(shared.leg, cloth, 0.12, 0.9);
+      const shoeL = new T.Mesh(shared.shoe, shared.shoeMat); shoeL.position.set(0, -0.22, 0.03); legL.mesh.add(shoeL);
+      const shoeR = new T.Mesh(shared.shoe, shared.shoeMat); shoeR.position.set(0, -0.22, 0.03); legR.mesh.add(shoeR);
+      const armL = limb(shared.arm, cloth, -0.32, 1.38);
+      const armR = limb(shared.arm, cloth, 0.32, 1.38);
+      const torso = new T.Mesh(shared.torso, cloth); torso.position.y = 1.18; torso.castShadow = shadows;
+      const head = new T.Mesh(shared.head, shared.skin); head.position.y = 1.62; head.castShadow = shadows;
+      const hair = new T.Mesh(shared.head, shared.hair); hair.scale.set(1.02, 0.5, 1.02); hair.position.y = 0.12; head.add(hair);
+      const nose = new T.Mesh(shared.nose, shared.skin); nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.02, 0.2); head.add(nose);
+      const hat = new T.Mesh(shared.hat, shared.hatMat); hat.position.y = 0.28; hat.visible = false; head.add(hat);
+      const ring = new T.Mesh(shared.ring, shared.ringMat); ring.rotation.x = Math.PI / 2; ring.visible = false;
+      const blob = new T.Mesh(shared.blob, shared.blobMat); blob.rotation.x = -Math.PI / 2;
+      root.add(legL.pivot, legR.pivot, armL.pivot, armR.pivot, torso, head);
+      group.add(ring, blob);
+      group.userData = {
+        cloth: cloth, base: base, root: root, head: head, torso: torso, hat: hat, ring: ring, blob: blob, label: null,
+        legL: legL.pivot, legR: legR.pivot, armL: armL.pivot, armR: armR.pivot,
+        phase: (chaseHash(p.id) % 628) / 100, lastStep: 0, ready: false, color: base
+      };
+      group.userData.lastStep = Math.floor(group.userData.phase / Math.PI);
+      scene.add(group);
+      meshes.set(p.id, group);
+      return group;
+    }
+    function animateAvatar(u, dt, speed, grounded, vy, tagged, now){
+      const moving = speed > 0.45;
+      const run = speed > 6.25;
+      if (moving) u.phase += dt * (run ? 13.5 : 8.2) * chaseClamp(speed / (run ? 8.8 : 5.2), 0.6, 1.3);
+      const amp = reducedMotion ? (moving ? 0.28 : 0) : (moving ? (run ? 0.95 : 0.6) : 0);
+      const swing = Math.sin(u.phase) * amp;
+      if (!grounded){
+        const lift = vy > 0 ? -1.2 : -0.65;
+        u.armL.rotation.x = lift; u.armR.rotation.x = lift;
+        u.legL.rotation.x = 0.4; u.legR.rotation.x = vy > 0 ? -0.25 : 0.5;
+      } else {
+        u.armL.rotation.x = moving ? swing : 0.15;
+        u.armR.rotation.x = moving ? -swing : 0.15;
+        u.legL.rotation.x = -swing;
+        u.legR.rotation.x = swing;
+        u.armL.rotation.z = moving ? 0 : 0.1;
+        u.armR.rotation.z = moving ? 0 : -0.1;
+      }
+      const breath = (!moving && !reducedMotion) ? 1 + Math.sin(now * 0.003) * 0.018 : 1;
+      u.torso.scale.y = breath;
+      u.root.rotation.x = moving && grounded ? (run ? 0.16 : 0.08) : 0;
+      u.root.position.y = (grounded && moving && !reducedMotion) ? Math.abs(Math.sin(u.phase)) * (run ? 0.07 : 0.035) : 0;
+      u.hat.visible = !!tagged;
+      u.ring.visible = !!tagged;
+      if (tagged && !reducedMotion){
+        const s = 1 + Math.sin(now * 0.008) * 0.08;
+        u.ring.scale.set(s, s, 1);
+        u.hat.rotation.y = now * 0.002;
+      }
+      const step = Math.floor(u.phase / Math.PI);
+      const stepped = moving && grounded && step !== u.lastStep;
+      u.lastStep = step;
+      return stepped;
+    }
+    function isBlocked(px, pz){
+      const pad = 0.42;
+      for (let i = 0; i < obstacles.length; i++){
+        const o = obstacles[i];
+        const dx = px - o.x, dz = pz - o.z;
+        if (o.type === 'circle'){
+          if (dx * dx + dz * dz < (o.r + pad) * (o.r + pad)) return true;
+        } else if (Math.abs(dx) < o.hx + pad && Math.abs(dz) < o.hz + pad) return true;
+      }
+      return false;
+    }
+    freePoint = function(px, pz){
+      if (!isBlocked(px, pz)) return { x: px, z: pz };
+      for (let r = 0.6; r <= 8; r += 0.6){
+        for (let a = 0; a < 12; a++){
+          const ang = a / 12 * Math.PI * 2;
+          const nx = chaseClamp(px + Math.cos(ang) * r, -edge, edge);
+          const nz = chaseClamp(pz + Math.sin(ang) * r, -edge, edge);
+          if (!isBlocked(nx, nz)) return { x: nx, z: nz };
+        }
+      }
+      return { x: px, z: pz };
+    };
+    function resize(){
+      const w = Math.max(1, canvas.clientWidth || canvasWrap.clientWidth || 640);
+      const h = Math.max(1, canvas.clientHeight || canvasWrap.clientHeight || 360);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(canvasWrap);
+    resize();
+    function onCamDown(e){
+      if (e.button !== undefined && e.button !== 0) return;
+      draggingCamera = true;
+      lastPointerX = e.clientX; lastPointerY = e.clientY;
+      chaseCapture(canvas, e.pointerId);
+      hideTeach();
+      audio.resume();
+    }
+    function onCamMove(e){
+      if (!draggingCamera) return;
+      const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX; lastPointerY = e.clientY;
+      targetYaw += dx * 0.0052;
+      targetPitch = chaseClamp(targetPitch + dy * 0.0034, 0.18, 1.05);
+    }
+    function onCamUp(){ draggingCamera = false; }
+    canvas.addEventListener('pointerdown', onCamDown);
+    canvas.addEventListener('pointermove', onCamMove);
+    canvas.addEventListener('pointerup', onCamUp);
+    canvas.addEventListener('pointercancel', onCamUp);
+    canvas.addEventListener('lostpointercapture', onCamUp);
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('keydown', keyDown);
+    document.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (touch){
+      const joystick = stage.querySelector('[data-chase-joystick]');
+      const runButton = stage.querySelector('.chase-run-toggle');
+      const jumpButton = stage.querySelector('.chase-jump');
+      joystick?.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        joystickPointerId = e.pointerId;
+        chaseCapture(joystick, e.pointerId);
+        window.addEventListener('pointermove', onJoyMove, { passive: false });
+        window.addEventListener('pointerup', onJoyEnd);
+        window.addEventListener('pointercancel', onJoyEnd);
+        onJoyMove(e);
+        hideTeach();
+        audio.resume();
+      });
+      const dock = stage.querySelector('.chase-mobile-control-dock');
+      dock?.addEventListener('contextmenu', e => e.preventDefault());
+      runButton?.addEventListener('pointerdown', e => {
+        if (runPointer !== null || (e.button !== undefined && e.button !== 0)) return;
+        e.preventDefault();
+        runPointer = e.pointerId;
+        mobileSprintHold = true;
+        sprintDownAt = performance.now();
+        chaseCapture(runButton, e.pointerId);
+        syncSprint();
+        audio.resume();
+      });
+      function endRun(e){
+        if (runPointer === null || (e && e.pointerId !== undefined && e.pointerId !== runPointer)) return;
+        const short = performance.now() - sprintDownAt < 280;
+        runPointer = null;
+        mobileSprintHold = false;
+        if (short && e && e.type === 'pointerup') mobileSprintLock = !mobileSprintLock;
+        syncSprint();
+      }
+      runButton?.addEventListener('pointerup', endRun);
+      runButton?.addEventListener('pointercancel', e => { mobileSprintHold = false; runPointer = null; syncSprint(); });
+      jumpButton?.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        jumpBuffer = 0.12;
+        jumpButton.classList.add('is-active');
+        audio.resume();
+        chaseBuzz(10);
+      });
+      jumpButton?.addEventListener('pointerup', () => jumpButton.classList.remove('is-active'));
+      jumpButton?.addEventListener('pointercancel', () => jumpButton.classList.remove('is-active'));
+    }
+    const desiredCam = new T.Vector3();
+    const desiredLook = new T.Vector3();
+    const smoothCam = new T.Vector3();
+    const smoothLook = new T.Vector3();
+    function drawMinimap(){
+      if (!minimapCtx) return;
+      const w = minimap.width, h = minimap.height, g = minimapCtx;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = 'rgba(18, 40, 28, 0.55)';
+      g.fillRect(0, 0, w, h);
+      const pt = (wx, wz) => [(wx + 80) / 160 * w, (1 - (wz + 80) / 160) * h];
+      g.strokeStyle = 'rgba(214, 196, 150, 0.85)';
+      g.lineWidth = 3;
+      g.beginPath();
+      [[-78, 0, 78, 0], [0, -78, 0, 78], [-42, -74, -42, 74], [42, -74, 42, 74], [-74, 43, 74, 43], [-74, -65, 74, -65]].forEach(seg => {
+        const a = pt(seg[0], seg[1]), b = pt(seg[2], seg[3]);
+        g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
+      });
+      g.stroke();
+      g.fillStyle = 'rgba(70, 160, 190, 0.85)';
+      const lake = pt(29, 25);
+      g.beginPath(); g.ellipse(lake[0], lake[1], 11 / 160 * w, 10 / 160 * h, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(190, 170, 140, 0.9)';
+      mapData.houses.concat(mapData.walks).forEach(b => {
+        const p = pt(b.x, b.z);
+        g.fillRect(p[0] - b.w / 160 * w / 2, p[1] - b.d / 160 * h / 2, b.w / 160 * w, b.d / 160 * h);
+      });
+      players.forEach(p => {
+        const px = p.me ? x : (meshes.get(p.id) ? meshes.get(p.id).position.x : Number(p.x) || 0);
+        const pz = p.me ? z : (meshes.get(p.id) ? meshes.get(p.id).position.z : Number(p.z) || 0);
+        const mp = pt(px, pz);
+        g.fillStyle = p.tagged ? '#ff5d73' : (p.me ? '#7d8cff' : '#3ddeaf');
+        g.beginPath(); g.arc(mp[0], mp[1], p.me ? 4 : 3, 0, Math.PI * 2); g.fill();
+      });
+    }
+    function animate(now){
+      if (dead || !stage.isConnected) return;
+      raf = requestAnimationFrame(animate);
+      now = now || performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000 || 0.016));
+      lastFrame = now;
+      if (!fpsChecked){
+        fpsFrames++;
+        if (fpsFrames > 90){ fpsAccum += dt; fpsSamples++; }
+        if (fpsSamples > 100){
+          fpsChecked = true;
+          const fps = fpsSamples / Math.max(0.001, fpsAccum);
+          if (fps < 24 && renderer.shadowMap.enabled){
+            renderer.shadowMap.enabled = false;
+            renderer.setPixelRatio(1);
+            fancy = false;
+            scene.traverse(o => { if (o.castShadow) o.castShadow = false; });
+          }
+        }
+      }
+      const pad = readPad();
+      if (pad.jump && !padJumpWas) jumpBuffer = 0.12;
+      padJumpWas = pad.jump;
+      if (pad.lookX || pad.lookY){
+        targetYaw += pad.lookX * dt * 2.15;
+        targetPitch = chaseClamp(targetPitch + pad.lookY * dt * 1.35, 0.18, 1.05);
+      }
+      const turnK = 1 - Math.exp(-dt * (reducedMotion ? 28 : 16));
+      cameraYaw = chaseLerpAngle(cameraYaw, targetYaw, turnK);
+      cameraPitch = chaseLerp(cameraPitch, targetPitch, turnK);
+      const activeRound = roomStatus !== 'waiting' && roomStatus !== 'finished' && roomStatus !== '';
+      if (roundOver){ vx = 0; vz = 0; }
+      const kf = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+      const ks = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const forward = roundOver ? 0 : chaseClamp(kf - joystickY - pad.y, -1, 1);
+      const side = roundOver ? 0 : chaseClamp(ks - joystickX + pad.x, -1, 1);
+      const inputMag = Math.hypot(forward, side);
+      const sprintRequested = !roundOver && inputMag > 0.2 && y <= 0.08 && (keys.sprint || mobileSprintHold || mobileSprintLock || pad.sprint);
+      let sprinting = false;
+      if (sprintRequested && stamina > 8){
+        stamina = Math.max(0, stamina - dt * 32);
+        sprinting = stamina > 0.5;
+      } else {
+        stamina = Math.min(100, stamina + dt * (stamina < 25 ? 14 : 22));
+      }
+      const maxSpeed = sprinting ? 8.8 : 5.2;
+      let wishX = 0, wishZ = 0;
+      if (inputMag > 0.001){
+        const inv = 1 / inputMag;
+        const fx = forward * inv, sx = side * inv;
+        const forwardX = Math.sin(cameraYaw), forwardZ = Math.cos(cameraYaw);
+        const rightX = Math.cos(cameraYaw), rightZ = -Math.sin(cameraYaw);
+        wishX = forwardX * fx + rightX * sx;
+        wishZ = forwardZ * fx + rightZ * sx;
+      }
+      const accel = 1 - Math.exp(-dt * (y > 0.05 ? 3.2 : 12));
+      vx += (wishX * maxSpeed - vx) * accel;
+      vz += (wishZ * maxSpeed - vz) * accel;
+      if (!inputMag && y <= 0.05){
+        const damp = 1 - Math.exp(-dt * 14);
+        vx -= vx * damp; vz -= vz * damp;
+        if (Math.hypot(vx, vz) < 0.05){ vx = 0; vz = 0; }
+      }
+      const nx = chaseClamp(x + vx * dt, -edge, edge);
+      const nz = chaseClamp(z + vz * dt, -edge, edge);
+      if (!isBlocked(nx, z)) x = nx; else vx = 0;
+      if (!isBlocked(x, nz)) z = nz; else vz = 0;
+      const speed = Math.hypot(vx, vz);
+      if (inputMag > 0.12 && speed > 0.2) rotation = chaseLerpAngle(rotation, Math.atan2(wishX, wishZ), 1 - Math.exp(-dt * 12));
+      const grounded = y <= 0.001 && verticalVelocity <= 0;
+      if (grounded) coyote = 0.09; else coyote = Math.max(0, coyote - dt);
+      if (jumpBuffer > 0) jumpBuffer = Math.max(0, jumpBuffer - dt);
+      if (!roundOver && jumpBuffer > 0 && (grounded || coyote > 0)){
+        verticalVelocity = 7.2;
+        y = 0.001;
+        coyote = 0;
+        jumpBuffer = 0;
+        wasAir = true;
+        audio.jump();
+        if (fancy) spawnBurst(x, 0.15, z, 5, 1.4, 1.6);
+      }
+      if (y > 0 || verticalVelocity !== 0){
+        y += verticalVelocity * dt;
+        verticalVelocity -= 19 * dt;
+        if (y <= 0){
+          y = 0; verticalVelocity = 0;
+          if (wasAir){
+            wasAir = false;
+            audio.land();
+            if (fancy) spawnBurst(x, 0.12, z, 8, 2.2, 2.4);
+            if (!reducedMotion) camShake = Math.max(camShake, 0.1);
+          }
+        }
+      }
+      if (staminaEl){
+        const show = stamina < 99.2;
+        staminaEl.hidden = !show;
+        staminaEl.classList.toggle('is-low', stamina < 28);
+        const bar = staminaEl.firstElementChild;
+        if (bar) bar.style.width = stamina.toFixed(1) + '%';
+      }
+      const own = players.find(p => p.me);
+      if (own){ own.x = x; own.z = z; own.y = y; own.rotation = rotation; }
+      const live = new Set();
+      for (let i = 0; i < players.length; i++){
+        const p = players[i];
+        live.add(String(p.id));
+        let m = meshes.get(p.id);
+        if (!m) m = makePlayer(p);
+        const u = m.userData;
+        const px = Number(p.x) || 0, pz = Number(p.z) || 0, py = Number(p.y) || 0;
+        let animSpeed = speed, animGround = y <= 0.06, animVy = verticalVelocity;
+        if (p.me){
+          m.position.set(x, y, z);
+          m.rotation.y = rotation;
+        } else {
+          animSpeed = chaseClamp(Math.hypot(px - m.position.x, pz - m.position.z) / Math.max(dt, 0.016), 0, 12);
+          animVy = (py - (u.prevY || py)) / Math.max(dt, 0.016);
+          animGround = py <= 0.06;
+          if (!u.ready){
+            m.position.set(px, py, pz);
+            m.rotation.y = Number(p.rotation) || 0;
+            u.ready = true;
+          } else {
+            const k = 1 - Math.exp(-dt * 12);
+            m.position.x = chaseLerp(m.position.x, px, k);
+            m.position.y = chaseLerp(m.position.y, py, k);
+            m.position.z = chaseLerp(m.position.z, pz, k);
+            if (u.lx !== undefined){
+              const fdx = px - u.lx, fdz = pz - u.lz;
+              if (fdx * fdx + fdz * fdz > 0.0008) u.face = Math.atan2(fdx, fdz);
+            }
+            u.lx = px; u.lz = pz;
+            const face = u.face !== undefined ? u.face : (Number(p.rotation) || 0);
+            m.rotation.y = chaseLerpAngle(m.rotation.y, face, 1 - Math.exp(-dt * 10));
+          }
+        }
+        u.prevY = p.me ? y : py;
+        const stepped = animateAvatar(u, dt, p.me ? speed : animSpeed, p.me ? (y <= 0.06) : animGround, p.me ? verticalVelocity : animVy, p.tagged, now);
+        if (p.me && stepped && speed > 1.2 && !roundOver){
+          audio.step();
+          if (fancy) spawnBurst(x, 0.08, z, 1, 0.8, 0.8);
+        }
+        const col = p.tagged ? 0xd94e61 : u.base;
+        if (u.color !== col){ u.color = col; u.cloth.color.setHex(col); }
+        if (p.tagged) u.cloth.emissive.setHex(0x5a1420); else u.cloth.emissive.setHex(0x000000);
+        u.cloth.emissiveIntensity = p.tagged ? 0.28 + Math.sin(now * 0.01) * 0.12 : 0;
+        const gy = 0.045 - m.position.y;
+        u.blob.position.y = gy;
+        u.ring.position.y = gy + 0.02;
+        const sc = chaseClamp(1 - m.position.y * 0.12, 0.35, 1);
+        u.blob.scale.setScalar(sc);
+        if (!p.me && quality !== 'low' && !u.label && p.username){
+          u.label = chaseNameSprite(T, p.username);
+          m.add(u.label);
+        }
+        if (u.label) u.label.material.color.setHex(p.tagged ? 0xffd0d4 : 0xffffff);
+      }
+      for (const [id, m] of meshes){
+        if (!live.has(String(id))){ disposePlayer(m); meshes.delete(id); }
+      }
+      if (pLife){
+        let alive = false;
+        for (let i = 0; i < pLife.length; i++){
+          if (pLife[i] <= 0){ pPos[i * 3 + 1] = -40; continue; }
+          alive = true;
+          pLife[i] -= dt;
+          pPos[i * 3] += pVel[i * 3] * dt;
+          pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt;
+          pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+          pVel[i * 3 + 1] -= 3.2 * dt;
+        }
+        if (alive) pGeo.attributes.position.needsUpdate = true;
+      }
+      for (let i = 0; i < drift.length; i++){
+        const c = drift[i];
+        c.mesh.position.x += c.speed * dt;
+        if (c.mesh.position.x > 100) c.mesh.position.x = -100;
+      }
+      if (lakeMesh) lakeMesh.position.y = 0.22 + Math.sin(now * 0.0016) * 0.035;
+      if (fountainMesh) fountainMesh.position.y = 0.78 + Math.sin(now * 0.004) * 0.06;
+      const orbit = 7.7 + fovBlend * 1.2;
+      const distH = Math.max(0.4, Math.cos(cameraPitch) * orbit);
+      let pull = distH;
+      for (let i = 0; i < 4; i++){
+        const cx = x - Math.sin(cameraYaw) * pull;
+        const cz = z - Math.cos(cameraYaw) * pull;
+        if (!isBlocked(cx, cz)) break;
+        pull *= 0.72;
+      }
+      pull = Math.max(2.1, pull);
+      const vScale = pull / distH;
+      desiredCam.set(x - Math.sin(cameraYaw) * pull, y + 1.35 + Math.sin(cameraPitch) * orbit * vScale, z - Math.cos(cameraYaw) * pull);
+      desiredLook.set(x, y + 0.95, z);
+      if (camSnap && hasInitialPosition){
+        smoothCam.copy(desiredCam);
+        smoothLook.copy(desiredLook);
+        camSnap = false;
+      } else if (!camSnap){
+        smoothCam.lerp(desiredCam, 1 - Math.exp(-dt * (reducedMotion ? 14 : 5.6)));
+        smoothLook.lerp(desiredLook, 1 - Math.exp(-dt * (reducedMotion ? 16 : 8)));
+      } else {
+        smoothCam.copy(desiredCam);
+        smoothLook.copy(desiredLook);
+      }
+      if (camShake > 0.001 && !reducedMotion){
+        smoothCam.x += Math.sin(now * 0.05) * camShake;
+        smoothCam.y += Math.cos(now * 0.07) * camShake * 0.55;
+        camShake *= Math.exp(-dt * 5.5);
+      } else camShake = 0;
+      camera.position.copy(smoothCam);
+      camera.lookAt(smoothLook);
+      const wantFov = 66 + fovBlend * 7;
+      if (Math.abs(camera.fov - wantFov) > 0.03){
+        camera.fov = chaseLerp(camera.fov, wantFov, 1 - Math.exp(-dt * 5));
+        camera.updateProjectionMatrix();
+      }
+      fovBlend = chaseLerp(fovBlend, sprinting ? 1 : 0, 1 - Math.exp(-dt * 4));
+      let nearest = 999, nearestP = null, tagP = null;
+      for (let i = 0; i < players.length; i++){
+        const p = players[i];
+        if (p.tagged) tagP = p;
+        if (p.me) continue;
+        const m = meshes.get(p.id);
+        const px = m ? m.position.x : Number(p.x) || 0;
+        const pz = m ? m.position.z : Number(p.z) || 0;
+        const d = Math.hypot(px - x, pz - z);
+        if (d < nearest){ nearest = d; nearestP = p; }
+      }
+      meIsTagged = !!(tagP && tagP.me);
+      canvasWrap.classList.toggle('is-tagged', meIsTagged && !roundOver);
+      if (meIsTagged && activeRound && nearest < 24){
+        heartAcc += dt;
+        const interval = chaseLerp(0.92, 0.4, 1 - chaseClamp(nearest / 24, 0, 1));
+        if (heartAcc >= interval){ heartAcc = 0; audio.heart(); }
+      } else heartAcc = 0;
+      const trackTarget = meIsTagged ? nearestP : (tagP && !tagP.me ? tagP : null);
+      if (tracker && trackTarget && activeRound){
+        const m = meshes.get(trackTarget.id);
+        const tx = m ? m.position.x : Number(trackTarget.x) || 0;
+        const tz = m ? m.position.z : Number(trackTarget.z) || 0;
+        const dx = tx - x, dz = tz - z;
+        const dist = Math.hypot(dx, dz);
+        const rel = Math.atan2(dx, dz) - cameraYaw;
+        tracker.hidden = dist < 3.5;
+        if (trackerArrow) trackerArrow.style.transform = 'rotate(' + rel + 'rad)';
+        if (trackerLabel) trackerLabel.textContent = (meIsTagged ? 'ближайший ' : 'водящий ') + Math.round(dist) + ' м';
+      } else if (tracker) tracker.hidden = true;
+      miniAcc += dt;
+      if (miniAcc > 0.08){ miniAcc = 0; drawMinimap(); }
+      renderer.render(scene, camera);
+    }
+    teachTimer = setTimeout(hideTeach, 7000);
+    animate(performance.now());
+    async function refresh(){
+      if (refreshInFlight || dead) return;
+      refreshInFlight = true;
+      try {
+        const d = await api('/api/games/chase/rooms/' + encodeURIComponent(roomId));
+        if (dead) return;
+        if (!d || !d.room) throw new Error('Комната не найдена');
+        players = d.players || [];
+        roomStatus = d.room.status || '';
+        roundOver = roomStatus === 'finished';
+        const ranked = players.slice().sort((a, b) => (a.caught_count || 0) - (b.caught_count || 0) || (b.score || 0) - (a.score || 0));
+        const tagP = players.find(p => p.tagged);
+        const tagId = tagP ? String(tagP.id) : '';
+        const meTag = !!(tagP && tagP.me);
+        if (seenTag && tagId !== prevTagId){
+          if (meTag){ audio.caught(); flash('bad'); chaseBuzz(35); camShake = Math.max(camShake, 0.16); }
+          else if (prevMeTag){ audio.success(); flash('good'); chaseBuzz(18); }
+        }
+        seenTag = true; prevTagId = tagId; prevMeTag = meTag;
+        if (roundOver && !roundFinishedNotified){
+          roundFinishedNotified = true;
+          const place = ranked.findIndex(p => p.me) + 1;
+          if (place > 0){
+            const prize = place === 1 ? 6 : place === 2 ? 4 : Math.max(1, Math.floor((13 - place) / 5));
+            showToast('Раунд завершён! Место: ' + place + '. +' + prize + ' монет.', 'success');
+            audio.finish();
+            if (banner){ banner.hidden = false; banner.classList.remove('is-urgent'); banner.textContent = 'Раунд завершён · место ' + place + ' · +' + prize + ' монет'; }
+          }
+        }
+        const self = players.find(p => p.me);
+        if (self && !hasInitialPosition){
+          const spot = freePoint(Number(self.x) || 0, Number(self.z) || 0);
+          x = spot.x; z = spot.z; y = Number(self.y) || 0;
+          rotation = Number(self.rotation) || 0;
+          hasInitialPosition = true;
+          camSnap = true;
+        }
+        const rem = Math.max(0, Math.floor(Number(d.room.remainingSeconds) || 0));
+        const who = (tagP && tagP.username) ? tagP.username : 'Игрок';
+        if (roomStatus === 'waiting') stateEl.textContent = 'Комната ' + roomId + ' · ожидание игроков…';
+        else if (roomStatus === 'finished') stateEl.textContent = 'Комната ' + roomId + ' · Раунд завершён';
+        else stateEl.textContent = 'Комната ' + roomId + ' · ' + who + ' водит · ' + chaseFormatTime(rem);
+        if (!roundFinishedNotified && banner){
+          if (roomStatus === 'waiting'){ banner.hidden = false; banner.classList.remove('is-urgent'); banner.textContent = 'Ожидание игроков — нужно минимум двое'; }
+          else if (roomStatus !== 'finished' && rem <= 10 && rem > 0){ banner.hidden = false; banner.classList.add('is-urgent'); banner.textContent = 'Осталось ' + rem + ' с'; }
+          else banner.hidden = true;
+        }
+        if (roomStatus !== 'waiting' && roomStatus !== 'finished' && rem <= 10 && rem > 0 && rem !== lastBeepSec){
+          lastBeepSec = rem;
+          audio.tick();
+        }
+        list.replaceChildren();
+        ranked.forEach((p, index) => {
+          const b = document.createElement('span');
+          b.className = 'chase-player-chip' + (p.tagged ? ' tagged' : '') + (p.me ? ' is-me' : '');
+          b.textContent = (index + 1) + '. ' + (p.me ? 'Ты: ' : '@') + (p.username || 'Игрок') + (p.tagged ? ' · водит' : '') + ' · поймали: ' + (p.caught_count || 0);
+          list.append(b);
+        });
+      } catch (e) {
+        stateEl.textContent = e.message || 'Нет связи с комнатой';
+      } finally {
+        refreshInFlight = false;
+      }
+    }
+    poll = setInterval(refresh, quality === 'low' ? 450 : 340);
+    moveTimer = setInterval(async () => {
+      if (dead || moveInFlight || !hasInitialPosition || roundOver) return;
+      moveInFlight = true;
+      try {
+        await api('/api/games/chase/rooms/' + encodeURIComponent(roomId) + '/move', {
+          method: 'POST',
+          body: JSON.stringify({
+            x: Math.round(x * 1000) / 1000,
+            z: Math.round(z * 1000) / 1000,
+            y: Math.round(y * 1000) / 1000,
+            rotation: Math.round(rotation * 1000) / 1000
+          })
+        });
+      } catch (e) {}
+      finally { moveInFlight = false; }
+    }, 120);
+    await refresh();
+  } catch (e) {
+    if (stateEl) stateEl.textContent = e.message || 'Не удалось запустить игру';
+  }
+  gameCleanup = cleanup;
+}
   const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt,chess:startChess,chase:startChaseLobby};
   $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
   win._cleanup=()=>{gameCleanup();};
@@ -3757,7 +5015,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.5 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.6 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
