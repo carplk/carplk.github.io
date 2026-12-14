@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.10-beta-panel-roof-tag-cooldown-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.11-beta-all-panels-double-stairs-collision-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3675,11 +3675,11 @@ function chaseMapData(){
     ],
     panels: [
       // Панелька 1: 3 этажа + крыша, вход с юга (+Z), лестница поднимает на 1-й, 2-й этажи и крышу
-      { x: -24, z: 72, w: 22, d: 15, floors: 4, floorH: 3.1, color: 0xb7c3cc, accent: 0x6b8299, entrySide: 'south' },
+      { x: -24, z: 72, w: 23, d: 18, floors: 4, floorH: 3.1, color: 0xb7c3cc, accent: 0x6b8299, entrySide: 'south' },
       // Панелька 2: 3 этажа + крыша, вход с севера (-Z)
-      { x: 84, z: -56, w: 16, d: 22, floors: 4, floorH: 3.1, color: 0xc8c2b6, accent: 0x7a7468, entrySide: 'north' },
+      { x: 84, z: -56, w: 19, d: 23, floors: 4, floorH: 3.1, color: 0xc8c2b6, accent: 0x7a7468, entrySide: 'north' },
       // Панелька 3: 4 этажа + крыша в северо-западном квартале, вход с юга (+Z)
-      { x: -84, z: -72, w: 22, d: 16, floors: 5, floorH: 3.0, color: 0xb3c4be, accent: 0x5c7d74, entrySide: 'south' }
+      { x: -84, z: -72, w: 23, d: 18, floors: 5, floorH: 3.0, color: 0xb3c4be, accent: 0x5c7d74, entrySide: 'south' }
     ],
     trampolines: [
       { x: -12, z: 12, r: 2.3, bounce: 15.5, color: 0x2ec4b6 },
@@ -4189,6 +4189,12 @@ async function startChaseGame(roomId){
         bottomY: bottomY !== undefined ? bottomY : topY - 0.35
       });
     }
+    function addCircleSurface(px, pz, r, topY, bottomY){
+      surfaces.push({
+        type: 'circle', x: px, z: pz, r: r, topY: topY,
+        bottomY: bottomY !== undefined ? bottomY : topY - 0.35
+      });
+    }
     function addRamp(px, pz, hx, hz, y0, y1, axis, dir){
       ramps.push({ x: px, z: pz, hx: hx, hz: hz, y0: y0, y1: y1, axis: axis, dir: dir });
     }
@@ -4231,18 +4237,29 @@ async function startChaseGame(roomId){
     addBox(1.7, 0.7, 1.7, stone, 10, 0.45, 10, true);
     fountainMesh = addBox(1.15, 0.22, 1.15, waterMat, 10, 0.82, 10, false);
     blockCircle(10, 10, 1.15, 0, 1.2);
+    addCircleSurface(10, 10, 1.05, 1.2, 1.0);
 
     // Обычные домики
     function house(b){
       const body = std(b.color, 0.86);
+      const trim = std(0xf0e8d6, 0.8);
+      const glass = std(0x8ec5db, 0.2, 0, 0.72);
       addBox(b.w, 3.3, b.d, body, b.x, 1.7, b.z, true);
       const roof = new T.Mesh(new T.ConeGeometry(Math.max(b.w, b.d) * 0.74, 2.3, 4), roofMat);
       roof.position.set(b.x, 4.35, b.z);
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = shadows;
       scene.add(roof);
-      addBox(1.15, 1.7, 0.12, wood, b.x, 0.95, b.z - b.d / 2 - 0.08, true);
-      addBox(1.05, 0.9, 0.1, std(0x8ec5db, 0.2, 0, 0.72), b.x - b.w * 0.22, 2.15, b.z - b.d / 2 - 0.08, false);
+      const frontZ = b.z - b.d / 2 - 0.08;
+      addBox(1.15, 1.7, 0.12, wood, b.x, 0.95, frontZ, true);
+      addBox(1.05, 0.9, 0.1, trim, b.x - b.w * 0.22, 2.15, frontZ - 0.03, false);
+      addBox(0.91, 0.76, 0.12, glass, b.x - b.w * 0.22, 2.15, frontZ - 0.09, false);
+      addBox(0.92, 0.1, 0.12, trim, b.x + b.w * 0.22, 1.62, frontZ - 0.03, false);
+      addBox(0.92, 0.1, 0.12, trim, b.x + b.w * 0.22, 2.52, frontZ - 0.03, false);
+      addBox(0.1, 1.0, 0.12, trim, b.x + b.w * 0.22 - 0.46, 2.07, frontZ - 0.03, false);
+      addBox(0.1, 1.0, 0.12, trim, b.x + b.w * 0.22 + 0.46, 2.07, frontZ - 0.03, false);
+      addBox(1.05, 0.14, 0.82, wood, b.x, 1.82, frontZ - 0.35, false);
+      addBox(b.w + 0.14, 0.12, b.d + 0.14, trim, b.x, 3.23, b.z, false);
       addBox(0.7, 0.55, 0.7, std(0x8a9094, 0.9), b.x + b.w * 0.28, 3.55, b.z + b.d * 0.2, true);
       blockBox(b.x, b.z, b.w / 2, b.d / 2, 0, 5.5);
     }
@@ -4307,6 +4324,8 @@ async function startChaseGame(roomId){
       const slabMat = std(0x9aa3ab, 0.88);
       const lobbyFloorMat = std(0x7d858c, 0.9);
       const roofTopMat = std(0x6d7780, 0.92);
+      const trimMat = std(0xe3e7e9, 0.74);
+      const balconyMat = std(0x485761, 0.68, 0.22);
 
       const floors = b.floors || 3;
       const floorH = b.floorH || 3.1;
@@ -4356,78 +4375,91 @@ async function startChaseGame(roomId){
           addSurface(wp.x, wp.z, sz.w / 2, sz.d / 2, topY, topY - lt);
         }
       }
-      // Рампа поднимается вдоль локальной оси Z (lz0 -> lz1) от y0 до y1
+      // Лестничный марш идёт от (lz0, y0) к (lz1, y1). Направление учитывается,
+      // чтобы оба пролёта U-образной лестницы поднимались в правильную сторону.
       function addLocalRamp(lw, lz0, lz1, y0, y1, mat, lx){
         const midLz = (lz0 + lz1) / 2;
-        const len = Math.abs(lz1 - lz0);
+        const deltaLz = lz1 - lz0;
+        const len = Math.abs(deltaLz);
         const dy = y1 - y0;
         const slopeLen = Math.hypot(len, dy);
-        const angleX = Math.atan2(dy, len); // наклон подъёма при движении в +lz
+        const angle = Math.atan2(Math.abs(dy), Math.max(0.01, len));
+        const rotationX = (deltaLz >= 0 ? -1 : 1) * angle;
         const wp = toWorld(lx, midLz);
-        const sz = localSize(lw, slopeLen);
 
         const group = new T.Group();
         group.position.set(wp.x, (y0 + y1) / 2 - 0.12, wp.z);
         group.rotation.y = yaw;
         const rampMesh = new T.Mesh(boxGeo(lw, 0.24, slopeLen), mat);
-        rampMesh.rotation.x = -angleX;
+        rampMesh.rotation.x = rotationX;
         rampMesh.castShadow = shadows;
         rampMesh.receiveShadow = true;
         group.add(rampMesh);
 
-        // Ступени на марше для визуальной фактуры лестницы
-        const stepsCount = 7;
+        // Отдельные ступени поверх несущего марша.
+        const stepsCount = Math.max(8, Math.min(14, Math.ceil(len / 0.72)));
+        const treadDepth = len / stepsCount * 0.9;
         for (let i = 0; i < stepsCount; i++){
           const t = (i + 0.5) / stepsCount;
-          const stepY = -dy / 2 + t * dy;
-          const stepZ = -len / 2 + t * len;
-          const st = new T.Mesh(boxGeo(lw - 0.12, 0.12, len / stepsCount * 0.85), slabMat);
-          st.position.set(0, stepY, stepZ);
-          st.castShadow = false;
-          st.receiveShadow = true;
-          group.add(st);
+          const stepY = -dy / 2 + t * dy + 0.06;
+          const stepZ = (deltaLz >= 0 ? -len / 2 : len / 2) + (deltaLz >= 0 ? 1 : -1) * t * len;
+          const step = new T.Mesh(boxGeo(Math.max(0.5, lw - 0.08), 0.12, treadDepth), slabMat);
+          step.position.set(0, stepY, stepZ);
+          step.castShadow = false;
+          step.receiveShadow = true;
+          group.add(step);
         }
         scene.add(group);
 
-        // Регистрируем наклонную поверхность в мировых координатах
+        // Уклон является несущей поверхностью, а не только картинкой.
         const p0 = toWorld(lx, lz0);
         const p1 = toWorld(lx, lz1);
         const dxW = p1.x - p0.x, dzW = p1.z - p0.z;
         if (Math.abs(dzW) >= Math.abs(dxW)){
           const minZ = Math.min(p0.z, p1.z), maxZ = Math.max(p0.z, p1.z);
-          const dir = p1.z >= p0.z ? 1 : -1;
-          ramps.push({
-            x: wp.x,
-            z: wp.z,
-            hx: lw / 2,
-            hz: Math.max(0.4, (maxZ - minZ) / 2),
-            y0: y0,
-            y1: y1,
-            axis: 'z',
-            dir: dir
-          });
+          ramps.push({ x: wp.x, z: wp.z, hx: lw / 2, hz: Math.max(0.4, (maxZ - minZ) / 2), y0, y1, axis: 'z', dir: p1.z >= p0.z ? 1 : -1, solid: true });
         } else {
           const minX = Math.min(p0.x, p1.x), maxX = Math.max(p0.x, p1.x);
-          const dir = p1.x >= p0.x ? 1 : -1;
-          ramps.push({
-            x: wp.x,
-            z: wp.z,
-            hx: Math.max(0.4, (maxX - minX) / 2),
-            hz: lw / 2,
-            y0: y0,
-            y1: y1,
-            axis: 'x',
-            dir: dir
-          });
+          ramps.push({ x: wp.x, z: wp.z, hx: Math.max(0.4, (maxX - minX) / 2), hz: lw / 2, y0, y1, axis: 'x', dir: p1.x >= p0.x ? 1 : -1, solid: true });
         }
+      }
+
+      function addStairRail(lx, lz0, lz1, y0, y1){
+        const midLz = (lz0 + lz1) / 2;
+        const len = Math.abs(lz1 - lz0);
+        const slopeAngle = Math.atan2(Math.abs(y1 - y0), Math.max(0.01, len));
+        const delta = lz1 - lz0;
+        const wp = toWorld(lx, midLz);
+        const railGroup = new T.Group();
+        railGroup.position.set(wp.x, (y0 + y1) / 2 + 0.78, wp.z);
+        railGroup.rotation.y = yaw;
+        const beam = new T.Mesh(boxGeo(0.09, 0.11, Math.hypot(len, y1 - y0)), railMat);
+        beam.rotation.x = (delta >= 0 ? -1 : 1) * slopeAngle;
+        beam.castShadow = shadows;
+        railGroup.add(beam);
+        scene.add(railGroup);
+
+        // Стойки перил также получают коллизии, поэтому через них нельзя пройти.
+        const posts = Math.max(4, Math.ceil(len / 1.8));
+        for (let i = 0; i <= posts; i++){
+          const t = i / posts;
+          const lz = lz0 + delta * t;
+          const y = y0 + (y1 - y0) * t;
+          addLocalBox(0.09, 0.78, 0.09, railMat, lx, y + 0.38, lz, true);
+        }
+        blockBox(wp.x, wp.z, 0.09, len / 2 + 0.08, Math.min(y0, y1) - 0.05, Math.max(y0, y1) + 0.86);
       }
 
       // Пол первого этажа
       addLocalSlab(b.w, 0.24, b.d, lobbyFloorMat, 0, 0.12, 0, false);
 
-      // Лестничная клетка располагается в левой части здания (lx в [-hw..-hw + 5.2])
-      // Вход в подъезд — по центру фасада (lx = 0, lz = +hd), проход шириной 3.2 м
-      const stairX = -hw + 2.5;
+      // Лестничная клетка располагается в левой части каждого здания.
+      // Два параллельных марша идут в противоположных направлениях и соединяются широкой площадкой.
+      const stairX = -hw + 2.4;
+      const stairLaneOffset = 0.82;
+      const stairLeftX = stairX - stairLaneOffset;
+      const stairRightX = stairX + stairLaneOffset;
+      const stairWidth = 1.52;
       const doorHalfW = 1.65;
       const sideWallW = hw - doorHalfW;
 
@@ -4448,39 +4480,63 @@ async function startChaseGame(roomId){
         if (f === 0){
           addLocalWall(sideWallW, floorH, wallT, wallMat, -doorHalfW - sideWallW / 2, baseY, hd - wallT / 2, baseY, topY, true);
           addLocalWall(sideWallW, floorH, wallT, wallMat, doorHalfW + sideWallW / 2, baseY, hd - wallT / 2, baseY, topY, true);
-          // Козырёк над входом в подъезд
+          // Козырёк, обрамление входа и небольшие светильники у подъезда.
           addLocalBox(doorHalfW * 2 + 0.6, 0.22, 1.4, accMat, 0, 2.55, hd + 0.55, true);
+          addLocalBox(0.16, 2.45, 0.16, trimMat, -doorHalfW + 0.08, 1.23, hd + 0.12, false);
+          addLocalBox(0.16, 2.45, 0.16, trimMat, doorHalfW - 0.08, 1.23, hd + 0.12, false);
+          addLocalBox(doorHalfW * 2, 0.16, 0.16, trimMat, 0, 2.42, hd + 0.12, false);
+          addLocalBox(0.34, 0.12, 0.22, std(0xffe6a0, 0.35, 0, 0.95), -1.25, 2.68, hd + 0.72, false);
+          addLocalBox(0.34, 0.12, 0.22, std(0xffe6a0, 0.35, 0, 0.95), 1.25, 2.68, hd + 0.72, false);
         } else {
           addLocalWall(b.w, floorH, wallT, wallMat, 0, baseY, hd - wallT / 2, baseY, topY, true);
         }
 
         // Декоративные окна на фасадах и боках
         if (f > 0){
-          addLocalBox(1.5, 1.15, 0.14, winMat, -2.5, baseY + 1.65, hd + 0.02, false);
-          addLocalBox(1.5, 1.15, 0.14, winMat, 2.5, baseY + 1.65, hd + 0.02, false);
+          addLocalBox(1.72, 1.34, 0.12, accMat, -2.7, baseY + 1.72, hd + 0.035, false);
+          addLocalBox(1.48, 1.1, 0.16, winMat, -2.7, baseY + 1.72, hd + 0.09, false);
+          addLocalBox(1.72, 1.34, 0.12, accMat, 2.7, baseY + 1.72, hd + 0.035, false);
+          addLocalBox(1.48, 1.1, 0.16, winMat, 2.7, baseY + 1.72, hd + 0.09, false);
+          // Балконы на фасаде каждого этажа — одинаково на всех трёх панельках.
+          [-2.7, 2.7].forEach(bx => {
+            addLocalBox(2.15, 0.13, 0.86, slabMat, bx, baseY + 1.0, hd + 0.42, false);
+            addLocalBox(2.15, 0.08, 0.08, balconyMat, bx, baseY + 1.48, hd + 0.82, false);
+            addLocalBox(0.08, 0.48, 0.78, balconyMat, bx - 1.03, baseY + 1.25, hd + 0.42, false);
+            addLocalBox(0.08, 0.48, 0.78, balconyMat, bx + 1.03, baseY + 1.25, hd + 0.42, false);
+            for (let railPost = -3; railPost <= 3; railPost++){
+              addLocalBox(0.055, 0.45, 0.055, balconyMat, bx + railPost * 0.29, baseY + 1.25, hd + 0.82, false);
+            }
+          });
         }
         addLocalBox(1.5, 1.15, 0.14, winMat, 4.5, baseY + 1.65, hd + 0.02, false);
         addLocalBox(1.5, 1.15, 0.14, winMat, -4.5, baseY + 1.65, -hd - 0.02, false);
         addLocalBox(1.5, 1.15, 0.14, winMat, 3.5, baseY + 1.65, -hd - 0.02, false);
+        // Светлые межэтажные пояса подчёркивают этажность и делают фасад менее плоским.
+        addLocalBox(b.w - 0.2, 0.12, 0.12, trimMat, 0, topY - 0.12, hd + 0.04, false);
+        addLocalBox(b.w - 0.2, 0.12, 0.12, trimMat, 0, topY - 0.12, -hd - 0.04, false);
 
         // Перегородка, отделяющая лестничную шахту от остального этажа, с широким проёмом
         // Шахта по lx от -hw до -hw + 4.8, по lz от -hd + 0.6 до hd - 0.6
         addLocalWall(0.32, floorH, b.d * 0.42, wallMat, -hw + 4.8, baseY, -hd * 0.68, baseY, topY, true);
         addLocalWall(0.32, floorH, b.d * 0.28, wallMat, -hw + 4.8, baseY, hd * 0.72, baseY, topY, true);
 
-        // Промежуточная площадка на середине высоты этажа (в дальней части шахты: lz от -hd + 0.8 до -hd + 3.4)
+        // Промежуточная площадка в дальней части подъезда. Она соединяет два марша.
+        const lowerLz = hd - 1.2;
+        const turnLz = -hd + 2.1;
+        const upperLz = hd - 1.4;
         const landLen = 2.6;
-        const landLz = -hd + 0.8 + landLen / 2;
-        addLocalSlab(3.8, 0.26, landLen, slabMat, stairX, midY, landLz, false);
+        const landLz = turnLz;
+        addLocalSlab(3.85, 0.26, landLen, slabMat, stairX, midY, landLz, false);
 
-        // Первый марш: от пола текущего этажа (lz = hd - 1.2) до промежуточной площадки (lz = -hd + 2.1)
-        addLocalRamp(2.4, hd - 1.2, -hd + 2.1, baseY, midY, stairMat, stairX);
+        // Два отдельных лестничных пролёта: первый уходит в глубину, второй возвращается к выходу.
+        addLocalRamp(stairWidth, lowerLz, turnLz, baseY, midY, stairMat, stairLeftX);
+        addLocalRamp(stairWidth, turnLz, upperLz, midY, topY, stairMat, stairRightX);
 
-        // Второй марш: от промежуточной площадки (lz = -hd + 2.1) до перекрытия следующего этажа / крыши (lz = hd - 1.4)
-        addLocalRamp(2.4, -hd + 2.1, hd - 1.4, midY, topY, stairMat, stairX);
-
-        // Перила вдоль лестничного пролёта
-        addLocalBox(0.1, 0.85, (hd - 1.4) - (-hd + 2.1), railMat, stairX + 1.25, midY + (topY - midY) * 0.5 + 0.35, (-hd + 2.1 + hd - 1.4) / 2, false);
+        // По перилам снаружи каждого марша и общий центральный поручень.
+        addStairRail(stairLeftX - 0.72, lowerLz, turnLz, baseY, midY);
+        addStairRail(stairX, lowerLz, turnLz, baseY, midY);
+        addStairRail(stairX, turnLz, upperLz, midY, topY);
+        addStairRail(stairRightX + 0.72, turnLz, upperLz, midY, topY);
 
         // Межэтажное перекрытие / крыша с люком-выходом над лестничной площадкой (lx в [-hw..-hw+4.6], lz в [0..hd])
         const isRoof = f === floors - 1;
@@ -4587,7 +4643,8 @@ async function startChaseGame(roomId){
       if (overlapsBridge(px, pz, 0.7)) continue;
       const rock = new T.Mesh(new T.DodecahedronGeometry(0.55 + (i % 3) * 0.16, 0), stone);
       rock.position.set(px, 0.42, pz); rock.scale.y = 0.72; rock.castShadow = shadows; scene.add(rock);
-      blockCircle(px, pz, 0.48, 0, 1.1);
+      blockCircle(px, pz, 0.54, 0, 0.98);
+      addCircleSurface(px, pz, 0.5, 0.98, 0.82);
     }
 
     const hill = new T.Mesh(new T.ConeGeometry(6.4, 4.2, 8), std(0x7f9a64, 1));
@@ -4703,7 +4760,8 @@ async function startChaseGame(roomId){
       addBox(2.2, 0.18, 0.62, wood, p[0], 0.62, p[1], true);
       addBox(0.12, 0.55, 0.12, dark, p[0] - 0.8, 0.32, p[1], true);
       addBox(0.12, 0.55, 0.12, dark, p[0] + 0.8, 0.32, p[1], true);
-      blockBox(p[0], p[1], 1.15, 0.42, 0, 0.85);
+      blockBox(p[0], p[1], 1.15, 0.42, 0, 0.72);
+      addSurface(p[0], p[1], 1.08, 0.31, 0.72, 0.58);
     });
 
     const hedge = std(0x6e8f62, 1);
@@ -4887,8 +4945,11 @@ async function startChaseGame(roomId){
 
       for (let i = 0; i < surfaces.length; i++){
         const s = surfaces[i];
-        if (Math.abs(px - s.x) <= s.hx + footMargin && Math.abs(pz - s.z) <= s.hz + footMargin){
-          // Опираемся на поверхность, если ноги не намного выше или если поднимаемся снизу
+        const inside = s.type === 'circle'
+          ? Math.hypot(px - s.x, pz - s.z) <= s.r + footMargin
+          : Math.abs(px - s.x) <= s.hx + footMargin && Math.abs(pz - s.z) <= s.hz + footMargin;
+        if (inside){
+          // Опираемся на поверхность, если ноги не намного выше или если поднимаемся снизу.
           if (s.topY <= py + 0.65 && s.topY > sup){
             sup = s.topY;
           }
@@ -4910,13 +4971,19 @@ async function startChaseGame(roomId){
           }
           t = chaseClamp(t, 0, 1);
           const ry = r.y0 + (r.y1 - r.y0) * t;
-          if (ry <= py + 0.72 && ry > sup){
+          if (ry <= py + 0.24 && ry > sup){
             sup = ry;
           }
         }
       }
 
       return sup;
+    }
+
+    function overlapsObstacle(o, px, pz, pad){
+      const dx = px - o.x, dz = pz - o.z;
+      if (o.type === 'circle') return dx * dx + dz * dz < (o.r + pad) * (o.r + pad);
+      return Math.abs(dx) < o.hx + pad && Math.abs(dz) < o.hz + pad;
     }
 
     function isBlocked(px, pz, curY){
@@ -4926,12 +4993,46 @@ async function startChaseGame(roomId){
       for (let i = 0; i < obstacles.length; i++){
         const o = obstacles[i];
         if (headY <= o.minY + 0.08 || py >= o.maxY - 0.08) continue;
-        const dx = px - o.x, dz = pz - o.z;
-        if (o.type === 'circle'){
-          if (dx * dx + dz * dz < (o.r + pad) * (o.r + pad)) return true;
-        } else if (Math.abs(dx) < o.hx + pad && Math.abs(dz) < o.hz + pad){
-          return true;
-        }
+        if (overlapsObstacle(o, px, pz, pad)) return true;
+      }
+
+      // Несущие марши закрывают пространство снизу: игрок не может провалиться сквозь ступени.
+      for (let i = 0; i < ramps.length; i++){
+        const r = ramps[i];
+        if (!r.solid) continue;
+        if (Math.abs(px - r.x) > r.hx + pad || Math.abs(pz - r.z) > r.hz + pad) continue;
+        let t = r.axis === 'z'
+          ? (pz - (r.z - r.hz)) / Math.max(0.01, r.hz * 2)
+          : (px - (r.x - r.hx)) / Math.max(0.01, r.hx * 2);
+        t = chaseClamp(r.dir > 0 ? t : 1 - t, 0, 1);
+        const rampY = r.y0 + (r.y1 - r.y0) * t;
+        if (py < rampY - 0.20 && headY > rampY - 0.18) return true;
+      }
+      return false;
+    }
+
+    // Проверяем весь вертикальный отрезок прыжка, а не только конечную позицию кадра.
+    // Это не позволяет проскочить сквозь камни, лавки и другие препятствия на высокой скорости.
+    function isVerticalPathBlocked(px, pz, fromY, toY){
+      const pad = 0.42;
+      const lowerFeet = Math.min(fromY, toY);
+      const upperHead = Math.max(fromY, toY) + 1.65;
+      for (let i = 0; i < obstacles.length; i++){
+        const o = obstacles[i];
+        if (upperHead <= o.minY + 0.08 || lowerFeet >= o.maxY - 0.08) continue;
+        if (overlapsObstacle(o, px, pz, pad)) return true;
+      }
+      // Вертикальный прыжок также не может прошить нижнюю сторону лестничного марша.
+      for (let i = 0; i < ramps.length; i++){
+        const r = ramps[i];
+        if (!r.solid) continue;
+        if (Math.abs(px - r.x) > r.hx + pad || Math.abs(pz - r.z) > r.hz + pad) continue;
+        let t = r.axis === 'z'
+          ? (pz - (r.z - r.hz)) / Math.max(0.01, r.hz * 2)
+          : (px - (r.x - r.hx)) / Math.max(0.01, r.hx * 2);
+        t = chaseClamp(r.dir > 0 ? t : 1 - t, 0, 1);
+        const rampY = r.y0 + (r.y1 - r.y0) * t;
+        if (lowerFeet < rampY - 0.20 && upperHead > rampY - 0.18) return true;
       }
       return false;
     }
@@ -5225,8 +5326,15 @@ async function startChaseGame(roomId){
       }
 
       if (!bouncedOnTrampoline && (!grounded || verticalVelocity > 0)){
-        y += verticalVelocity * dt;
-        verticalVelocity -= 19 * dt;
+        const previousY = y;
+        const nextY = y + verticalVelocity * dt;
+        if (verticalVelocity > 0 && isVerticalPathBlocked(x, z, previousY, nextY)){
+          // Голова/тело упёрлись в препятствие сверху или снизу — гасим импульс.
+          verticalVelocity = 0;
+        } else {
+          y = nextY;
+          verticalVelocity -= 19 * dt;
+        }
         const newFloor = getSupportHeight(x, z, y);
         if (y <= newFloor && verticalVelocity <= 0){
           y = newFloor;
