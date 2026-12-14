@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.30.1-beta-chase-mobile-controls-20261213-01';
+const FRONTEND_BUILD_ID = '1.40.0-beta-social-streaks-voice-calls-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1039,6 +1039,7 @@ function renderChatWindow(win, initial = {}) {
   const chatSearch = $('.ai-chat-search', body);
   const sidebarStateKey = `ai2000.aiSidebar.${String(currentUser?.username || 'default').toLowerCase()}`;
   sidebar.classList.toggle('collapsed', localStorage.getItem(sidebarStateKey) === 'hidden');
+  if (window.matchMedia('(max-width: 760px)').matches) { sidebar.classList.remove('collapsed'); sidebar.classList.add('mobile-drawer-closed'); }
   const rememberedConfig = getLastChatConfig();
   let currentProvider = initial.provider || rememberedConfig?.provider || 'deepseek';
   let currentModel = initial.model || (rememberedConfig?.provider === currentProvider
@@ -1408,7 +1409,7 @@ function renderChatWindow(win, initial = {}) {
     }
   });
   $('.ai-new-chat', body).addEventListener('click', startNewAiChat);
-  $('.ai-sidebar-toggle', body).addEventListener('click', () => { sidebar.classList.toggle('collapsed'); localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') ? 'hidden' : 'shown'); });
+  $('.ai-sidebar-toggle', body).addEventListener('click', () => { if (window.matchMedia('(max-width: 760px)').matches) sidebar.classList.toggle('mobile-drawer-closed'); else sidebar.classList.toggle('collapsed'); localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') || sidebar.classList.contains('mobile-drawer-closed') ? 'hidden' : 'shown'); });
   chatSearch.addEventListener('input', () => drawAiSidebar(false));
   win._selectChat = selectAiChat;
   drawAiSidebar();
@@ -1826,7 +1827,7 @@ function renderPeople(win) {
           <div class="people-conversations"><p class="muted">Загружаю…</p></div>
         </aside>
         <section class="people-chat">
-          <div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по публичному юзернейму или открой недавний диалог.</small></div>
+          <div class="people-chat-empty" aria-hidden="true"></div>
         </section>
       </div>
     </div>`;
@@ -1837,7 +1838,7 @@ function renderPeople(win) {
   const chatPane = $('.people-chat', body);
   const layout = $('.people-layout', body);
   const tabs = $$('.people-tab', body);
-  let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null;
+  let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null, activeCallCleanup=null;
 
   const stop = () => {
     if (poll) clearInterval(poll);
@@ -1848,7 +1849,7 @@ function renderPeople(win) {
     conversationPoll = null;
     roomPoll = null;
   };
-  win._cleanup = stop;
+  win._cleanup = () => { stop(); activeCallCleanup?.(); activeCallCleanup=null; document.querySelector('.gift-picker-backdrop')?.remove(); };
 
   function setTab(name) {
     layout.classList.remove('section-switching'); void layout.offsetWidth; layout.classList.add('section-switching');
@@ -1859,11 +1860,12 @@ function renderPeople(win) {
   }
 
   function showChatList() {
+    activeCallCleanup?.();activeCallCleanup=null;
     stop();
     peer = null;
     setTab('chats');
     layout.classList.remove('chat-open');
-    chatPane.innerHTML = '<div class="people-chat-empty"><span>♡</span><b>Выбери собеседника</b><small>Найди пользователя по публичному юзернейму или открой недавний диалог.</small></div>';
+    chatPane.innerHTML = '<div class="people-chat-empty" aria-hidden="true"></div>';
     drawConversations();
     conversationPoll = setInterval(() => {
       if (!win.isConnected) { stop(); return; }
@@ -1978,6 +1980,7 @@ function renderPeople(win) {
       mediaNodes.forEach(node => bubble.append(node));
       if ((item.has_image || item.image_data) && !bubble.querySelector('.image-placeholder')) addLazyMedia(bubble, 'image', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/image`);
       if ((item.has_video || item.video_data) && !bubble.querySelector('.video-placeholder')) addLazyMedia(bubble, 'video', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/video`);
+      if(item.has_audio && !bubble.querySelector('audio')){const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.className='people-voice-audio';audio.dataset.audioUrl=`/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/audio`;audio.addEventListener('play',async()=>{if(!audio.src){try{const d=await api(audio.dataset.audioUrl);audio.src=d.mediaData||d.mediaUrl||'';audio.play().catch(()=>{});}catch(e){showToast('Не удалось загрузить голосовое сообщение.','error');}}},{once:true});bubble.append(audio);}
       lastId = Math.max(lastId, Number(item.id) || 0);
       return existing;
     }
@@ -1991,6 +1994,7 @@ function renderPeople(win) {
     bubble.innerHTML = renderMarkdown(item.content || '');
     if (item.has_image || item.image_data) addLazyMedia(bubble, 'image', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/image`);
     if (item.has_video || item.video_data) addLazyMedia(bubble, 'video', `/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/video`);
+    if(item.has_audio){const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.className='people-voice-audio';audio.dataset.audioUrl=`/api/people/messages/${encodeURIComponent(peer)}/${item.id}/media/audio`;audio.addEventListener('play',async()=>{if(!audio.src){try{const d=await api(audio.dataset.audioUrl);audio.src=d.mediaData||d.mediaUrl||'';audio.play().catch(()=>{});}catch(e){showToast('Не удалось загрузить голосовое сообщение.','error');}}},{once:true});bubble.append(audio);}
     const meta = document.createElement('small');
     meta.textContent = `${own ? 'Вы' : item.sender}${item.sender_is_admin ? ' ♛ АДМИН' : ''} · ${new Date(item.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     row.append(bubble, meta);
@@ -2097,6 +2101,7 @@ function renderPeople(win) {
     loadingMessages = true;
     try {
       const data = await api(`/api/people/messages/${encodeURIComponent(requestedPeer)}?after=0`);
+      const streakLabel=$('.people-streak-label',chatPane);if(streakLabel&&data.streak){streakLabel.textContent=data.streak.days>=3?`🔥 Серия ${data.streak.days} дн.`:data.streak.days>0?`🔥 ${data.streak.days}/3 дня до серии`:'Серия появится после 3 дней общения';streakLabel.title=`Лучшая серия: ${data.streak.best||0} дней`;const restore=$('.people-streak-restore',chatPane);restore?.classList.toggle('hidden',!data.streak.canRestore);if(restore)restore.textContent=`Восстановить · ${data.streak.restoreCost||10} 🪙`;if(restore&&!restore.dataset.bound){restore.dataset.bound='1';restore.addEventListener('click',async()=>{try{const result=await api(`/api/people/streak/${encodeURIComponent(peer)}/restore`,{method:'POST',body:JSON.stringify({})});showToast(`Серия восстановлена за ${result.cost} монет!`,'success');await loadMessages(false);}catch(e){showToast(e.message,'error');}});}}
       if (peer !== requestedPeer) return;
       const list = $('.people-message-list', chatPane);
       if (!list) return;
@@ -2136,7 +2141,7 @@ function renderPeople(win) {
   function openGiftPicker(targetUsername = peer) {
     if (!targetUsername) return;
     let recipientUsername = targetUsername;
-    $('.gift-picker-backdrop', body)?.remove();
+    document.querySelector('.gift-picker-backdrop')?.remove();
     const availableProviders = Object.keys(providers).filter(id => keyStatus[id]);
     const providerOptions = availableProviders.map(id => `<option value="${id}">${escapeHTML(providers[id].name)}</option>`).join('');
     const backdrop = document.createElement('div');
@@ -2159,7 +2164,7 @@ function renderPeople(win) {
         <p class="gift-security-note">Получатель сможет использовать переданный ключ. Запросы будут расходовать твой лимит или средства у провайдера.</p>
         <div class="gift-picker-footer"><span class="gift-picker-cost">Выбери подарок</span><button class="primary gift-send-button" type="button" disabled>Отправить</button></div>
       </section>`;
-    body.append(backdrop);
+    document.body.append(backdrop);
     const close = () => backdrop.remove();
     $('.gift-picker-close', backdrop).addEventListener('click', close);
     backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
@@ -2225,6 +2230,7 @@ function renderPeople(win) {
   }
 
   async function openPeer(username) {
+    activeCallCleanup?.();activeCallCleanup=null;
     if (String(username || '').toLowerCase() === String(currentUser?.username || '').toLowerCase()) {
       return openSavedMessages();
     }
@@ -2239,14 +2245,15 @@ function renderPeople(win) {
       <div class="people-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
         ${peerProfile?.avatar ? `<img class="people-avatar large" src="${peerProfile.avatar}" alt="">` : `<span class="people-avatar large">${escapeHTML(peerName[0].toUpperCase())}</span>`}
-        <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>@${escapeHTML(peerProfile?.publicUsername||username)} · Личный диалог</small></div>
-        <button class="secondary people-profile-peer" type="button">Профиль</button>
+        <div><b>${escapeHTML(peerName)}${username.toLowerCase() === 'carplk' ? '<span class="admin-badge-mini" title="Администратор">♛</span>' : ''}</b><small>@${escapeHTML(peerProfile?.publicUsername||username)} · <span class="people-streak-label">Серия появится после 3 дней общения</span></small></div>
+        <button class="secondary people-call-audio" type="button" title="Аудиозвонок">📞</button><button class="secondary people-call-video" type="button" title="Видеозвонок">📹</button>
+        <button class="secondary people-profile-peer" type="button">Профиль</button><button class="secondary people-streak-restore hidden" type="button">Восстановить серию</button>
       </div>
       <div class="people-pinned-banner hidden" role="status"></div>
       <div class="people-message-list"></div>
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
-      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="secondary people-create-poll" type="button" title="Создать опрос">▤</button><button class="primary" type="submit">Отправить</button></form>`;
+      <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="secondary people-record-voice" type="button" title="Записать голосовое сообщение">🎙</button><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="secondary people-create-poll" type="button" title="Создать опрос">▤</button><button class="primary" type="submit">Отправить</button></form>`;
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -2267,6 +2274,23 @@ function renderPeople(win) {
         $('.public-profile-back', panel).addEventListener('click', () => openPeer(username));
       } catch (error) { showToast(error.message, 'error'); }
     });
+
+
+    // WebRTC peer calls use the site's authenticated signalling API; media stays peer-to-peer.
+    let rtc=null,localStream=null,callPoll=null,lastCallSignal=0,pendingOffer=null,callMode='audio',pendingIce=[];
+    const callOverlay=document.createElement('div');callOverlay.className='people-call-overlay hidden';callOverlay.innerHTML='<div class="people-call-card"><div class="people-call-title">Звонок</div><p class="people-call-status">Подключение…</p><video class="people-call-remote-video" autoplay playsinline></video><audio class="people-call-remote-audio" autoplay></audio><div class="people-call-actions"><button class="primary people-call-accept hidden" type="button">Принять</button><button class="secondary people-call-reject hidden" type="button">Отклонить</button><button class="secondary people-call-end" type="button">Завершить</button></div></div>';
+    document.body.append(callOverlay);
+    const callStatus=$('.people-call-status',callOverlay),remoteVideo=$('.people-call-remote-video',callOverlay),remoteAudio=$('.people-call-remote-audio',callOverlay);
+    async function sendCallSignal(type,payload={}){await api(`/api/people/calls/${encodeURIComponent(peer)}/signals`,{method:'POST',body:JSON.stringify({type,payload})});}
+    function showCall(status){callOverlay.classList.remove('hidden');callStatus.textContent=status;}
+    async function ensureRtc(mode){if(rtc)return rtc;callMode=mode;rtc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});rtc.onicecandidate=e=>{if(e.candidate)sendCallSignal('candidate',e.candidate.toJSON()).catch(()=>{});};rtc.ontrack=e=>{const stream=e.streams[0];if(mode==='video'){remoteVideo.srcObject=stream;remoteVideo.classList.add('active');}else{remoteAudio.srcObject=stream;}};rtc.onconnectionstatechange=()=>{if(rtc&&['connected','failed','disconnected'].includes(rtc.connectionState))callStatus.textContent=rtc.connectionState==='connected'?'На связи':`Соединение: ${rtc.connectionState}`;};localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==='video'});localStream.getTracks().forEach(t=>rtc.addTrack(t,localStream));return rtc;}
+    async function startCall(mode){try{showCall('Запрашиваю доступ к микрофону…');const pc=await ensureRtc(mode);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal('offer',{sdp:offer.sdp,mode});callStatus.textContent='Вызываю собеседника…';}catch(error){endCall(false);showToast('Не удалось начать звонок: '+error.message,'error');}}
+    async function acceptIncoming(){try{const pc=await ensureRtc(pendingOffer?.mode||'audio');await pc.setRemoteDescription({type:'offer',sdp:pendingOffer.sdp});for(const candidate of pendingIce.splice(0)){try{await pc.addIceCandidate(candidate);}catch{}}const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal('answer',{sdp:answer.sdp});$('.people-call-accept',callOverlay).classList.add('hidden');$('.people-call-reject',callOverlay).classList.add('hidden');callStatus.textContent='Подключение…';pendingOffer=null;}catch(error){showToast('Не удалось принять звонок: '+error.message,'error');endCall(true);}}
+    async function endCall(notify=true){if(notify&&peer)sendCallSignal('hangup',{}).catch(()=>{});rtc?.close();rtc=null;localStream?.getTracks().forEach(t=>t.stop());localStream=null;remoteVideo.srcObject=null;remoteAudio.srcObject=null;remoteVideo.classList.remove('active');pendingOffer=null;callOverlay.classList.add('hidden');}
+    $('.people-call-audio',chatPane).addEventListener('click',()=>startCall('audio'));$('.people-call-video',chatPane).addEventListener('click',()=>startCall('video'));$('.people-call-end',callOverlay).addEventListener('click',()=>endCall(true));$('.people-call-accept',callOverlay).addEventListener('click',acceptIncoming);$('.people-call-reject',callOverlay).addEventListener('click',()=>{sendCallSignal('reject',{}).catch(()=>{});endCall(false);});
+    async function pollCallSignals(){if(!peer||!chatPane.isConnected)return;try{const d=await api(`/api/people/calls/${encodeURIComponent(peer)}/signals?after=${lastCallSignal}`);for(const sig of d.signals||[]){lastCallSignal=Math.max(lastCallSignal,Number(sig.id)||0);if(sig.type==='offer'&&!rtc){pendingOffer=sig.payload;showCall(`Входящий ${sig.payload.mode==='video'?'видеозвонок':'аудиозвонок'} от @${username}`);$('.people-call-accept',callOverlay).classList.remove('hidden');$('.people-call-reject',callOverlay).classList.remove('hidden');}else if(sig.type==='answer'&&rtc){await rtc.setRemoteDescription({type:'answer',sdp:sig.payload.sdp});for(const candidate of pendingIce.splice(0)){try{await rtc.addIceCandidate(candidate);}catch{}}callStatus.textContent='Соединяем…';}else if(sig.type==='candidate'){if(rtc&&rtc.remoteDescription){try{await rtc.addIceCandidate(sig.payload);}catch{}}else pendingIce.push(sig.payload);}else if(sig.type==='hangup'||sig.type==='reject'){endCall(false);showToast(sig.type==='reject'?'Собеседник отклонил звонок.':'Звонок завершён.','info');}}}catch{/* No active call or temporary network issue. */}}
+    callPoll=setInterval(pollCallSignals,1000);
+    activeCallCleanup=()=>{endCall(false);callOverlay.remove();if(callPoll)clearInterval(callPoll);document.querySelector('.gift-picker-backdrop')?.remove();if(voiceRecorder&&voiceBusy){voiceRecorder.onstop=null;voiceRecorder.stop();voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceBusy=false;voiceChunks=[];}};
 
     await loadMessages(true);
     const list = $('.people-message-list', chatPane);
@@ -2311,6 +2335,9 @@ function renderPeople(win) {
     const field = $('textarea', form);
     const imageInput = $('.people-image-input', form);
     const videoInput = $('.people-video-input', form);
+    const voiceButton=$('.people-record-voice',form);let voiceRecorder=null,voiceChunks=[],voiceStream=null,voiceBusy=false;
+    async function sendVoiceMessage(audioData){const destination=peer;if(!destination)return;voiceButton.disabled=true;try{const result=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content:'',audioData,clientId:crypto.randomUUID()})});if(result.message&&peer===destination){appendMessage(result.message,true);lastId=Math.max(lastId,Number(result.message.id)||0);const list=$('.people-message-list',chatPane);list.scrollTop=list.scrollHeight;}await drawConversations();showToast('Голосовое сообщение отправлено.','success');}catch(error){showToast(error.message,'error');}finally{voiceButton.disabled=false;}}
+    voiceButton.addEventListener('click',async()=>{if(voiceBusy){voiceRecorder?.stop();return;}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return showToast('Запись голоса не поддерживается этим браузером.','warning');try{voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});const preferred=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));voiceRecorder=new MediaRecorder(voiceStream,preferred?{mimeType:preferred}:undefined);voiceChunks=[];voiceRecorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data);};voiceRecorder.onstop=async()=>{voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceBusy=false;voiceButton.textContent='🎙';voiceButton.classList.remove('recording');const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType||'audio/webm'});if(blob.size>1_100_000){showToast('Запись слишком длинная. Максимум около 1 МБ.', 'warning');return;}const reader=new FileReader();reader.onload=()=>sendVoiceMessage(String(reader.result).replace(/^(data:audio\/(?:webm|ogg|mp4));codecs=[^;]+;base64,/, '$1;base64,'));reader.readAsDataURL(blob);};voiceRecorder.start();voiceBusy=true;voiceButton.textContent='■';voiceButton.classList.add('recording');showToast('Идёт запись. Нажми ■, чтобы отправить.','info');setTimeout(()=>{if(voiceBusy)voiceRecorder?.stop();},60000);}catch(error){voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;showToast('Не удалось включить микрофон: '+error.message,'error');}});
     const videoPreview = $('.chat-video-preview', chatPane);
     const imagePreview = $('.chat-image-preview', chatPane);
     let selectedImageData = null, selectedVideoData = null, selectedVideoRef = null, selectedVideoPreviewUrl = null;
@@ -3464,7 +3491,7 @@ function renderGames(win) {
         if(dead||!stage.isConnected)return;raf=requestAnimationFrame(animate);const dt=Math.min(.05,Math.max(.001,(now-lastFrame)/1000||.016));lastFrame=now;
         const roundOver=stateEl.textContent.includes('Раунд завершён');
         const keyboardForward=(keys.forward?1:0)-(keys.backward?1:0),keyboardSide=(keys.right?1:0)-(keys.left?1:0);
-        const forward=roundOver?0:Math.max(-1,Math.min(1,keyboardForward-joystickY)),side=roundOver?0:Math.max(-1,Math.min(1,keyboardSide+joystickX));
+        const forward=roundOver?0:Math.max(-1,Math.min(1,keyboardForward-joystickY)),side=roundOver?0:Math.max(-1,Math.min(1,keyboardSide-joystickX));
         if(forward||side){const length=Math.hypot(forward,side)||1,run=touch?mobileSprintEnabled:Boolean(keys.sprint),speed=run?8.8:5.2,fx=forward/length,sx=side/length;
           // Camera-relative axes: A/Left and a leftward joystick tilt move right; D/Right and a rightward tilt move left.
           const forwardX=Math.sin(cameraYaw),forwardZ=Math.cos(cameraYaw),rightX=Math.cos(cameraYaw),rightZ=-Math.sin(cameraYaw);

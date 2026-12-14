@@ -1880,3 +1880,44 @@ body{font-size:calc(14px * var(--ui-scale,1))}#desktop{font-size:calc(14px * var
 /* v1.30.2 beta — multi-touch chase controls */
 .chase-mobile-control-dock,.chase-joystick,.chase-action-pad,.chase-action-pad button{touch-action:none; -webkit-user-select:none; user-select:none}
 .chase-action-pad button{ -webkit-tap-highlight-color:transparent}
+
+/* v1.40.0 beta — mobile drawers, safe overlays, voice notes and calls */
+@media(max-width:760px){
+  .ai-workspace{position:relative;overflow:hidden}
+  .ai-sidebar.mobile-drawer-closed{display:none!important}
+  .ai-sidebar:not(.mobile-drawer-closed){position:absolute!important;z-index:12000!important;inset:0 auto 0 0!important;width:min(86vw,320px)!important;max-width:calc(100% - 44px)!important;height:100%!important;box-shadow:18px 0 48px rgba(0,0,0,.35);animation:ai-drawer-in .2s ease both}
+  .ai-main{min-width:0;width:100%}
+  .ai-sidebar-toggle{flex:0 0 40px}
+  .people-chat-empty{display:none!important}
+  .people-layout{min-height:0!important}
+  .people-call-overlay{position:fixed!important;z-index:1000000!important;inset:0!important}
+  .people-streak-restore{font-size:10px!important;padding:6px 8px!important}
+}
+@keyframes ai-drawer-in{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+.gift-picker-backdrop{position:fixed!important;z-index:1000000!important;inset:0!important;border-radius:0!important}
+.dialog-layer{z-index:1000010!important}
+.toast{z-index:1000020!important}
+.people-call-overlay{position:fixed;z-index:1000000;inset:0;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.78);backdrop-filter:blur(12px)}
+.people-call-overlay.hidden{display:none!important}
+.people-call-card{display:grid;gap:12px;width:min(100%,440px);max-height:90dvh;overflow:auto;padding:18px;border:1px solid var(--md-outline-variant);border-radius:22px;background:var(--md-surface);color:var(--md-on-surface);box-shadow:0 24px 90px #0008}
+.people-call-title{font-size:18px;font-weight:800}.people-call-status{margin:0;color:var(--md-on-surface-variant);font-size:13px}
+.people-call-remote-video{display:none;width:100%;max-height:55dvh;background:#050505;border-radius:14px;object-fit:contain}.people-call-remote-video.active{display:block}
+.people-call-remote-audio{width:100%}.people-call-actions{display:flex;gap:8px;flex-wrap:wrap}.people-call-actions button{flex:1;min-height:42px}
+.people-voice-audio{display:block;width:min(270px,65vw);max-width:100%;height:38px;margin-top:5px}
+.people-record-voice.recording{background:#b3261e!important;color:#fff!important;animation:voice-pulse 1s ease-in-out infinite alternate}
+@keyframes voice-pulse{to{transform:scale(1.07);filter:brightness(1.25)}}
+.people-streak-label{color:var(--md-primary);font-weight:700}
+@media(max-width:760px){.people-call-card{padding:14px;border-radius:18px}.people-call-actions{display:grid;grid-template-columns:1fr 1fr}.people-voice-audio{width:min(240px,68vw)}}
+
+/* v1.40.0 beta — polish pass */
+.public-profile-panel,.messenger-profile,.messenger-gifts{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.profile-gift-list,.gift-inventory-list,.received-gifts-list{max-height:none;overflow:visible}
+.chase-lobby-top,.chase-lobby-panel,.chase-lobby-body{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.chase-lobby-body{max-height:min(65dvh,620px);overflow-y:auto;overscroll-behavior:contain}
+.chase-join-form{display:flex;gap:8px;flex-wrap:wrap;min-width:0}.chase-join-form input{min-width:0;flex:1 1 140px}
+button,.app-card,.game-card,.people-contact,.profile-gift-item,.gift-choice{transition:transform .16s ease,filter .16s ease,background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+button:active,.game-card:active,.people-contact:active,.gift-choice:active{transform:scale(.975)}
+.people-chat-head{flex-wrap:wrap}.people-chat-head>div{min-width:0;flex:1 1 120px}.people-chat-head .people-streak-restore{flex:1 1 auto;white-space:nowrap}
+@media(max-width:760px){.people-chat-head{gap:5px}.people-chat-head .people-call-audio,.people-chat-head .people-call-video{width:36px;min-width:36px;height:36px;padding:5px}.people-chat-head .people-profile-peer{min-height:36px}.people-composer{flex-wrap:wrap}.people-composer textarea{flex:1 1 100%;width:100%}.people-composer .people-record-voice{flex:0 0 38px;width:38px;padding:6px}.people-call-overlay{padding:10px}.public-profile-panel{height:100%;overflow-y:auto}.chase-lobby-body{max-height:55dvh}}
+@media(prefers-reduced-motion:reduce){button,.app-card,.game-card,.people-contact,.profile-gift-item,.gift-choice{transition:none!important;animation:none!important}}
+@media(max-width:760px){.chase-rooms{max-height:34dvh;overflow-y:auto;overscroll-behavior:contain;padding:2px}.chase-room-row{align-items:stretch;flex-direction:column}.chase-room-row button{width:100%}.chase-lobby-top select{width:100%}}
