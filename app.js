@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.9-beta-gemini-chase-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.10-beta-panel-roof-tag-cooldown-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3594,6 +3594,9 @@ function chaseInjectStyles(){
     '.chase-v2 .chase-state{display:block;overflow-wrap:anywhere;font-size:14px;line-height:1.3}',
     '.chase-v2 .chase-toolbar-actions{display:flex;flex-wrap:wrap;gap:6px}',
     '.chase-v2 .chase-toolbar-actions button{min-height:40px}',
+    '.chase-v2 .chase-size-control{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9}',
+    '.chase-v2 .chase-size-select{min-height:38px;max-width:150px;border-radius:9px;padding:5px 8px}',
+    '@media (pointer:coarse),(max-width:700px){.chase-v2 .chase-size-control{display:none}}',
     '.chase-v2 .chase-stamina{height:7px;width:min(240px,52vw);border-radius:99px;overflow:hidden;background:color-mix(in srgb, currentColor 14%, transparent)}',
     '.chase-v2 .chase-stamina i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fba78,#e0d36a)}',
     '.chase-v2 .chase-stamina.is-low i{background:#e15b5b}',
@@ -3672,11 +3675,11 @@ function chaseMapData(){
     ],
     panels: [
       // Панелька 1: 3 этажа + крыша, вход с юга (+Z), лестница поднимает на 1-й, 2-й этажи и крышу
-      { x: -24, z: 72, w: 18, d: 11, floors: 3, floorH: 3.1, color: 0xb7c3cc, accent: 0x6b8299, entrySide: 'south' },
+      { x: -24, z: 72, w: 22, d: 15, floors: 4, floorH: 3.1, color: 0xb7c3cc, accent: 0x6b8299, entrySide: 'south' },
       // Панелька 2: 3 этажа + крыша, вход с севера (-Z)
-      { x: 84, z: -56, w: 12, d: 18, floors: 3, floorH: 3.1, color: 0xc8c2b6, accent: 0x7a7468, entrySide: 'north' },
+      { x: 84, z: -56, w: 16, d: 22, floors: 4, floorH: 3.1, color: 0xc8c2b6, accent: 0x7a7468, entrySide: 'north' },
       // Панелька 3: 4 этажа + крыша в северо-западном квартале, вход с юга (+Z)
-      { x: -84, z: -72, w: 18, d: 12, floors: 4, floorH: 3.0, color: 0xb3c4be, accent: 0x5c7d74, entrySide: 'south' }
+      { x: -84, z: -72, w: 22, d: 16, floors: 5, floorH: 3.0, color: 0xb3c4be, accent: 0x5c7d74, entrySide: 'south' }
     ],
     trampolines: [
       { x: -12, z: 12, r: 2.3, bounce: 15.5, color: 0x2ec4b6 },
@@ -3812,13 +3815,23 @@ async function startChaseGame(roomId){
   const hint = touch
     ? 'Джойстик — движение, «Бег» и «Прыжок» справа. Прыгай на батуты и поднимайся по лестницам в панельках до крыши!'
     : 'WASD/стрелки — движение, Shift — бег, Space — прыжок. Заходи в подъезды панелек, поднимайся по лестницам на крышу и прыгай на батутах!';
-  startStage('Догонялки 3D', '◇', `<div class="chase-game-toolbar"><div class="chase-state-wrap"><b class="chase-state">Подключение…</b><div class="chase-stamina" hidden><i></i></div></div><div class="chase-toolbar-actions"><button type="button" class="secondary chase-mute">Звук</button><button type="button" class="secondary chase-copy">Код</button><button type="button" class="secondary chase-leave">Покинуть</button></div></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas><canvas class="chase-minimap" width="160" height="160" aria-hidden="true"></canvas><div class="chase-banner" hidden></div><div class="chase-tracker" hidden><span class="chase-tracker-arrow">▲</span><span class="chase-tracker-label"></span></div><div class="chase-teach"></div><div class="chase-vignette"></div><div class="chase-flash"></div></div>${controls}<div class="chase-player-list"></div><p class="game-hint chase-hint">${hint}</p>`);
+  startStage('Догонялки 3D', '◇', `<div class="chase-game-toolbar"><div class="chase-state-wrap"><b class="chase-state">Подключение…</b><div class="chase-stamina" hidden><i></i></div></div><div class="chase-toolbar-actions"><label class="chase-size-control">Размер игры <select class="chase-size-select" aria-label="Размер окна игры"><option value="compact">Компактный</option><option value="normal" selected>Обычный</option><option value="large">Большой</option><option value="wide">На весь экран</option></select></label><button type="button" class="secondary chase-mute">Звук</button><button type="button" class="secondary chase-copy">Код</button><button type="button" class="secondary chase-leave">Покинуть</button></div></div><div class="chase-canvas-wrap"><canvas class="chase-canvas"></canvas><canvas class="chase-minimap" width="160" height="160" aria-hidden="true"></canvas><div class="chase-banner" hidden></div><div class="chase-tracker" hidden><span class="chase-tracker-arrow">▲</span><span class="chase-tracker-label"></span></div><div class="chase-teach"></div><div class="chase-vignette"></div><div class="chase-flash"></div></div>${controls}<div class="chase-player-list"></div><p class="game-hint chase-hint">${hint}</p>`);
   const content = $('.game-content', stage);
   if (content) content.classList.add('chase-game-content', 'chase-v2');
   const restart = $('.game-restart', stage);
   if (restart) restart.classList.add('hidden');
   const canvas = $('.chase-canvas', stage);
   const canvasWrap = $('.chase-canvas-wrap', stage);
+  const sizeSelect = $('.chase-size-select', stage);
+  if (sizeSelect && !touch){
+    const sizes = { compact: ['900px','42vh'], normal: ['1100px','52vh'], large: ['1400px','64vh'], wide: ['none','72vh'] };
+    sizeSelect.addEventListener('change', () => {
+      const preset = sizes[sizeSelect.value] || sizes.normal;
+      if (content){ content.style.maxWidth = preset[0]; content.style.width = sizeSelect.value === 'wide' ? '100%' : '100%'; }
+      canvasWrap.style.height = 'min(' + preset[1] + ', 760px)';
+      requestAnimationFrame(() => { if (renderer && camera){ const w=Math.max(1,canvas.clientWidth||640), h=Math.max(1,canvas.clientHeight||360); renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); } });
+    });
+  }
   const stateEl = $('.chase-state', stage);
   const list = $('.chase-player-list', stage);
   const banner = $('.chase-banner', stage);
@@ -5766,7 +5779,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.9 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.10 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
