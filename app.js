@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.11-beta-all-panels-double-stairs-collision-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.12-beta-smaller-player-hitbox-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -3867,6 +3867,9 @@ async function startChaseGame(roomId){
    * trampolines:
    * - { x, z, r, bounce, padMesh, springAnim }
    */
+  // Радиус физического хитбокса игрока при столкновениях с окружением.
+  // Дистанция передачи роли водящего задаётся сервером отдельно и не меняется.
+  const PLAYER_HITBOX_RADIUS = 0.32;
   const obstacles = [];
   const surfaces = [];
   const ramps = [];
@@ -4987,7 +4990,7 @@ async function startChaseGame(roomId){
     }
 
     function isBlocked(px, pz, curY){
-      const pad = 0.42;
+      const pad = PLAYER_HITBOX_RADIUS;
       const py = curY !== undefined ? curY : y;
       const headY = py + 1.65;
       for (let i = 0; i < obstacles.length; i++){
@@ -5014,7 +5017,7 @@ async function startChaseGame(roomId){
     // Проверяем весь вертикальный отрезок прыжка, а не только конечную позицию кадра.
     // Это не позволяет проскочить сквозь камни, лавки и другие препятствия на высокой скорости.
     function isVerticalPathBlocked(px, pz, fromY, toY){
-      const pad = 0.42;
+      const pad = PLAYER_HITBOX_RADIUS;
       const lowerFeet = Math.min(fromY, toY);
       const upperHead = Math.max(fromY, toY) + 1.65;
       for (let i = 0; i < obstacles.length; i++){
@@ -5887,7 +5890,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.10 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.12 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
