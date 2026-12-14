@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.0-beta-social-streaks-voice-calls-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.2-beta-freeai-gift-skins-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -2336,7 +2336,7 @@ function renderPeople(win) {
     const imageInput = $('.people-image-input', form);
     const videoInput = $('.people-video-input', form);
     const voiceButton=$('.people-record-voice',form);let voiceRecorder=null,voiceChunks=[],voiceStream=null,voiceBusy=false;
-    async function sendVoiceMessage(audioData){const destination=peer;if(!destination)return;voiceButton.disabled=true;try{const result=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content:'',audioData,clientId:crypto.randomUUID()})});if(result.message&&peer===destination){appendMessage(result.message,true);lastId=Math.max(lastId,Number(result.message.id)||0);const list=$('.people-message-list',chatPane);list.scrollTop=list.scrollHeight;}await drawConversations();showToast('Голосовое сообщение отправлено.','success');}catch(error){showToast(error.message,'error');}finally{voiceButton.disabled=false;}}
+    async function sendVoiceMessage(audioData){const destination=peer;if(!destination)return;voiceButton.disabled=true;voiceButton.textContent='…';showToast('Загружаю голосовое на сервер…','info');try{const result=await api(`/api/people/messages/${encodeURIComponent(destination)}`,{method:'POST',body:JSON.stringify({content:'',audioData,clientId:crypto.randomUUID()})});if(!result.message&&!result.requestPending)throw new Error('Сервер не подтвердил сохранение голосового.');if(result.message&&peer===destination){appendMessage(result.message,true);lastId=Math.max(lastId,Number(result.message.id)||0);const list=$('.people-message-list',chatPane);list.scrollTop=list.scrollHeight;}await drawConversations();showToast(result.requestPending?'Запрос с голосовым отправлен на сервер.':'Голосовое сохранено на сервере и отправлено.','success');}catch(error){showToast('Голосовое не отправлено: '+error.message,'error');}finally{voiceButton.disabled=false;voiceButton.textContent='🎙';}}
     voiceButton.addEventListener('click',async()=>{if(voiceBusy){voiceRecorder?.stop();return;}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return showToast('Запись голоса не поддерживается этим браузером.','warning');try{voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});const preferred=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));voiceRecorder=new MediaRecorder(voiceStream,preferred?{mimeType:preferred}:undefined);voiceChunks=[];voiceRecorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data);};voiceRecorder.onstop=async()=>{voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceBusy=false;voiceButton.textContent='🎙';voiceButton.classList.remove('recording');const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType||'audio/webm'});if(blob.size>1_100_000){showToast('Запись слишком длинная. Максимум около 1 МБ.', 'warning');return;}const reader=new FileReader();reader.onload=()=>sendVoiceMessage(String(reader.result).replace(/^(data:audio\/(?:webm|ogg|mp4));codecs=[^;]+;base64,/, '$1;base64,'));reader.readAsDataURL(blob);};voiceRecorder.start();voiceBusy=true;voiceButton.textContent='■';voiceButton.classList.add('recording');showToast('Идёт запись. Нажми ■, чтобы отправить.','info');setTimeout(()=>{if(voiceBusy)voiceRecorder?.stop();},60000);}catch(error){voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;showToast('Не удалось включить микрофон: '+error.message,'error');}});
     const videoPreview = $('.chat-video-preview', chatPane);
     const imagePreview = $('.chat-image-preview', chatPane);
@@ -2520,6 +2520,12 @@ function renderPeople(win) {
         card.className = `received-gift ${(giftPrices[gift.gift_type]||0)>100 ? 'gift-premium' : ''}`;
         card.dataset.giftType = gift.gift_type;
         card.innerHTML = `<div class="received-gift-icon">${giftIcon}</div><div class="received-gift-info"><b>${giftName}</b><small>От: ${escapeHTML(gift.sender)} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(gift.caption || 'Без подписи')}</p>${gift.api_provider?`<small>Провайдер: ${escapeHTML(providers[gift.api_provider]?.name||gift.api_provider)}</small>`:''}${gift.api_model?`<small>Модель: ${escapeHTML(gift.api_model)}</small>`:''}${gift.api_models?`<small>Модели: ${escapeHTML(JSON.parse(gift.api_models).join(', '))}</small>`:''}</div><div class="received-gift-actions">${gift.api_provider ? '<button class="primary add-gift-api" type="button">Добавить API</button>' : ''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;
+        if (!gift.api_provider && !gift.rare_skin) {
+          const upgrade=document.createElement('button'); upgrade.type='button'; upgrade.className='secondary gift-upgrade'; upgrade.textContent='✨ Улучшить скин';
+          upgrade.addEventListener('click',async()=>{upgrade.disabled=true;try{const result=await api(`/api/gifts/${gift.id}/upgrade`,{method:'POST',body:JSON.stringify({})});if(result.success){showToast(`Успех! Получен редкий скин «${result.skin.name}»!`,'success');}else{showToast(`Не получилось (${result.chance}%). Попытка потрачена.`, 'warning');}await openGifts();}catch(e){showToast(e.message,'error');upgrade.disabled=false;}});
+          $('.received-gift-actions',card).append(upgrade);
+        }
+        if(gift.rare_skin){const rare=document.createElement('small');rare.className='rare-gift-skin';rare.textContent=`✨ Редкий скин: ${gift.skin_name||gift.skin_id||'Уникальный'}`;$('.received-gift-info',card).append(rare);}
         $('.hide-gift', card).addEventListener('click', async () => {
           try { await api(`/api/gifts/${gift.id}/hide`, { method: 'POST', body: JSON.stringify({}) }); card.remove(); }
           catch (error) { showToast(error.message, 'error'); }
@@ -3750,7 +3756,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.29.6 beta — предложения и сообщения об ошибках</span></div>
+        <div><strong>Версия</strong><span>v1.40.1 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

@@ -1921,3 +1921,38 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 @media(max-width:760px){.people-chat-head{gap:5px}.people-chat-head .people-call-audio,.people-chat-head .people-call-video{width:36px;min-width:36px;height:36px;padding:5px}.people-chat-head .people-profile-peer{min-height:36px}.people-composer{flex-wrap:wrap}.people-composer textarea{flex:1 1 100%;width:100%}.people-composer .people-record-voice{flex:0 0 38px;width:38px;padding:6px}.people-call-overlay{padding:10px}.public-profile-panel{height:100%;overflow-y:auto}.chase-lobby-body{max-height:55dvh}}
 @media(prefers-reduced-motion:reduce){button,.app-card,.game-card,.people-contact,.profile-gift-item,.gift-choice{transition:none!important;animation:none!important}}
 @media(max-width:760px){.chase-rooms{max-height:34dvh;overflow-y:auto;overscroll-behavior:contain;padding:2px}.chase-room-row{align-items:stretch;flex-direction:column}.chase-room-row button{width:100%}.chase-lobby-top select{width:100%}}
+
+
+/* v1.40.1 beta — mobile height and lobby layout fixes */
+@media(max-width:760px){
+  .people-shell{height:100%!important;min-height:0!important;flex:1 1 auto!important;display:flex!important;flex-direction:column!important}
+  .people-layout{height:auto!important;min-height:0!important;flex:1 1 auto!important;overflow:hidden!important}
+  .people-sidebar{max-height:none!important;min-height:0!important;flex:1 1 auto!important}
+  .people-conversations{max-height:none!important;min-height:0!important;flex:1 1 auto!important}
+  .people-layout.chat-open .people-chat,.people-layout.show-section .people-chat{min-height:0!important;flex:1 1 auto!important}
+  .window[data-type="chat"]>.window-body{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+  .window[data-type="chat"] .ai-workspace{height:100%!important;min-height:0!important;flex:1 1 auto!important;grid-template-rows:minmax(0,1fr)!important}
+  .window[data-type="chat"] .ai-sidebar:not(.mobile-drawer-closed){height:100%!important;max-height:none!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+  .window[data-type="chat"] .ai-chat-items{min-height:0!important;max-height:none!important;overflow-y:auto!important}
+  .window[data-type="chat"] .ai-main{height:100%!important;min-height:0!important}
+  .games-window-body .game-stage:not(.hidden)>.game-content{align-content:start!important;justify-items:stretch!important}
+  .games-window-body .chase-lobby{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;width:100%!important;min-height:100%!important;align-content:start!important}
+  .games-window-body .chase-lobby-top{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:9px!important;width:100%!important}
+  .games-window-body .chase-lobby-top>p{grid-column:1/-1!important;width:100%!important;margin:0 0 3px!important}
+  .games-window-body .chase-lobby-top>label{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important;width:100%!important;min-width:0!important}
+  .games-window-body .chase-lobby-top>label select{width:100%!important;min-width:0!important;min-height:42px!important}
+  .games-window-body .chase-lobby-top>.chase-create{grid-column:1/-1!important;width:100%!important;min-height:46px!important}
+  .games-window-body .chase-rooms{max-height:24dvh!important;min-height:42px!important;overflow-y:auto!important}
+  .games-window-body .chase-join-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+  .games-window-body .chase-join-form input,.games-window-body .chase-join-form button{width:100%!important;min-height:44px!important}
+  .games-window-body .chase-lobby-status{margin:0!important;padding-bottom:8px!important}
+}
+@media(max-width:380px){
+  .games-window-body .chase-lobby-top{grid-template-columns:minmax(0,1fr)!important}
+  .games-window-body .chase-lobby-top>p,.games-window-body .chase-lobby-top>.chase-create{grid-column:1!important}
+}
+
+
+/* v1.40.2 beta — rare gift skins */
+.gift-upgrade{margin-top:7px;white-space:normal}
+.rare-gift-skin{display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:5px 9px;border:1px solid rgba(220,180,95,.65);border-radius:999px;background:linear-gradient(110deg,rgba(160,115,43,.22),rgba(115,82,160,.2));color:#f3d49d;font-weight:700}
