@@ -1956,3 +1956,6 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 /* v1.40.2 beta — rare gift skins */
 .gift-upgrade{margin-top:7px;white-space:normal}
 .rare-gift-skin{display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:5px 9px;border:1px solid rgba(220,180,95,.65);border-radius:999px;background:linear-gradient(110deg,rgba(160,115,43,.22),rgba(115,82,160,.2));color:#f3d49d;font-weight:700}
+
+/* v1.40.3 hidden gifts viewer */
+.gift-hidden-overlay{position:fixed;inset:0;z-index:1000000;background:#000a;display:grid;place-items:center;padding:16px}.gift-hidden-panel{width:min(560px,100%);max-height:min(80dvh,700px);overflow:auto;background:var(--panel,#211e18);border:1px solid var(--border,#66583e);border-radius:18px;padding:16px}.gift-hidden-panel header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.gift-hidden-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid #ffffff20}

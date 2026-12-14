@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.2-beta-freeai-gift-skins-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.3-beta-gifts-voice-freeai-20261214-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -2507,9 +2507,10 @@ function renderPeople(win) {
     try {
       const data = await api('/api/gifts/inbox');
       const section = $('.messenger-gifts', chatPane);
-      section.innerHTML = '<nav class="profile-subtabs"><button class="secondary" type="button" data-profile-section="profile">Профиль</button><button class="primary" type="button" data-profile-section="gifts">Подарки</button><button class="secondary" type="button" data-profile-section="privacy">Приватность</button></nav><div class="gift-inbox-head"><div><h2>Подарки</h2><p class="muted">Все полученные подарки. Скрытые подарки больше не показываются в этом списке.</p></div><button class="primary gift-self-send" type="button">🎁 Подарить себе</button></div><div class="gift-inbox"></div>';
+      section.innerHTML = '<nav class="profile-subtabs"><button class="secondary" type="button" data-profile-section="profile">Профиль</button><button class="primary" type="button" data-profile-section="gifts">Подарки</button><button class="secondary" type="button" data-profile-section="privacy">Приватность</button></nav><div class="gift-inbox-head"><div><h2>Подарки</h2><p class="muted">Все полученные подарки. Скрытые можно посмотреть отдельно.</p></div><button class="secondary gift-show-hidden" type="button">Скрытые подарки</button><button class="primary gift-self-send" type="button">🎁 Подарить себе</button></div><div class="gift-inbox"></div>';
       $$('[data-profile-section]',section).forEach(btn=>btn.addEventListener('click',()=>{const v=btn.dataset.profileSection;v==='profile'?openProfile():v==='privacy'?openPrivacy():openGifts();}));
       $('.gift-self-send', section).addEventListener('click', () => openGiftPicker(currentUser?.username));
+      $('.gift-show-hidden',section).addEventListener('click',async()=>{try{const hidden=await api('/api/gifts/hidden');const panel=document.createElement('div');panel.className='gift-hidden-overlay';panel.innerHTML='<div class="gift-hidden-panel"><header><b>Скрытые подарки</b><button type="button" class="secondary gift-hidden-close">Закрыть</button></header><div class="gift-hidden-list"></div></div>';document.body.append(panel);panel.querySelector('.gift-hidden-close').onclick=()=>panel.remove();const box=panel.querySelector('.gift-hidden-list');if(!hidden.gifts.length)box.textContent='Скрытых подарков нет.';for(const g of hidden.gifts){const item=document.createElement('div');item.className='gift-hidden-item';const info=giftCatalog.find(x=>x[0]===g.gift_type);item.textContent=(info?.[1]||'🎁')+' '+(info?.[2]||'Подарок')+(g.rare_skin?' · ✨ '+(g.skin_name||'Редкий скин'):'');const restore=document.createElement('button');restore.className='secondary';restore.textContent='Вернуть';restore.onclick=async()=>{try{await api(`/api/gifts/${g.id}/restore`,{method:'POST',body:JSON.stringify({})});item.remove();showToast('Подарок возвращён.','success');}catch(e){showToast(e.message,'error');}};item.append(restore);box.append(item);}}catch(e){showToast(e.message,'error');}});
       const list = $('.gift-inbox', section);
       if (!data.gifts.length) { list.innerHTML = '<p class="muted">Пока подарков нет.</p>'; return; }
       for (const gift of data.gifts) {
@@ -2522,7 +2523,7 @@ function renderPeople(win) {
         card.innerHTML = `<div class="received-gift-icon">${giftIcon}</div><div class="received-gift-info"><b>${giftName}</b><small>От: ${escapeHTML(gift.sender)} · ${new Date(gift.created_at.replace(' ', 'T') + 'Z').toLocaleString('ru-RU')}</small><p>${escapeHTML(gift.caption || 'Без подписи')}</p>${gift.api_provider?`<small>Провайдер: ${escapeHTML(providers[gift.api_provider]?.name||gift.api_provider)}</small>`:''}${gift.api_model?`<small>Модель: ${escapeHTML(gift.api_model)}</small>`:''}${gift.api_models?`<small>Модели: ${escapeHTML(JSON.parse(gift.api_models).join(', '))}</small>`:''}</div><div class="received-gift-actions">${gift.api_provider ? '<button class="primary add-gift-api" type="button">Добавить API</button>' : ''}<button class="secondary hide-gift" type="button">Скрыть</button></div>`;
         if (!gift.api_provider && !gift.rare_skin) {
           const upgrade=document.createElement('button'); upgrade.type='button'; upgrade.className='secondary gift-upgrade'; upgrade.textContent='✨ Улучшить скин';
-          upgrade.addEventListener('click',async()=>{upgrade.disabled=true;try{const result=await api(`/api/gifts/${gift.id}/upgrade`,{method:'POST',body:JSON.stringify({})});if(result.success){showToast(`Успех! Получен редкий скин «${result.skin.name}»!`,'success');}else{showToast(`Не получилось (${result.chance}%). Попытка потрачена.`, 'warning');}await openGifts();}catch(e){showToast(e.message,'error');upgrade.disabled=false;}});
+          upgrade.addEventListener('click',async()=>{upgrade.disabled=true;try{const result=await api(`/api/gifts/${gift.id}/upgrade`,{method:'POST',body:JSON.stringify({})});if(result.success){showToast(`Успех! Получен редкий скин «${result.skin.name}»!`,'success');}else{showToast(`Неудача (${result.chance}%). Подарок сгорел.`, 'warning');}await openGifts();}catch(e){showToast(e.message,'error');upgrade.disabled=false;}});
           $('.received-gift-actions',card).append(upgrade);
         }
         if(gift.rare_skin){const rare=document.createElement('small');rare.className='rare-gift-skin';rare.textContent=`✨ Редкий скин: ${gift.skin_name||gift.skin_id||'Уникальный'}`;$('.received-gift-info',card).append(rare);}
