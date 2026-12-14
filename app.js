@@ -4930,9 +4930,30 @@ async function startChaseGame(roomId){
   }
   gameCleanup = cleanup;
 }
-  const handlers={snake:startSnake,mines:startMines,'2048':start2048,ttt:startTtt,chess:startChess,chase:startChaseLobby};
-  $$('.game-card',body).forEach(card=>card.addEventListener('click',()=>{gameCleanup();gameCleanup=()=>{};handlers[card.dataset.game]?.();}));
-  win._cleanup=()=>{gameCleanup();};
+  const handlers = {
+    snake: startSnake,
+    mines: startMines,
+    '2048': start2048,
+    chase: startChaseLobby
+  };
+  // These two game starters are not present in this build. Do not reference
+  // undeclared identifiers here: that used to abort renderGames() before
+  // click handlers were attached to every game card.
+  if (typeof startTtt === 'function') handlers.ttt = startTtt;
+  if (typeof startChess === 'function') handlers.chess = startChess;
+  $$('.game-card', body).forEach(card => card.addEventListener('click', () => {
+    try {
+      gameCleanup();
+      gameCleanup = () => {};
+      const handler = handlers[card.dataset.game];
+      if (handler) handler();
+      else showToast('Эта игра временно недоступна. Попробуй другую.', 'error');
+    } catch (error) {
+      console.error('Не удалось запустить игру:', error);
+      showToast('Не удалось запустить игру: ' + (error?.message || 'неизвестная ошибка'), 'error');
+    }
+  }));
+  win._cleanup = () => { gameCleanup(); };
 }
 
 function urlBase64ToUint8Array(base64String) {
