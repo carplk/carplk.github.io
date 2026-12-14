@@ -4491,7 +4491,7 @@ async function startChaseGame(roomId){
       if (!draggingCamera) return;
       const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX; lastPointerY = e.clientY;
-      targetYaw += dx * 0.0052;
+      targetYaw -= dx * 0.0052;
       targetPitch = chaseClamp(targetPitch + dy * 0.0034, 0.18, 1.05);
     }
     function onCamUp(){ draggingCamera = false; }
@@ -4930,10 +4930,164 @@ async function startChaseGame(roomId){
   }
   gameCleanup = cleanup;
 }
+  function startTtt(){
+    startStage('Крестики-нолики','⭕',`<div class="ttt-mode-chooser"><button class="primary ttt-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Играй против компьютера</small></button><button class="secondary ttt-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашение другого пользователя по юзернейму</small></button><button class="secondary ttt-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока по очереди</small></button></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    $('.ttt-bot-mode',stage).addEventListener('click',()=>startLocalTtt(true));
+    $('.ttt-local-mode',stage).addEventListener('click',()=>startLocalTtt(false));
+    $('.ttt-online-mode',stage).addEventListener('click',()=>startOnlineLobby('ttt'));
+  }
+  function startLocalTtt(withBot=false){
+    let board=Array(9).fill(''),turn='X',done=false,botTimer=null,thinking=false;
+    startStage('Крестики-нолики','⭕',`<div class="ttt-status">Ходит: X</div><div class="ttt-board"></div><p class="game-hint">${withBot?'Ты играешь за X, бот — за O.':'Локальная игра на двоих за одним устройством.'}</p>`);const grid=$('.ttt-board',stage),status=$('.ttt-status',stage);
+    const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    function result(){const winner=lines.find(line=>board[line[0]]&&board[line[0]]===board[line[1]]&&board[line[1]]===board[line[2]]);if(winner)return board[winner[0]];return board.every(Boolean)?'draw':null;}
+    function minimax(player,depth){const outcome=result();if(outcome==='O')return 10-depth;if(outcome==='X')return depth-10;if(outcome==='draw')return 0;const choices=[];for(let i=0;i<9;i++)if(!board[i]){board[i]=player;const score=minimax(player==='O'?'X':'O',depth+1);board[i]='';choices.push({i,score});}return player==='O'?Math.max(...choices.map(c=>c.score)):Math.min(...choices.map(c=>c.score));}
+    function botMove(){if(done||!withBot||turn!=='O')return;thinking=true;status.textContent='Бот думает…';botTimer=setTimeout(()=>{if(done)return;let best=-Infinity,opts=[];for(let i=0;i<9;i++)if(!board[i]){board[i]='O';const score=minimax('X',0);board[i]='';if(score>best){best=score;opts=[i];}else if(score===best)opts.push(i);}if(opts.length)board[opts[Math.floor(Math.random()*opts.length)]]='O';turn='X';thinking=false;check();render();},300);}
+    function check(){const outcome=result();if(outcome==='X'||outcome==='O'){done=true;status.textContent=withBot?(outcome==='X'?'Ты победил!':'Бот победил!'):`Победили ${outcome}!`;return;}if(outcome==='draw'){done=true;status.textContent='Ничья!';return;}status.textContent=withBot?(turn==='X'?'Твой ход':'Бот думает…'):`Ходит: ${turn}`;}
+    function render(){const previousMarks=Array.isArray(grid._tttPreviousMarks)?grid._tttPreviousMarks:[];grid.replaceChildren();board.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='ttt-cell'+(v==='X'?' mark-x':v==='O'?' mark-o':'');if(v&&previousMarks[i]!==v)b.classList.add('mark-arrive');b.textContent=v;b.disabled=!!v||done||thinking||(withBot&&turn==='O');b.addEventListener('click',()=>{if(done||thinking||board[i]|| (withBot&&turn!=='X'))return;board[i]=turn;turn=turn==='X'?'O':'X';check();render();if(withBot&&!done&&turn==='O')botMove();});grid.append(b);});grid._tttPreviousMarks=board.slice();}
+    function reset(){if(botTimer)clearTimeout(botTimer);board=Array(9).fill('');turn='X';done=false;thinking=false;check();render();}$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{if(botTimer)clearTimeout(botTimer);};
+  }
+  async function startOnlineLobby(gameType='ttt'){
+    const isChess=gameType==='chess', routePrefix=`/api/games/${gameType}`;
+    startStage(isChess?'Шахматы · онлайн':'Крестики-нолики · онлайн','🌐',`<div class="ttt-online"><form class="ttt-search-form"><label>Пригласить по юзернейму<input class="ttt-search-input" maxlength="24" autocomplete="off" placeholder="Например, player123"></label><button class="primary" type="submit">Найти</button></form><div class="ttt-search-results"></div><div class="ttt-lobby-grid"><section class="ttt-lobby-panel"><h3>Недавние собеседники</h3><div class="ttt-contact-list"><small class="muted">Загружаю…</small></div></section><section class="ttt-lobby-panel"><h3>Входящие приглашения</h3><div class="ttt-incoming-list"><small class="muted">Пока нет приглашений.</small></div><h3>Отправленные</h3><div class="ttt-outgoing-list"><small class="muted">Нет ожидающих приглашений.</small></div></section></div><section class="ttt-lobby-panel ttt-active-panel"><h3>Текущие игры</h3><div class="ttt-active-list"><small class="muted">Активных игр пока нет.</small></div></section><p class="game-hint ttt-lobby-status">Приглашение действует 15 минут. Ходы обновляются автоматически.</p></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    const searchForm=$('.ttt-search-form',stage), searchInput=$('.ttt-search-input',stage), searchResults=$('.ttt-search-results',stage);
+    const contactList=$('.ttt-contact-list',stage), incomingList=$('.ttt-incoming-list',stage), outgoingList=$('.ttt-outgoing-list',stage), activeList=$('.ttt-active-list',stage), lobbyStatus=$('.ttt-lobby-status',stage);
+    let lobbyTimer=null,searchTimer=null,refreshing=false;
+    const stop=()=>{if(lobbyTimer)clearInterval(lobbyTimer);if(searchTimer)clearTimeout(searchTimer);lobbyTimer=null;searchTimer=null;};
+    function empty(parent,text){const note=document.createElement('small');note.className='muted';note.textContent=text;parent.replaceChildren(note);}
+    function userRow(parent,username,detail,buttonText,handler,isAdmin=false,displayUsername=username){
+      const row=document.createElement('div');row.className='ttt-list-row';
+      const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+displayUsername;if(isAdmin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const sub=document.createElement('small');sub.textContent=detail||'';copy.append(name,sub);
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=buttonText;button.addEventListener('click',handler);row.append(copy,button);parent.append(row);return button;
+    }
+    async function sendInvite(username,button){
+      if(button)button.disabled=true;
+      try{const data=await api(`${routePrefix}/invites`,{method:'POST',body:JSON.stringify({username})});showToast(data.existing?'Приглашение уже ожидает ответа.':`Приглашение отправлено игроку ${data.username}.`,'success');await refreshLobby();}
+      catch(error){showToast(error.message,'warning');if(button)button.disabled=false;}
+    }
+    async function loadContacts(){
+      try{const data=await api('/api/people/conversations');contactList.replaceChildren();if(!data.conversations.length){empty(contactList,'Пока нет чатов. Найди игрока по юзернейму выше.');return;}
+        for(const item of data.conversations)userRow(contactList,item.username,'Есть личный чат','Играть',event=>sendInvite(item.username,event.currentTarget),Boolean(item.is_admin));
+      }catch(error){empty(contactList,error.message);}
+    }
+    async function searchPlayers(query){
+      searchResults.replaceChildren();if(query.length<2)return;
+      try{const data=await api(`/api/people/search?q=${encodeURIComponent(query)}`);if(!data.users.length){empty(searchResults,'Игроки не найдены. Проверь юзернейм.');return;}
+        for(const user of data.users){userRow(searchResults,user.username,'Игрок найден','Пригласить',event=>sendInvite(user.username,event.currentTarget),Boolean(user.is_admin),user.display_username||user.username);}
+      }catch(error){empty(searchResults,error.message);}
+    }
+    async function refreshLobby(){
+      if(refreshing||!stage.isConnected)return;refreshing=true;
+      try{const data=await api(`${routePrefix}/lobby`);
+        incomingList.replaceChildren();if(!data.incoming.length)empty(incomingList,'Пока нет приглашений.');
+        for(const item of data.incoming){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Приглашает сыграть';copy.append(name,note);const actions=document.createElement('div');actions.className='ttt-row-actions';const accept=document.createElement('button');accept.className='primary';accept.type='button';accept.textContent='Принять';accept.addEventListener('click',async()=>{accept.disabled=true;try{const result=await api(`${routePrefix}/invites/${item.id}/accept`,{method:'POST'});openOnlineGame(result.game);}catch(error){showToast(error.message,'error');accept.disabled=false;await refreshLobby();}});const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Отклонить';decline.addEventListener('click',async()=>{try{await api(`${routePrefix}/invites/${item.id}/decline`,{method:'POST'});await refreshLobby();}catch(error){showToast(error.message,'error');}});actions.append(accept,decline);row.append(copy,actions);incomingList.append(row);}
+        outgoingList.replaceChildren();if(!data.outgoing.length)empty(outgoingList,'Нет ожидающих приглашений.');
+        for(const item of data.outgoing){const row=document.createElement('div');row.className='ttt-list-row';const copy=document.createElement('div');copy.className='ttt-list-copy';const name=document.createElement('b');name.textContent='@'+item.username;if(item.is_admin){const badge=document.createElement('span');badge.className='admin-badge-mini';badge.textContent='♛';badge.title='Администратор';name.append(badge);}const note=document.createElement('small');note.textContent='Ожидает ответа';copy.append(name,note);row.append(copy);outgoingList.append(row);}
+        activeList.replaceChildren();if(!data.games.length)empty(activeList,'Активных игр пока нет.');
+        for(const game of data.games){const mine=isChess?game.white_player===currentUser?.username:game.player_x===currentUser?.username;const opponent=isChess?(mine?game.black_player:game.white_player):(mine?game.player_o:game.player_x);userRow(activeList,opponent,'Игра не завершена','Продолжить',async()=>{try{const result=await api(`${routePrefix}/${encodeURIComponent(game.id)}`);openOnlineGame(result.game);}catch(error){showToast(error.message,'error');}},isChess?(mine?Boolean(game.black_is_admin):Boolean(game.white_is_admin)):(mine?Boolean(game.player_o_is_admin):Boolean(game.player_x_is_admin)));}
+        lobbyStatus.textContent='Приглашение действует 15 минут. Ходы обновляются автоматически.';
+      }catch(error){lobbyStatus.textContent=`Не удалось обновить список: ${error.message}`;}
+      finally{refreshing=false;}
+    }
+    function openOnlineGame(initialGame){
+      gameCleanup();gameCleanup=()=>{};
+      const gameId=initialGame.id;
+      if(isChess){openOnlineChessGame(initialGame);return;}
+      startStage('Крестики-нолики · онлайн','🌐',`<div class="ttt-online-match"><p class="ttt-status"></p><div class="ttt-match-players"></div><div class="ttt-board"></div><p class="game-hint ttt-match-hint">Игра синхронизируется с сервером.</p></div>`);
+      $('.game-restart',stage).classList.add('hidden');
+      const grid=$('.ttt-board',stage),status=$('.ttt-status',stage),players=$('.ttt-match-players',stage),hint=$('.ttt-match-hint',stage);
+      let game=initialGame,pollTimer=null,loadingMove=false,renderedKey='';
+      function render(){
+        const key=[game.board.join(''),game.status,game.turnUsername,game.winnerUsername,game.youAre].join('|');if(key===renderedKey)return;renderedKey=key;
+        players.textContent=`X — @${game.playerX}${game.playerXIsAdmin?' ♛':''} · O — @${game.playerO}${game.playerOIsAdmin?' ♛':''} · Ты играешь за ${game.youAre}`;
+        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 4 монеты.','success');}}
+        else if(game.status==='draw')status.textContent='Ничья!';
+        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход (${game.youAre})`:`Ходит @${game.turnUsername}.`;
+        hint.textContent=game.status==='active'?'Поле обновляется автоматически на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к списку игр.';
+        grid.replaceChildren();game.board.forEach((value,index)=>{const cell=document.createElement('button');cell.type='button';cell.className='ttt-cell'+(value==='X'?' mark-x':value==='O'?' mark-o':'');cell.textContent=value||'';cell.disabled=Boolean(value)||game.status!=='active'||game.turnUsername!==currentUser?.username||loadingMove;cell.addEventListener('click',async()=>{if(loadingMove)return;loadingMove=true;renderedKey='';render();try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({cell:index})});game=result.game;}catch(error){showToast(error.message,'warning');try{const latest=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=latest.game;}catch{/* Game may have been removed. */}}finally{loadingMove=false;renderedKey='';render();}});grid.append(cell);});
+      }
+      async function pollGame(){if(!stage.isConnected)return; if(loadingMove)return;try{const result=await api(`/api/games/ttt/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить игру: ${error.message}`;}}
+      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
+    }
+    function openOnlineChessGame(initialGame){
+      gameCleanup();gameCleanup=()=>{};const gameId=initialGame.id;
+      startStage('Шахматы · онлайн','♟',`<div class="chess-match"><div class="chess-player-card chess-player-opponent"><span class="chess-player-avatar chess-opponent-icon">♚</span><span class="chess-player-info"><b class="chess-opponent-name">Соперник</b><small class="chess-opponent-side">Ожидание данных…</small></span></div><p class="chess-status"></p><div class="chess-board" role="group" aria-label="Шахматная доска"></div><div class="chess-player-card chess-player-self"><span class="chess-player-avatar chess-self-icon">♔</span><span class="chess-player-info"><b class="chess-self-name">Ты</b><small class="chess-self-side">Твоя сторона</small></span></div><div class="chess-promotion hidden"><span>Превратить пешку в:</span></div><p class="game-hint chess-match-hint">Партия синхронизируется с сервером.</p></div>`);
+      $('.game-restart',stage).classList.add('hidden');
+      const grid=$('.chess-board',stage),status=$('.chess-status',stage),hint=$('.chess-match-hint',stage),promotion=$('.chess-promotion',stage);
+      const opponentNameEl=$('.chess-opponent-name',stage),opponentSideEl=$('.chess-opponent-side',stage),opponentIcon=$('.chess-opponent-icon',stage),selfNameEl=$('.chess-self-name',stage),selfSideEl=$('.chess-self-side',stage),selfIcon=$('.chess-self-icon',stage);
+      let game=initialGame,pollTimer=null,loadingMove=false,selected=-1,renderedKey='';
+      function render(){
+        const key=[game.fen,game.status,game.turnUsername,game.winnerUsername,selected].join('|');if(key===renderedKey)return;renderedKey=key;
+        const opponentIsBlack=game.youAre==='w',opponentName=opponentIsBlack?game.playerBlack:game.playerWhite,opponentAdmin=opponentIsBlack?game.playerBlackIsAdmin:game.playerWhiteIsAdmin,selfAdmin=opponentIsBlack?game.playerWhiteIsAdmin:game.playerBlackIsAdmin;
+        opponentNameEl.textContent=`@${opponentName}${opponentAdmin?' ♛':''}`;opponentSideEl.textContent=`Соперник · ${opponentIsBlack?'чёрные':'белые'}`;opponentIcon.textContent=opponentIsBlack?'♚':'♔';
+        selfNameEl.textContent=`@${currentUser?.username||'Ты'}${selfAdmin?' ♛':''}`;selfSideEl.textContent=`Ты · ${game.youAre==='w'?'белые':'чёрные'}`;selfIcon.textContent=game.youAre==='w'?'♔':'♚';
+        if(game.status==='won'){status.textContent=game.winnerUsername===currentUser?.username?'Ты победил!':`Победил @${game.winnerUsername}.`;if(game.winnerUsername===currentUser?.username&&!status.dataset.rewardNotified){status.dataset.rewardNotified='1';showToast('Победа! Начислено 6 монет.','success');}}
+        else if(game.status==='draw')status.textContent=game.resultText||'Ничья!';
+        else status.textContent=game.turnUsername===currentUser?.username?`Твой ход${game.check?' · Шах':''}`:`Ходит @${game.turnUsername}${game.check?' · Шах':''}.`;
+        hint.textContent=game.status==='active'?'Ходы проверяются сервером и синхронизируются на обоих устройствах.':'Партия завершена. Нажми «Назад», чтобы вернуться к играм.';
+        const state=ChessEngine.parseFen(game.fen),mine=game.turnUsername===currentUser?.username&&game.status==='active'&&!loadingMove;
+        drawChessBoard(grid,state,game.moves,game.youAre,selected,mine,(index,legal)=>{
+          if(!mine)return;const piece=state.b[index],own=ChessEngine.colorOf(piece)===state.t;
+          if(selected>=0){const candidates=legal.filter(move=>move.slice(0,2)===ChessEngine.squareName(selected)&&move.slice(2,4)===ChessEngine.squareName(index));
+            if(candidates.length){if(candidates.length>1){showOnlinePromotion(candidates);return;}sendMove(candidates[0]);return;}}
+          if(own){selected=selected===index?-1:index;renderedKey='';render();}else if(selected>=0){selected=-1;renderedKey='';render();}
+        });
+        promotion.classList.add('hidden');
+      }
+      function showOnlinePromotion(candidates){promotion.replaceChildren();promotion.classList.remove('hidden');const label=document.createElement('span');label.textContent='Превратить пешку в:';promotion.append(label);for(const type of ['q','r','b','n']){const move=candidates.find(value=>value.endsWith(type));if(!move)continue;const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=({q:'Ферзь',r:'Ладья',b:'Слон',n:'Конь'})[type];button.addEventListener('click',()=>{promotion.classList.add('hidden');sendMove(move);});promotion.append(button);}}
+      async function sendMove(move){promotion.classList.add('hidden');loadingMove=true;selected=-1;renderedKey='';render();try{const result=await api(`/api/games/chess/${encodeURIComponent(gameId)}/move`,{method:'POST',body:JSON.stringify({move})});game=result.game;}catch(error){showToast(error.message,'warning');try{game=(await api(`/api/games/chess/${encodeURIComponent(gameId)}`)).game;}catch{/* game may have been removed */}}finally{loadingMove=false;renderedKey='';render();}}
+      async function pollGame(){if(!stage.isConnected||loadingMove)return;try{const result=await api(`/api/games/chess/${encodeURIComponent(gameId)}`);game=result.game;render();}catch(error){status.textContent=`Не удалось обновить партию: ${error.message}`;}}
+      render();pollTimer=setInterval(pollGame,1400);gameCleanup=()=>{if(pollTimer)clearInterval(pollTimer);};
+    }
+    searchForm.addEventListener('submit',event=>{event.preventDefault();const query=searchInput.value.trim();if(query.length<2){showToast('Введи минимум 2 символа логина.','warning');return;}searchPlayers(query);});
+    searchInput.addEventListener('input',()=>{if(searchTimer)clearTimeout(searchTimer);const query=searchInput.value.trim();searchTimer=setTimeout(()=>searchPlayers(query),250);});
+    await loadContacts();await refreshLobby();lobbyTimer=setInterval(refreshLobby,2200);gameCleanup=stop;
+  }
+  function startChess(){
+    startStage('Шахматы','♟',`<div class="ttt-mode-chooser chess-mode-chooser"><button class="primary chess-bot-mode" type="button"><span>🤖</span><b>С ботом</b><small>Партия против компьютера</small></button><button class="secondary chess-online-mode" type="button"><span>🌐</span><b>По интернету</b><small>Приглашай игроков по юзернейму</small></button><button class="secondary chess-local-mode" type="button"><span>👥</span><b>За одним устройством</b><small>Два игрока за одним экраном</small></button></div>`);
+    $('.game-restart',stage).classList.add('hidden');
+    $('.chess-bot-mode',stage).addEventListener('click',()=>startLocalChess(true));
+    $('.chess-online-mode',stage).addEventListener('click',()=>startOnlineLobby('chess'));
+    $('.chess-local-mode',stage).addEventListener('click',()=>startLocalChess(false));
+  }
+  function startLocalChess(withBot=false){
+    let fen=ChessEngine.START_FEN,history=[],selected=-1,botTimer=null,thinking=false,promotionFrom=-1,promotionTargets=[];
+    const colorControl=withBot?`<label class="chess-color-choice">Играть за <select class="chess-human-color"><option value="w">Белых</option><option value="b">Чёрных</option></select></label>`:'';
+    startStage('Шахматы','♟',`<div class="chess-match"><div class="chess-player-card chess-player-opponent"><span class="chess-player-avatar chess-opponent-icon">${withBot?'🤖':'♚'}</span><span class="chess-player-info"><b class="chess-opponent-name">${withBot?'Компьютер':'Игрок 2'}</b><small class="chess-opponent-side">${withBot?'Соперник':'Чёрные'}</small></span></div><div class="chess-toolbar">${colorControl}<span class="chess-status"></span></div><div class="chess-board" role="group" aria-label="Шахматная доска"></div><div class="chess-player-card chess-player-self"><span class="chess-player-avatar chess-self-icon">♔</span><span class="chess-player-info"><b class="chess-self-name">${withBot?'Ты':'Игрок 1'}</b><small class="chess-self-side">Белые</small></span></div><div class="chess-promotion hidden"><span>Превратить пешку в:</span></div><p class="game-hint chess-local-hint">${withBot?'Ты играешь против бота.':'Два игрока ходят по очереди за одним устройством.'}</p></div>`);
+    const grid=$('.chess-board',stage),status=$('.chess-status',stage),hint=$('.chess-local-hint',stage),promotion=$('.chess-promotion',stage),colorSelect=$('.chess-human-color',stage);
+    const opponentNameEl=$('.chess-opponent-name',stage),opponentSideEl=$('.chess-opponent-side',stage),opponentIcon=$('.chess-opponent-icon',stage),selfNameEl=$('.chess-self-name',stage),selfSideEl=$('.chess-self-side',stage),selfIcon=$('.chess-self-icon',stage);
+    let humanColor=colorSelect?.value||'w';
+    function state(){return ChessEngine.parseFen(fen);}
+    function currentStatus(){return ChessEngine.gameStatus(state(),history);}
+    function render(){
+      const pos=state(),result=currentStatus(),humanTurn=!withBot||((pos.t===1?'w':'b')===humanColor&&!thinking);
+      const opponentColor=withBot?(humanColor==='w'?'b':'w'):'b',selfColor=withBot?humanColor:'w';
+      opponentNameEl.textContent=withBot?'Компьютер':'Игрок 2';opponentSideEl.textContent=`${withBot?'Бот':'Второй игрок'} · ${opponentColor==='w'?'белые':'чёрные'}`;opponentIcon.textContent=withBot?'🤖':(opponentColor==='w'?'♔':'♚');
+      selfNameEl.textContent=withBot?'Ты':'Игрок 1';selfSideEl.textContent=`${withBot?'Твоя сторона':'Первый игрок'} · ${selfColor==='w'?'белые':'чёрные'}`;selfIcon.textContent=selfColor==='w'?'♔':'♚';
+      if(result.done)status.textContent=result.text;
+      else status.textContent=withBot?(humanTurn?`Твой ход (${humanColor==='w'?'белые':'чёрные'})${result.check?' · Шах':''}`:`Бот думает…${result.check?' · Шах':''}`):result.text;
+      drawChessBoard(grid,pos,ChessEngine.legalMoves(pos).map(ChessEngine.moveToUci),humanColor,selected,humanTurn&&!result.done,(index,legal)=>{
+        if(!humanTurn||result.done)return;const piece=pos.b[index],own=ChessEngine.colorOf(piece)===pos.t;
+        if(selected>=0){const from=ChessEngine.squareName(selected),to=ChessEngine.squareName(index),options=legal.filter(m=>m.slice(0,2)===from&&m.slice(2,4)===to);
+          if(options.length){if(options.length>1){showPromotion(options);return;}playMove(options[0]);return;}}
+        if(own){selected=selected===index?-1:index;render();}else if(selected>=0){selected=-1;render();}
+      });
+      if(!result.done){hint.textContent=withBot?'Компьютер отвечает после твоего хода.':'Белые и чёрные ходят по очереди.';}else hint.textContent='Партия завершена. Нажми «Заново», чтобы сыграть ещё.';
+    }
+    function showPromotion(options){promotion.replaceChildren();promotion.classList.remove('hidden');const label=document.createElement('span');label.textContent='Превратить пешку в:';promotion.append(label);for(const type of ['q','r','b','n']){const move=options.find(m=>m.endsWith(type));if(!move)continue;const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=({q:'Ферзь',r:'Ладья',b:'Слон',n:'Конь'})[type];button.addEventListener('click',()=>{promotion.classList.add('hidden');playMove(move);});promotion.append(button);}}
+    function playMove(uci){const next=ChessEngine.playUci(state(),uci);if(!next)return;fen=ChessEngine.toFen(next);history.push(ChessEngine.positionKey(next));selected=-1;promotion.classList.add('hidden');render();if(withBot&&!currentStatus().done&&(next.t===1?'w':'b')!==humanColor)queueBot();}
+    function queueBot(){if(botTimer)clearTimeout(botTimer);thinking=true;render();botTimer=setTimeout(()=>{if(!stage.isConnected)return;const move=ChessEngine.chooseBotMove(state(),2);thinking=false;if(move)playMove(ChessEngine.moveToUci(move));else render();},300);}
+    function reset(){if(botTimer)clearTimeout(botTimer);botTimer=null;fen=ChessEngine.START_FEN;history=[ChessEngine.positionKey(state())];selected=-1;thinking=false;promotion.classList.add('hidden');if(colorSelect)humanColor=colorSelect.value;if(withBot&&humanColor==='b')queueBot();else render();}
+    colorSelect?.addEventListener('change',reset);$('.game-restart',stage).addEventListener('click',reset);reset();gameCleanup=()=>{if(botTimer)clearTimeout(botTimer);};
+  }
   const handlers = {
     snake: startSnake,
     mines: startMines,
     '2048': start2048,
+    ttt: startTtt,
+    chess: startChess,
     chase: startChaseLobby
   };
   // These two game starters are not present in this build. Do not reference
