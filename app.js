@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.12-beta-smaller-player-hitbox-20261214-01';
+const FRONTEND_BUILD_ID = '1.40.13-beta-mobile-chat-drawer-camera-occlusion-20261215-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1855,8 +1855,39 @@ function renderPeople(win) {
     layout.classList.remove('section-switching'); void layout.offsetWidth; layout.classList.add('section-switching');
     tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.peopleTab === name));
     layout.classList.toggle('show-section', name !== 'chats');
-    if (name !== 'chats') layout.classList.remove('chat-open');
+    if (name !== 'chats') { layout.classList.remove('chat-open'); layout.classList.remove('drawer-open'); }
     window.setTimeout(()=>layout.classList.remove('section-switching'),260);
+  }
+
+  function closePeopleDrawer(){
+    layout.classList.remove('drawer-open');
+    $$('.people-drawer-toggle', body).forEach(button=>button.setAttribute('aria-expanded','false'));
+  }
+
+  function installPeopleDrawerButton(head){
+    if(!head || head.querySelector('.people-drawer-toggle')) return;
+    let backdrop=layout.querySelector('.people-drawer-backdrop');
+    if(!backdrop){
+      backdrop=document.createElement('button');
+      backdrop.type='button';
+      backdrop.className='people-drawer-backdrop';
+      backdrop.setAttribute('aria-label','Закрыть список чатов');
+      backdrop.addEventListener('click',closePeopleDrawer);
+      layout.append(backdrop);
+    }
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.className='secondary people-drawer-toggle';
+    toggle.textContent='☰';
+    toggle.title='Показать список чатов';
+    toggle.setAttribute('aria-label','Показать список чатов');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.addEventListener('click',()=>{
+      const open=!layout.classList.contains('drawer-open');
+      layout.classList.toggle('drawer-open',open);
+      toggle.setAttribute('aria-expanded',String(open));
+    });
+    head.prepend(toggle);
   }
 
   function showChatList() {
@@ -1865,6 +1896,7 @@ function renderPeople(win) {
     peer = null;
     setTab('chats');
     layout.classList.remove('chat-open');
+    closePeopleDrawer();
     chatPane.innerHTML = '<div class="people-chat-empty" aria-hidden="true"></div>';
     drawConversations();
     conversationPoll = setInterval(() => {
@@ -2239,6 +2271,7 @@ function renderPeople(win) {
     lastId = 0;
     setTab('chats');
     layout.classList.add('chat-open');
+    closePeopleDrawer();
     let peerProfile=null; try { peerProfile=(await api(`/api/profile/${encodeURIComponent(username)}`)).profile; } catch {}
     const peerName=peerProfile?.displayName || username;
     chatPane.innerHTML = `
@@ -2254,6 +2287,7 @@ function renderPeople(win) {
       <div class="people-chat-status">Сообщения обновляются автоматически.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать изображение">×</button></div>
       <form class="people-composer"><textarea maxlength="4000" placeholder="Сообщение… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="people-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="secondary people-record-voice" type="button" title="Записать голосовое сообщение">🎙</button><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="people-video-input" type="file" accept="video/*" hidden></label><button class="secondary people-send-gift" type="button" title="Отправить подарок">🎁</button><button class="secondary people-create-poll" type="button" title="Создать опрос">▤</button><button class="primary" type="submit">Отправить</button></form>`;
+    installPeopleDrawerButton($('.people-chat-head',chatPane));
     $('.people-back-chats', chatPane).addEventListener('click', showChatList);
     $('.people-profile-peer', chatPane).addEventListener('click', async () => {
       try {
@@ -2547,7 +2581,7 @@ function renderPeople(win) {
   async function openSavedMessages() {
     try { await api('/api/saved-messages/chat/restore', {method:'POST', body:JSON.stringify({})}); }
     catch (error) { showToast(error.message, 'error'); return; }
-    stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.add('chat-open');
+    stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.add('chat-open'); closePeopleDrawer();
     chatPane.innerHTML=`
       <div class="people-chat-head favorites-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
@@ -2565,6 +2599,7 @@ function renderPeople(win) {
       <div class="people-chat-status">Сохраняй здесь сообщения, заметки и изображения.</div>
       <div class="chat-image-preview hidden"><img alt="Предпросмотр вложения"><video class="chat-video-preview hidden" controls muted playsinline></video><button type="button" class="chat-image-remove" aria-label="Убрать вложение">×</button></div>
       <form class="people-composer favorites-composer"><textarea maxlength="4000" placeholder="Сообщение в Избранное… (Enter — отправить)"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="favorites-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="favorites-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit" aria-label="Сохранить сообщение">➤</button></form>`;
+    installPeopleDrawerButton($('.people-chat-head',chatPane));
     $('.people-back-chats',chatPane).addEventListener('click',showChatList);
     const menuToggle=$('.favorites-menu-toggle',chatPane), menu=$('.favorites-chat-menu',chatPane);
     menuToggle.addEventListener('click',()=>{const isOpen=menu.classList.toggle('hidden')===false;menuToggle.setAttribute('aria-expanded',String(isOpen));});
@@ -2667,7 +2702,7 @@ function renderPeople(win) {
   }
 
   async function openRoom(id,roomType='group') {
-    stop(); peer=null;
+    stop(); peer=null; setTab('chats'); layout.classList.add('chat-open'); closePeopleDrawer();
     chatPane.innerHTML=`<section class="people-room-chat">
       <button class="secondary room-back" type="button">← Назад</button>
       <div class="room-heading">
@@ -2687,6 +2722,7 @@ function renderPeople(win) {
       <form class="room-composer people-composer"><textarea maxlength="4000" placeholder="Сообщение…"></textarea><label class="chat-image-attach" title="Прикрепить изображение">▧<input class="room-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><label class="chat-image-attach" title="Прикрепить видео (до 5 минут, 720p/60 FPS, до 500 МБ)">▶<input class="room-video-input" type="file" accept="video/*" hidden></label><button class="primary" type="submit">Отправить</button></form>
     </section>`;
     const roomRoot=$('.people-room-chat',chatPane);
+    installPeopleDrawerButton($('.room-heading',chatPane));
     $('.room-back',chatPane).addEventListener('click',()=>showChatList());
     const list=$('.room-messages',chatPane), form=$('.room-composer',chatPane), textarea=$('textarea',form);
     const imageInput=$('.room-image-input',form), videoInput=$('.room-video-input',form), imagePreview=$('.chat-image-preview',chatPane), videoPreview=$('.chat-video-preview',chatPane);
@@ -4458,12 +4494,12 @@ async function startChaseGame(roomId){
 
       // Лестничная клетка располагается в левой части каждого здания.
       // Два параллельных марша идут в противоположных направлениях и соединяются широкой площадкой.
-      const stairX = -hw + 2.4;
-      const stairLaneOffset = 0.82;
+      const stairX = -hw + 2.8;
+      const stairLaneOffset = 1.15;
       const stairLeftX = stairX - stairLaneOffset;
       const stairRightX = stairX + stairLaneOffset;
-      const stairWidth = 1.52;
-      const doorHalfW = 1.65;
+      const stairWidth = 2.0;
+      const doorHalfW = 1.85;
       const sideWallW = hw - doorHalfW;
 
       for (let f = 0; f < floors; f++){
@@ -4519,36 +4555,36 @@ async function startChaseGame(roomId){
         addLocalBox(b.w - 0.2, 0.12, 0.12, trimMat, 0, topY - 0.12, -hd - 0.04, false);
 
         // Перегородка, отделяющая лестничную шахту от остального этажа, с широким проёмом
-        // Шахта по lx от -hw до -hw + 4.8, по lz от -hd + 0.6 до hd - 0.6
-        addLocalWall(0.32, floorH, b.d * 0.42, wallMat, -hw + 4.8, baseY, -hd * 0.68, baseY, topY, true);
-        addLocalWall(0.32, floorH, b.d * 0.28, wallMat, -hw + 4.8, baseY, hd * 0.72, baseY, topY, true);
+        // Шахта расширена по lx от -hw + 0.4 до -hw + 5.6; внутри остаётся проход к обоим маршам.
+        addLocalWall(0.32, floorH, b.d * 0.42, wallMat, -hw + 5.6, baseY, -hd * 0.68, baseY, topY, true);
+        addLocalWall(0.32, floorH, b.d * 0.28, wallMat, -hw + 5.6, baseY, hd * 0.72, baseY, topY, true);
 
         // Промежуточная площадка в дальней части подъезда. Она соединяет два марша.
-        const lowerLz = hd - 1.2;
-        const turnLz = -hd + 2.1;
-        const upperLz = hd - 1.4;
-        const landLen = 2.6;
+        const lowerLz = hd - 1.6;
+        const turnLz = -hd + 2.8;
+        const upperLz = hd - 1.6;
+        const landLen = 3.4;
         const landLz = turnLz;
-        addLocalSlab(3.85, 0.26, landLen, slabMat, stairX, midY, landLz, false);
+        addLocalSlab(4.7, 0.26, landLen, slabMat, stairX, midY, landLz, false);
 
         // Два отдельных лестничных пролёта: первый уходит в глубину, второй возвращается к выходу.
         addLocalRamp(stairWidth, lowerLz, turnLz, baseY, midY, stairMat, stairLeftX);
         addLocalRamp(stairWidth, turnLz, upperLz, midY, topY, stairMat, stairRightX);
 
         // По перилам снаружи каждого марша и общий центральный поручень.
-        addStairRail(stairLeftX - 0.72, lowerLz, turnLz, baseY, midY);
-        addStairRail(stairX, lowerLz, turnLz, baseY, midY);
-        addStairRail(stairX, turnLz, upperLz, midY, topY);
-        addStairRail(stairRightX + 0.72, turnLz, upperLz, midY, topY);
+        addStairRail(stairLeftX - stairWidth / 2 - 0.12, lowerLz, turnLz, baseY, midY);
+        addStairRail(stairLeftX + stairWidth / 2 + 0.12, lowerLz, turnLz, baseY, midY);
+        addStairRail(stairRightX - stairWidth / 2 - 0.12, turnLz, upperLz, midY, topY);
+        addStairRail(stairRightX + stairWidth / 2 + 0.12, turnLz, upperLz, midY, topY);
 
         // Межэтажное перекрытие / крыша с люком-выходом над лестничной площадкой (lx в [-hw..-hw+4.6], lz в [0..hd])
         const isRoof = f === floors - 1;
         const ceilMat = isRoof ? roofTopMat : slabMat;
         // Основная плита перекрытия (правая и задняя зоны)
         addLocalSlab(b.w - 4.4, slabT, b.d, ceilMat, 2.2, topY, 0, false);
-        addLocalSlab(4.4, slabT, hd, ceilMat, -hw + 2.2, topY, -hd / 2, false);
-        // Над лестницей оставляем проходной проём, чтобы можно было выйти наверх и на крышу
-        addLocalSlab(1.2, slabT, hd, ceilMat, -hw + 0.6, topY, hd / 2, false);
+        addLocalSlab(5.6, slabT, hd, ceilMat, -hw + 2.8, topY, -hd / 2, false);
+        // Над расширенной лестничной шахтой оставляем полноценный проём для прохода на следующий этаж.
+        addLocalSlab(0.4, slabT, hd, ceilMat, -hw + 0.2, topY, hd / 2, false);
 
         // Если это крыша — делаем низкий парапет по краю с проходами, чтобы не падать случайно, и вентблоки
         if (isRoof){
@@ -5014,6 +5050,26 @@ async function startChaseGame(roomId){
       return false;
     }
 
+    // Проверка линии от игрока к камере по 3D-объёмам стен и объектов.
+    // Камера сокращает дистанцию до первого препятствия, поэтому не заглядывает сквозь стены.
+    function cameraPathBlocked(ax, ay, az, bx, by, bz){
+      const dx=bx-ax, dy=by-ay, dz=bz-az;
+      const distance=Math.hypot(dx,dy,dz);
+      const steps=Math.max(2,Math.ceil(distance/0.22));
+      for(let step=2;step<=steps;step++){
+        const t=step/steps, px=ax+dx*t, py=ay+dy*t, pz=az+dz*t;
+        for(let i=0;i<obstacles.length;i++){
+          const o=obstacles[i];
+          if(py<o.minY-0.12 || py>o.maxY+0.12) continue;
+          if(o.type==='circle'){
+            const ox=px-o.x, oz=pz-o.z;
+            if(ox*ox+oz*oz<(o.r+0.12)*(o.r+0.12)) return t;
+          } else if(Math.abs(px-o.x)<o.hx+0.12 && Math.abs(pz-o.z)<o.hz+0.12) return t;
+        }
+      }
+      return 1;
+    }
+
     // Проверяем весь вертикальный отрезок прыжка, а не только конечную позицию кадра.
     // Это не позволяет проскочить сквозь камни, лавки и другие препятствия на высокой скорости.
     function isVerticalPathBlocked(px, pz, fromY, toY){
@@ -5460,13 +5516,15 @@ async function startChaseGame(roomId){
       const orbit = 7.7 + fovBlend * 1.2;
       const distH = Math.max(0.4, Math.cos(cameraPitch) * orbit);
       let pull = distH;
-      for (let i = 0; i < 4; i++){
+      for (let i = 0; i < 5; i++){
+        const vScaleTry = pull / distH;
         const cx = x - Math.sin(cameraYaw) * pull;
+        const cy = y + 1.45 + Math.sin(cameraPitch) * orbit * vScaleTry;
         const cz = z - Math.cos(cameraYaw) * pull;
-        if (!isBlocked(cx, cz, y + 0.8)) break;
-        pull *= 0.72;
+        const hitAt = cameraPathBlocked(x, y + 1.25, z, cx, cy, cz);
+        if (hitAt >= 1) break;
+        pull = Math.max(0.18, pull * Math.max(0.04, hitAt - 0.07));
       }
-      pull = Math.max(1.8, pull);
       const vScale = pull / distH;
       desiredCam.set(x - Math.sin(cameraYaw) * pull, y + 1.45 + Math.sin(cameraPitch) * orbit * vScale, z - Math.cos(cameraYaw) * pull);
       desiredLook.set(x, y + 1.0, z);
@@ -5890,7 +5948,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.12 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.13 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
