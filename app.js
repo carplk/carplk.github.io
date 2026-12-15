@@ -2,8 +2,27 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.14-beta-mobile-messenger-list-fix-20261215-01';
+const FRONTEND_BUILD_ID = '1.40.16-beta-ai-chat-drawer-20261215-01';
+const SITE_VERSION_LABEL = 'v1.40.16 beta';
 const apiUrl = path => `${API_BASE}${path}`;
+
+function installSiteVersionIndicator() {
+  const taskbar = document.querySelector('.taskbar');
+  if (!taskbar) return;
+  let indicator = taskbar.querySelector('.site-version-indicator');
+  if (!indicator) {
+    indicator = document.createElement('span');
+    indicator.className = 'site-version-indicator';
+    indicator.setAttribute('role', 'note');
+    indicator.setAttribute('aria-label', `Версия сайта ${SITE_VERSION_LABEL}`);
+    const taskItems = taskbar.querySelector('.task-items');
+    if (taskItems?.parentElement === taskbar) taskItems.insertAdjacentElement('afterend', indicator);
+    else taskbar.append(indicator);
+  }
+  indicator.textContent = SITE_VERSION_LABEL;
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installSiteVersionIndicator, { once: true });
+else installSiteVersionIndicator();
 
 function isTouchGameDevice() {
   return window.matchMedia('(pointer: coarse) and (hover: none)').matches || Number(navigator.maxTouchPoints || 0) > 0;
@@ -1007,7 +1026,7 @@ function renderChatWindow(win, initial = {}) {
       </aside>
       <section class="ai-main">
         <div class="chat-top">
-          <button class="secondary ai-sidebar-toggle" type="button" title="Скрыть или показать список чатов" aria-label="Скрыть или показать список чатов">☰</button>
+          <button class="secondary ai-sidebar-toggle" type="button" title="Скрыть или показать список чатов" aria-label="Показать список ИИ-чатов" aria-expanded="false">☰</button>
           <label class="inline-label">Провайдер
             <select class="provider-select">${providerOptions}</select>
           </label>
@@ -1034,12 +1053,34 @@ function renderChatWindow(win, initial = {}) {
   const stopButton = $('.stop-generation', body);
   let chatId = initial.id || null;
   let loadSequence = 0;
+  const workspace = $('.ai-workspace', body);
   const sidebar = $('.ai-sidebar', body);
   const sidebarList = $('.ai-chat-items', body);
   const chatSearch = $('.ai-chat-search', body);
+  const sidebarToggle = $('.ai-sidebar-toggle', body);
   const sidebarStateKey = `ai2000.aiSidebar.${String(currentUser?.username || 'default').toLowerCase()}`;
-  sidebar.classList.toggle('collapsed', localStorage.getItem(sidebarStateKey) === 'hidden');
-  if (window.matchMedia('(max-width: 760px)').matches) { sidebar.classList.remove('collapsed'); sidebar.classList.add('mobile-drawer-closed'); }
+  const isMobileAiLayout = () => window.matchMedia('(max-width: 760px)').matches;
+  const drawerBackdrop = document.createElement('button');
+  drawerBackdrop.type = 'button';
+  drawerBackdrop.className = 'ai-drawer-backdrop';
+  drawerBackdrop.setAttribute('aria-label', 'Закрыть список ИИ-чатов');
+  workspace.append(drawerBackdrop);
+  function setAiDrawerOpen(open) {
+    const visible = isMobileAiLayout() && Boolean(open);
+    workspace.classList.toggle('ai-drawer-open', visible);
+    sidebarToggle?.setAttribute('aria-expanded', String(visible));
+  }
+  function closeAiDrawerOnMobile() {
+    if (!isMobileAiLayout()) return;
+    setAiDrawerOpen(false);
+    try { localStorage.setItem(sidebarStateKey, 'hidden'); } catch {}
+  }
+  if (isMobileAiLayout()) {
+    sidebar.classList.remove('collapsed');
+    setAiDrawerOpen(false);
+  } else {
+    sidebar.classList.toggle('collapsed', localStorage.getItem(sidebarStateKey) === 'hidden');
+  }
   const rememberedConfig = getLastChatConfig();
   let currentProvider = initial.provider || rememberedConfig?.provider || 'deepseek';
   let currentModel = initial.model || (rememberedConfig?.provider === currentProvider
@@ -1112,6 +1153,7 @@ function renderChatWindow(win, initial = {}) {
   }
   function startNewAiChat() {
     if (busy) { showToast('Сначала останови текущий ответ ИИ.', 'warning'); return; }
+    closeAiDrawerOnMobile();
     loadSequence++;
     chatId = null; delete win.dataset.chatId;
     messages.replaceChildren();
@@ -1125,6 +1167,7 @@ function renderChatWindow(win, initial = {}) {
   }
   function selectAiChat(id) {
     if (busy) { showToast('Сначала дождись ответа ИИ или останови генерацию.', 'warning'); return; }
+    closeAiDrawerOnMobile();
     if (!id || String(chatId) === String(id)) return;
     chatId = String(id); win.dataset.chatId = chatId;
     messages.replaceChildren(); status.textContent = 'Загружаю диалог…';
@@ -1409,7 +1452,17 @@ function renderChatWindow(win, initial = {}) {
     }
   });
   $('.ai-new-chat', body).addEventListener('click', startNewAiChat);
-  $('.ai-sidebar-toggle', body).addEventListener('click', () => { if (window.matchMedia('(max-width: 760px)').matches) sidebar.classList.toggle('mobile-drawer-closed'); else sidebar.classList.toggle('collapsed'); localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') || sidebar.classList.contains('mobile-drawer-closed') ? 'hidden' : 'shown'); });
+  sidebarToggle.addEventListener('click', () => {
+    if (isMobileAiLayout()) {
+      const open = !workspace.classList.contains('ai-drawer-open');
+      setAiDrawerOpen(open);
+      try { localStorage.setItem(sidebarStateKey, open ? 'shown' : 'hidden'); } catch {}
+      return;
+    }
+    sidebar.classList.toggle('collapsed');
+    try { localStorage.setItem(sidebarStateKey, sidebar.classList.contains('collapsed') ? 'hidden' : 'shown'); } catch {}
+  });
+  drawerBackdrop.addEventListener('click', closeAiDrawerOnMobile);
   chatSearch.addEventListener('input', () => drawAiSidebar(false));
   win._selectChat = selectAiChat;
   drawAiSidebar();
@@ -6009,7 +6062,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.13 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.16 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

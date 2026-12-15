@@ -2069,3 +2069,44 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
   .people-drawer-toggle{width:36px;height:36px;flex-basis:36px}
 }
 @media(prefers-reduced-motion:reduce){.people-drawer-toggle,.people-sidebar{transition:none!important}}
+
+/* v1.40.16 beta — AI chat drawer matches the mobile messenger */
+.ai-drawer-backdrop{display:none}
+@media(max-width:760px){
+  .window[data-type="chat"] .ai-workspace{position:relative!important;overflow:hidden!important;isolation:isolate!important}
+  .window[data-type="chat"] .ai-sidebar{
+    display:flex!important;position:absolute!important;z-index:12!important;inset:0 auto 0 0!important;
+    width:min(88%,370px)!important;max-width:88%!important;height:100%!important;max-height:none!important;
+    min-height:0!important;flex:0 0 min(88%,370px)!important;padding:12px!important;
+    border:1px solid var(--md-outline-variant,var(--line))!important;border-radius:18px!important;
+    background:var(--md-surface,var(--panel))!important;box-shadow:0 18px 55px #0007!important;
+    transform:translateX(calc(-100% - 18px))!important;visibility:hidden!important;pointer-events:none!important;
+    transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility .26s!important;animation:none!important;
+  }
+  .window[data-type="chat"] .ai-sidebar.collapsed{display:flex!important}
+  .window[data-type="chat"] .ai-workspace.ai-drawer-open .ai-sidebar{
+    transform:translateX(0)!important;visibility:visible!important;pointer-events:auto!important;
+  }
+  .window[data-type="chat"] .ai-drawer-backdrop{
+    display:none;position:absolute!important;inset:0!important;z-index:11!important;border:0!important;
+    border-radius:0!important;background:#05070bb0!important;backdrop-filter:blur(2px);
+    -webkit-backdrop-filter:blur(2px);padding:0!important;
+  }
+  .window[data-type="chat"] .ai-workspace.ai-drawer-open .ai-drawer-backdrop{display:block!important}
+  .window[data-type="chat"] .ai-main{position:relative!important;z-index:1!important;min-width:0!important;width:100%!important}
+  .window[data-type="chat"] .ai-sidebar-toggle{display:inline-flex!important;flex:0 0 40px!important}
+}
+@media(max-width:420px){
+  .window[data-type="chat"] .ai-sidebar{width:min(92%,350px)!important;max-width:92%!important;flex-basis:min(92%,350px)!important;padding:10px!important}
+}
+@media(prefers-reduced-motion:reduce){.window[data-type="chat"] .ai-sidebar{transition:none!important}}
+
+/* v1.40.16 beta — site version badge in the lower taskbar */
+.site-version-indicator{
+  display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:28px;
+  padding:0 9px;border:1px solid var(--md-outline-variant,var(--line));border-radius:999px;
+  color:var(--md-on-surface-variant,var(--muted));background:var(--md-surface-3,var(--panel-soft));
+  font:600 10px/1 system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;opacity:.92;
+}
+@media(max-width:760px){.site-version-indicator{min-height:26px;padding:0 7px;font-size:9px}}
+@media(max-width:380px){.site-version-indicator{padding:0 5px;font-size:8px}}
