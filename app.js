@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.13-beta-mobile-chat-drawer-camera-occlusion-20261215-01';
+const FRONTEND_BUILD_ID = '1.40.14-beta-mobile-messenger-list-fix-20261215-01';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function isTouchGameDevice() {
@@ -1837,6 +1837,8 @@ function renderPeople(win) {
   const conversations = $('.people-conversations', body);
   const chatPane = $('.people-chat', body);
   const layout = $('.people-layout', body);
+  // Start on the chat list explicitly; mobile CSS uses this state to show the sidebar.
+  layout.classList.add('list-open');
   const tabs = $$('.people-tab', body);
   let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null, activeCallCleanup=null;
 
@@ -1896,6 +1898,7 @@ function renderPeople(win) {
     peer = null;
     setTab('chats');
     layout.classList.remove('chat-open');
+    layout.classList.add('list-open');
     closePeopleDrawer();
     chatPane.innerHTML = '<div class="people-chat-empty" aria-hidden="true"></div>';
     drawConversations();
@@ -2270,6 +2273,7 @@ function renderPeople(win) {
     stop();
     lastId = 0;
     setTab('chats');
+    layout.classList.remove('list-open');
     layout.classList.add('chat-open');
     closePeopleDrawer();
     let peerProfile=null; try { peerProfile=(await api(`/api/profile/${encodeURIComponent(username)}`)).profile; } catch {}
@@ -2581,7 +2585,7 @@ function renderPeople(win) {
   async function openSavedMessages() {
     try { await api('/api/saved-messages/chat/restore', {method:'POST', body:JSON.stringify({})}); }
     catch (error) { showToast(error.message, 'error'); return; }
-    stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.add('chat-open'); closePeopleDrawer();
+    stop(); peer='__favorites__'; lastId=0; setTab('chats'); layout.classList.remove('list-open'); layout.classList.add('chat-open'); closePeopleDrawer();
     chatPane.innerHTML=`
       <div class="people-chat-head favorites-chat-head">
         <button class="secondary people-back-chats" type="button" aria-label="Назад к чатам">←</button>
@@ -2702,7 +2706,7 @@ function renderPeople(win) {
   }
 
   async function openRoom(id,roomType='group') {
-    stop(); peer=null; setTab('chats'); layout.classList.add('chat-open'); closePeopleDrawer();
+    stop(); peer=null; setTab('chats'); layout.classList.remove('list-open'); layout.classList.add('chat-open'); closePeopleDrawer();
     chatPane.innerHTML=`<section class="people-room-chat">
       <button class="secondary room-back" type="button">← Назад</button>
       <div class="room-heading">
