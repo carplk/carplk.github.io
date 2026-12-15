@@ -4493,6 +4493,63 @@ async function startChaseGame(roomId){
         blockBox(wp.x, wp.z, 0.09, len / 2 + 0.08, Math.min(y0, y1) - 0.05, Math.max(y0, y1) + 0.86);
       }
 
+      // Наружная пожарная лестница на боковом фасаде.
+      // Игровая поверхность сделана пологим несущим маршем, поэтому по ней
+      // действительно можно подняться пешком, а не только запрыгнуть на модель.
+      function addExteriorFireLadder(){
+        const ladderX = hw + 1.18;
+        const ladderZ0 = -hd + 1.0;
+        const ladderZ1 = hd - 1.0;
+        const ladderY0 = 0.18;
+        const ladderY1 = totalH;
+        const len = ladderZ1 - ladderZ0;
+        if (len < 4 || ladderY1 <= ladderY0) return;
+
+        const wp = toWorld(ladderX, (ladderZ0 + ladderZ1) / 2);
+        const p0 = toWorld(ladderX, ladderZ0);
+        const p1 = toWorld(ladderX, ladderZ1);
+        const dxW = p1.x - p0.x, dzW = p1.z - p0.z;
+        const ladderWidth = 1.72;
+        if (Math.abs(dzW) >= Math.abs(dxW)){
+          ramps.push({ x: wp.x, z: wp.z, hx: ladderWidth / 2, hz: Math.abs(dzW) / 2, y0: ladderY0, y1: ladderY1, axis: 'z', dir: dzW >= 0 ? 1 : -1, solid: true });
+        } else {
+          ramps.push({ x: wp.x, z: wp.z, hx: Math.abs(dxW) / 2, hz: ladderWidth / 2, y0: ladderY0, y1: ladderY1, axis: 'x', dir: dxW >= 0 ? 1 : -1, solid: true });
+        }
+
+        const ladderGroup = new T.Group();
+        ladderGroup.position.set(wp.x, (ladderY0 + ladderY1) / 2, wp.z);
+        ladderGroup.rotation.y = yaw;
+        const angle = Math.atan2(ladderY1 - ladderY0, Math.max(0.01, len));
+        const slopedLength = Math.hypot(len, ladderY1 - ladderY0);
+        const railMatFire = std(0x46525b, 0.62, 0.28);
+        const rungMatFire = std(0x87939b, 0.58, 0.22);
+        for (const railX of [-0.72, 0.72]){
+          const rail = new T.Mesh(boxGeo(0.13, 0.13, slopedLength), railMatFire);
+          rail.position.set(railX, 0, 0);
+          rail.rotation.x = -angle;
+          rail.castShadow = shadows;
+          rail.receiveShadow = true;
+          ladderGroup.add(rail);
+        }
+        const rungCount = Math.max(18, Math.ceil(len / 0.48));
+        for (let i = 0; i <= rungCount; i++){
+          const t = i / rungCount;
+          const rung = new T.Mesh(boxGeo(1.38, 0.11, 0.14), rungMatFire);
+          rung.position.set(0, -(ladderY1 - ladderY0) / 2 + t * (ladderY1 - ladderY0), -len / 2 + t * len);
+          rung.castShadow = shadows;
+          ladderGroup.add(rung);
+        }
+        scene.add(ladderGroup);
+
+        // Небольшие площадки у земли и на крыше показывают точки входа/выхода.
+        addLocalBox(2.05, 0.16, 1.35, stairMat, ladderX, 0.12, ladderZ0 - 0.42, false);
+        addLocalBox(2.05, 0.16, 1.35, roofTopMat, ladderX, totalH + 0.04, ladderZ1 + 0.42, false);
+        // Верхняя площадка соединяется с крышей как полноценная поверхность.
+        const roofLanding = toWorld(ladderX, ladderZ1 + 0.42);
+        addSurface(roofLanding.x, roofLanding.z, 1.03, 0.68, totalH + 0.12, totalH - 0.05);
+      }
+      addExteriorFireLadder();
+
       // Пол первого этажа
       addLocalSlab(b.w, 0.24, b.d, lobbyFloorMat, 0, 0.12, 0, false);
 
