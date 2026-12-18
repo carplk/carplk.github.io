@@ -2110,3 +2110,152 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 }
 @media(max-width:760px){.site-version-indicator{min-height:26px;padding:0 7px;font-size:9px}}
 @media(max-width:380px){.site-version-indicator{padding:0 5px;font-size:8px}}
+
+
+/* Gruvbox redesign — warm, flat surfaces; layout and component placement unchanged. */
+:root,
+html[data-theme] {
+  color-scheme: dark !important;
+  --bg: #282828 !important;
+  --bg-soft: #1d2021 !important;
+  --panel: #32302f !important;
+  --panel-strong: #3c3836 !important;
+  --panel-soft: #3c3836 !important;
+  --line: #504945 !important;
+  --line-strong: #665c54 !important;
+  --text: #ebdbb2 !important;
+  --muted: #bdae93 !important;
+  --muted-2: #a89984 !important;
+  --accent: #fabd2f !important;
+  --accent-2: #fe8019 !important;
+  --cyan: #83a598 !important;
+  --green: #b8bb26 !important;
+  --amber: #fabd2f !important;
+  --red: #fb4934 !important;
+  --shadow: 0 8px 24px rgba(0,0,0,.24) !important;
+  --radius-xl: 10px !important;
+  --radius-lg: 9px !important;
+  --radius-md: 7px !important;
+  --radius-sm: 5px !important;
+  --md-primary: #fabd2f !important;
+  --md-on-primary: #282828 !important;
+  --md-primary-container: #50401d !important;
+  --md-on-primary-container: #fabd2f !important;
+  --md-secondary: #83a598 !important;
+  --md-tertiary: #d3869b !important;
+  --md-bg: #282828 !important;
+  --md-surface: #32302f !important;
+  --md-surface-1: #3c3836 !important;
+  --md-surface-2: #3c3836 !important;
+  --md-surface-3: #504945 !important;
+  --md-surface-4: #665c54 !important;
+  --md-outline: #7c6f64 !important;
+  --md-outline-variant: #504945 !important;
+  --md-on-surface: #ebdbb2 !important;
+  --md-on-surface-variant: #bdae93 !important;
+  --md-error: #fb4934 !important;
+  --md-radius-xs: 3px !important;
+  --md-radius-sm: 5px !important;
+  --md-radius-md: 7px !important;
+  --md-radius-lg: 9px !important;
+  --md-radius-xl: 10px !important;
+}
+
+html, body { background: #282828 !important; color: #ebdbb2 !important; }
+body { font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif !important; letter-spacing: 0 !important; }
+.desktop, html[data-theme="light"] .desktop { background: #282828 !important; background-image: none !important; }
+.desktop::before { display: none !important; }
+.ambient { display: none !important; }
+.auth-screen { background: #282828 !important; }
+.auth-window, .glass-card, .glass-panel, .window, .taskbar, .desktop-topline,
+.start-menu, .context-menu, .dialog-layer, .modal, .settings-note,
+.settings-card, .settings-section, .provider-card, .wallpaper-card,
+.chat-row, .people-sidebar, .people-chat, .people-chat-head, .people-composer,
+.ai-sidebar, .ai-chat-row.active, .notification-card {
+  color: #ebdbb2 !important;
+  background: #32302f !important;
+  border-color: #504945 !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.24) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.window { border-radius: 8px !important; }
+.taskbar, .desktop-topline, .start-menu { border-radius: 8px !important; }
+.window-header, .people-chat-head, .history-toolbar, .provider-heading,
+.settings-section > header, .chat-top {
+  background: #3c3836 !important;
+  border-color: #504945 !important;
+}
+.desktop-brand, .user-chip, .window-title, .window-heading, .settings-intro h2,
+.provider-heading h3, .about h2, .chat-row-info strong { color: #ebdbb2 !important; text-shadow: none !important; }
+.desktop-brand b, .logo span, .brand-mark, .message .who, .inline-label { color: #fabd2f !important; }
+.brand-mark, .app-symbol { background: #fabd2f !important; color: #282828 !important; box-shadow: none !important; border: 1px solid #d79921 !important; }
+.icon-tile { background: #504945 !important; color: #ebdbb2 !important; border: 1px solid #665c54 !important; box-shadow: none !important; }
+.desktop-icon { color: #d5c4a1 !important; text-shadow: none !important; }
+.desktop-icon:hover, .desktop-icon:focus-visible { background: #3c3836 !important; border-color: #665c54 !important; }
+button, input, textarea, select { font-family: inherit !important; }
+input, textarea, select {
+  color: #ebdbb2 !important; background: #1d2021 !important;
+  border: 1px solid #504945 !important; border-radius: 6px !important;
+  box-shadow: none !important;
+}
+input::placeholder, textarea::placeholder { color: #928374 !important; }
+input:focus, textarea:focus, select:focus { border-color: #d79921 !important; outline: 1px solid #d79921 !important; box-shadow: none !important; }
+.primary, button.primary, .send, .start-button, .wide.primary {
+  color: #282828 !important; background: #fabd2f !important;
+  border: 1px solid #d79921 !important; border-radius: 6px !important;
+  box-shadow: none !important; text-shadow: none !important;
+}
+.primary:hover, button.primary:hover, .send:hover, .start-button:hover {
+  color: #1d2021 !important; background: #fe8019 !important;
+  border-color: #fe8019 !important; box-shadow: none !important; filter: none !important;
+}
+.secondary, .tab, .theme-swatch, .wallpaper-upload, .provider-actions button,
+.chat-row-actions button, .message-action, .task-item {
+  color: #d5c4a1 !important; background: #504945 !important;
+  border: 1px solid #665c54 !important; border-radius: 6px !important; box-shadow: none !important;
+}
+.tab.active, .segmented button.selected, .theme-swatch.selected,
+.wallpaper-card.selected, .task-item.active, .chat-row.active,
+.ai-chat-row.active, .chatitem.active {
+  color: #fabd2f !important; background: #50401d !important;
+  border-color: #d79921 !important; box-shadow: inset 2px 0 #fabd2f !important;
+}
+.start-menu button, .desktop-icon, .chat-row, .people-contact, .ai-chat-open,
+.ai-chat-delete, .task-item { color: #d5c4a1 !important; }
+.chat-row:hover, .people-contact:hover, .provider-card:hover, .wallpaper-card:hover,
+.ai-chat-row:hover, .start-menu button:hover {
+  background: #504945 !important; border-color: #7c6f64 !important;
+}
+.message, .people-bubble { border-radius: 8px !important; border-color: #504945 !important; }
+.message.user, .people-message.mine .people-bubble {
+  color: #ebdbb2 !important; background: #50401d !important; border-color: #d79921 !important;
+}
+.message.assistant, .people-bubble {
+  color: #ebdbb2 !important; background: #3c3836 !important; border-color: #504945 !important;
+}
+.message.error-message { color: #fb4934 !important; background: #3c2020 !important; border-color: #fb4934 !important; }
+.composer, .people-composer { background: #32302f !important; border-color: #665c54 !important; border-radius: 8px !important; box-shadow: none !important; }
+.composer textarea, .people-composer textarea { background: transparent !important; border: 0 !important; outline: 0 !important; }
+.error, .error-message, .form-error { color: #fb4934 !important; }
+.success, .success-message, .online-dot, .tray-status i { color: #b8bb26 !important; }
+a, .link-button { color: #83a598 !important; }
+a:hover, .link-button:hover { color: #8ec07c !important; }
+.badge, .chip, .pill { box-shadow: none !important; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #282828; }
+::-webkit-scrollbar-thumb { background: #665c54; border: 2px solid #282828; border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: #7c6f64; }
+::selection { color: #282828; background: #fabd2f; }
+
+/* Gruvbox also applies when the old light-theme preference is stored. */
+html[data-theme="light"] body, html[data-theme="light"] .desktop { background: #282828 !important; color: #ebdbb2 !important; }
+html[data-theme="light"] .desktop-topline, html[data-theme="light"] .taskbar,
+html[data-theme="light"] .start-menu, html[data-theme="light"] .window,
+html[data-theme="light"] .window-header, html[data-theme="light"] input,
+html[data-theme="light"] textarea, html[data-theme="light"] select,
+html[data-theme="light"] .chat-row, html[data-theme="light"] .provider-card {
+  color: #ebdbb2 !important; background: #32302f !important; border-color: #504945 !important;
+}
+html[data-theme="light"] .message.user, html[data-theme="light"] .people-message.mine .people-bubble { color: #ebdbb2 !important; background: #50401d !important; }
+html[data-theme="light"] .message.assistant, html[data-theme="light"] .people-bubble { color: #ebdbb2 !important; background: #3c3836 !important; }
