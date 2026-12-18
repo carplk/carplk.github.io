@@ -2,8 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.25-beta-liquid-glass-responsive-wallpaper-motion-20261218-01';
-const SITE_VERSION_LABEL = 'v1.40.25 beta';
+const FRONTEND_BUILD_ID = '1.40.26-beta-liquid-glass-backdrop-rounding-20261218-01';
+const SITE_VERSION_LABEL = 'v1.40.26 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -6206,7 +6206,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.25 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.26 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

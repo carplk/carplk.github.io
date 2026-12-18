@@ -1,4 +1,4 @@
-/* Liquid UI bridge: use the shared image as a true refraction source, with canvas fallback. */
+/* Liquid UI bridge v1.40.26: share wallpaper source for Liquid Glass on desktop and Android WebView. */
 (() => {
   'use strict';
   const glassSelector = [
@@ -30,6 +30,7 @@
     const image = document.getElementById('siteWallpaperImage');
     if (image) {
       document.body.dataset.glassSource = '#siteWallpaperImage';
+      document.documentElement.style.setProperty('--site-wallpaper-image', `url("${image.currentSrc || image.src}")`);
       return;
     }
     document.body.dataset.glassSource = '#liquidGlassBackdrop';

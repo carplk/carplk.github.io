@@ -2687,3 +2687,194 @@ a:hover, .link-button:hover { color: #d3ebff !important; }
   #windows .window.is-entering,#windows .window.is-closing,#windows .window.is-minimizing,
   .start-menu:not(.hidden):not(.is-closing),.start-menu.is-closing { animation:none !important; }
 }
+
+
+
+/* Enable the vendor Liquid Glass refraction profile with a softer matte edge. */
+.glass-card,.glass-panel,.window,.desktop-topline,.taskbar,.start-menu,.dialog-card,.toast,.context-menu,.modal,
+.provider-card,.chat-row,.settings-card,.people-sidebar,.ai-sidebar,.mobile-chat-drawer,.sidebar,.top,.card,.composer {
+  --glass-bezel:24; --glass-depth:30; --glass-gap:7; --glass-ior:1.52;
+  --glass-blur:5; --glass-saturate:1.72; --glass-shine:.44; --glass-rim:1.4;
+  --glass-tint:rgba(23,39,61,.19); --glass-amount:1;
+}
+/* v1.40.26 — Android WebView Liquid Glass compositing + unified rounded geometry. */
+:root {
+  --lg-radius-xs: 10px;
+  --lg-radius-sm: 13px;
+  --lg-radius-md: 17px;
+  --lg-radius-lg: 22px;
+  --lg-radius-xl: 28px;
+  --lg-radius-2xl: 32px;
+  --lg-radius-pill: 999px;
+  --lg-glass-tint: rgba(23, 39, 61, .17);
+}
+
+/* The desktop/auth shells must not become backdrop roots. Their old isolation and
+   will-change:filter stopped mobile WebViews from sampling the wallpaper behind glass. */
+.auth-screen,
+.desktop {
+  isolation: auto !important;
+  z-index: auto !important;
+  will-change: auto !important;
+  filter: none !important;
+}
+.auth-screen { background: transparent !important; }
+.desktop { background: transparent !important; }
+.auth-screen.auth-screen-leaving,
+.auth-screen.auth-screen-returning,
+.desktop.workspace-fade-in {
+  will-change: opacity, transform !important;
+}
+
+/* Never leave a filter(blur(0)) on a parent after animation: WebKit treats it as
+   a backdrop root, which prevents nested glass surfaces from sampling the wallpaper. */
+@keyframes workspace-screen-fade-in {
+  0% { opacity: 0; transform: scale(.986); }
+  58% { opacity: 1; transform: scale(1.002); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes auth-screen-fade-out {
+  0% { opacity: 1; transform: scale(1); }
+  55% { opacity: .58; transform: scale(1.012); }
+  100% { opacity: 0; transform: scale(1.026); }
+}
+@keyframes auth-screen-fade-in {
+  0% { opacity: 0; transform: scale(1.018); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes liquid-dock-reveal {
+  0% { opacity: 0; transform: translateY(24px) scale(.965); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.008); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes liquid-window-expand {
+  0% { opacity: 0; transform: translateY(17px) scale(.925); }
+  58% { opacity: 1; transform: translateY(-2px) scale(1.008); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes liquid-window-close { to { opacity: 0; transform: translateY(12px) scale(.975); } }
+@keyframes liquid-window-minimize { to { opacity: 0; transform: translateY(28px) scale(.90); } }
+@keyframes liquid-menu-open {
+  0% { opacity: 0; transform: translateY(15px) scale(.92); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.012); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes liquid-menu-close { to { opacity: 0; transform: translateY(12px) scale(.94); } }
+
+/* Keep the glass genuinely see-through. This also works as a graceful fallback
+   when the APK's embedded WebView lacks backdrop-filter support. */
+.glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+.start-menu, .dialog-card, .toast, .context-menu, .modal, .provider-card, .chat-row,
+.settings-note, .settings-card, .settings-section, .appearance-section, .wallpaper-card,
+.wallpaper-device-card, .people-sidebar, .people-chat, .people-chat-head, .people-composer,
+.ai-sidebar, .ai-chat-row, .notification-card, .history-toolbar, .provider-heading,
+.chat-top, .mobile-chat-drawer, .sidebar, .top, .card, .composer {
+  background: linear-gradient(145deg,
+    rgba(241, 248, 255, .14),
+    rgba(35, 56, 83, .16) 52%,
+    rgba(7, 18, 35, .19)) !important;
+  border-color: rgba(238, 247, 255, .25) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30),
+              inset 0 -1px 0 rgba(7,17,31,.16),
+              0 18px 54px rgba(1,8,20,.20) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(1.75) brightness(1.08) !important;
+  backdrop-filter: blur(32px) saturate(1.75) brightness(1.08) !important;
+}
+.window { background: linear-gradient(145deg,rgba(238,247,255,.13),rgba(25,43,66,.18)) !important; }
+.window-header, .desktop-topline, .taskbar {
+  background: linear-gradient(135deg,rgba(244,249,255,.18),rgba(35,55,82,.20)) !important;
+}
+.window-body, .window-content { background: rgba(10,23,41,.055) !important; }
+.start-menu { background: linear-gradient(145deg,rgba(238,247,255,.20),rgba(18,33,54,.27)) !important; }
+.dialog-layer { background: rgba(5,11,22,.22) !important; }
+.toast, .notification-card { background: linear-gradient(145deg,rgba(238,247,255,.22),rgba(19,34,56,.29)) !important; }
+.message, .people-bubble, .bubble {
+  background: linear-gradient(145deg,rgba(229,241,255,.12),rgba(18,32,51,.16)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6) !important;
+  backdrop-filter: blur(18px) saturate(1.6) !important;
+}
+.message.user, .people-message.mine .people-bubble {
+  background: linear-gradient(135deg,color-mix(in srgb,var(--lg-accent) 22%,rgba(35,57,84,.18)),rgba(45,75,110,.20)) !important;
+}
+input, textarea, select {
+  background: rgba(8,19,35,.20) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.45) !important;
+  backdrop-filter: blur(16px) saturate(1.45) !important;
+}
+
+/* Rounded corners are consistent without rounding full-screen backdrops or circular avatars. */
+.window, .auth-window, .auth-card, .glass-card, .glass-panel, .dialog-card, .modal,
+.start-menu, .context-menu, .toast, .notification-card, .sidebar, .ai-sidebar,
+.people-sidebar, .mobile-chat-drawer, .provider-card, .settings-card, .settings-note,
+.settings-section, .appearance-section, .wallpaper-card, .wallpaper-device-card,
+.room-card, .game-card, .app-card, .profile-card, .about-card, .gift-card,
+.composer, .people-composer, .room-composer {
+  border-radius: var(--lg-radius-xl) !important;
+}
+.window-header { border-radius: calc(var(--lg-radius-xl) - 2px) calc(var(--lg-radius-xl) - 2px) 0 0 !important; }
+.window-body, .window-content { border-radius: 0 0 calc(var(--lg-radius-xl) - 2px) calc(var(--lg-radius-xl) - 2px) !important; }
+.desktop-topline, .taskbar { border-radius: var(--lg-radius-2xl) !important; }
+.start-menu { border-radius: var(--lg-radius-2xl) !important; }
+.chat-row, .ai-chat-row, .chatitem, .people-contact, .people-result, .list-item,
+.room-type-filter button, .settings-tab, .profile-subtabs button {
+  border-radius: var(--lg-radius-md) !important;
+}
+button, input, textarea, select, .primary, .secondary, .link-button,
+button.apple-button, .window-controls button, .dialog-actions button {
+  border-radius: var(--lg-radius-sm) !important;
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] { border-radius: var(--lg-radius-pill) !important; }
+.badge, .pill, .status-chip, .online-dot, .user-avatar, .people-avatar, .room-avatar,
+.icon-avatar, .app-icon, .task-icon { border-radius: var(--lg-radius-pill) !important; }
+.desktop-icon, .icon-tile, .window-app-icon, .music-note, .dialog-icon,
+.chat-media-placeholder, .chat-media-placeholder-icon, .app-symbol {
+  border-radius: var(--lg-radius-md) !important;
+}
+.wallpaper-preview, .wallpaper-preview-glass, .profile-cover, .media-viewer,
+.chat-image, .message img, .people-message img, video, .chase-canvas-wrap {
+  border-radius: var(--lg-radius-lg) !important;
+}
+
+/* The old unsupported-browser rules made the surface almost opaque (.89/.91).
+   Keep a translucent material instead; native blur is used whenever available. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .sidebar, .card, .modal,
+  .context-menu, .provider-card, .chat-row, .settings-card, .people-sidebar,
+  .ai-sidebar, .mobile-chat-drawer {
+    background: rgba(24, 42, 65, .27) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .sidebar, .card, .modal {
+    background: rgba(24, 42, 65, .44) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+}
+@media (max-width: 760px) {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .people-sidebar, .ai-sidebar,
+  .mobile-chat-drawer, .sidebar, .card, .provider-card, .chat-row, .settings-card {
+    -webkit-backdrop-filter: blur(32px) saturate(1.75) brightness(1.08) !important;
+    backdrop-filter: blur(32px) saturate(1.75) brightness(1.08) !important;
+  }
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .people-sidebar, .ai-sidebar,
+  .mobile-chat-drawer, .sidebar, .card, .provider-card, .chat-row, .settings-card {
+    background: linear-gradient(145deg,rgba(241,248,255,.14),rgba(35,56,83,.16) 52%,rgba(7,18,35,.19)) !important;
+  }
+  .window, .auth-window, .start-menu, .dialog-card, .modal, .glass-card, .glass-panel,
+  .sidebar, .ai-sidebar, .people-sidebar, .card { border-radius: 25px !important; }
+  .desktop-topline, .taskbar { border-radius: 25px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop:not(.hidden) .desktop-topline, .desktop-topline .task-item,
+  #windows .window.is-entering, #windows .window.is-closing, #windows .window.is-minimizing,
+  .start-menu:not(.hidden):not(.is-closing), .start-menu.is-closing {
+    animation: none !important;
+  }
+}

@@ -104,6 +104,48 @@ p,label { color:rgba(235,244,255,.82) !important; }
 .hint { color:rgba(225,238,255,.60) !important; }
 .msg { color:#ff9ba8 !important; }
 .msg.success { color:#9de0c4 !important; }
+
+/* v1.40.26 — reliable translucent Liquid Glass and consistent corner geometry. */
+/* Match the refraction profile used by the main carplk desktop. */
+.auth-card,.sidebar,.top,.composer,.card,.bubble {
+ --glass-bezel:22;--glass-depth:28;--glass-gap:6;--glass-ior:1.5;
+ --glass-blur:4.8;--glass-saturate:1.65;--glass-shine:.42;--glass-rim:1.35;
+ --glass-tint:rgba(23,39,61,.19);--glass-amount:1;
+}
+
+:root{--lg-radius-xs:10px;--lg-radius-sm:13px;--lg-radius-md:17px;--lg-radius-lg:22px;--lg-radius-xl:28px;--lg-radius-pill:999px}
+html,body{background:transparent!important;color:#f1f7ff!important}
+body{position:relative;isolation:auto!important}
+#siteWallpaperImage{z-index:-2!important}
+#siteWallpaperShade{z-index:-1!important;background:linear-gradient(rgba(7,14,27,.10),rgba(7,14,27,.22))!important}
+.auth-card,.sidebar,.top,.composer,.card,.bubble{
+  background:linear-gradient(145deg,rgba(241,248,255,.14),rgba(35,56,83,.16) 52%,rgba(7,18,35,.19))!important;
+  border:1px solid rgba(238,247,255,.25)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 18px 54px rgba(1,8,20,.20)!important;
+  -webkit-backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important;
+  backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important;
+}
+.auth-card,.card{border-radius:28px!important}
+.sidebar,.top,.composer{border-radius:22px!important}
+.chatitem,.new,.logout,.mobilemenu{border-radius:15px!important}
+input,select,textarea,button,.link,.send{border-radius:14px!important}
+.bubble{border-radius:20px!important}
+.user{border-bottom-right-radius:9px!important}
+.assistant{border-bottom-left-radius:9px!important}
+.mark{border-radius:16px!important}
+input,select,textarea{background:rgba(8,19,35,.20)!important}
+button.primary,.primary,.send{background:linear-gradient(145deg,#d1eaff,#7db9ec)!important;color:#102033!important}
+button:not(.primary):not(.send),.new,.logout,.mobilemenu{background:rgba(220,238,255,.12)!important;color:#eef5ff!important}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .auth-card,.sidebar,.top,.composer,.card,.bubble{background:rgba(24,42,65,.27)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+ .auth-card,.sidebar,.top,.composer,.card,.bubble{background:rgba(24,42,65,.44)!important;-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
+}
+@media(max-width:700px){
+ .auth-card,.sidebar,.top,.composer,.card,.bubble{-webkit-backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important;backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important}
+ .sidebar{background:linear-gradient(145deg,rgba(241,248,255,.14),rgba(35,56,83,.16) 52%,rgba(7,18,35,.19))!important;border-radius:24px!important}
+}
 </style></head><body data-glass-source="#siteWallpaperImage">
 <img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg" alt="" aria-hidden="true" crossorigin="anonymous"><div id="siteWallpaperShade" aria-hidden="true"></div><main class="card" data-glass="panel"><div class="mark">✳</div><div class="brand">carplk account</div><h1>Создать аккаунт</h1><p>Зарегистрируйся, чтобы пользоваться Gemchat AI и другими сервисами carplk.</p><form id="form"><label for="username">Логин</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" placeholder="Например, player_01" required><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required><button id="submit" class="primary apple-button">Зарегистрироваться</button></form><div id="message" class="msg" role="status"></div><div class="hint">Логин: латинские буквы, цифры, _ и -.</div></main><script src="/config.js"></script>
 <script>
