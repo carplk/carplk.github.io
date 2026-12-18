@@ -2111,6 +2111,8 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 @media(max-width:760px){.site-version-indicator{min-height:26px;padding:0 7px;font-size:9px}}
 @media(max-width:380px){.site-version-indicator{padding:0 5px;font-size:8px}}
 
+/* v1.40.17 beta — Python heartbeat client support (server-side). */
+
 
 /* Gruvbox redesign — warm, flat surfaces; layout and component placement unchanged. */
 :root,
@@ -2316,3 +2318,196 @@ html[data-theme="light"] .message.assistant, html[data-theme="light"] .people-bu
 
 input:focus, textarea:focus, select:focus { border-color: var(--gb-accent-strong, #d79921) !important; outline-color: var(--gb-accent-strong, #d79921) !important; }
 ::selection { color: var(--gb-on-accent, #282828) !important; background: var(--gb-accent, #fabd2f) !important; }
+
+/* v1.40.20 beta — Gruvbox motion system.
+   Intent: tactile, restrained feedback; preserve every existing layout and control position. */
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-ease: cubic-bezier(.2,.7,.2,1);
+  --motion-emphasis: cubic-bezier(.16,1,.3,1);
+  --motion-press: cubic-bezier(.2,.75,.25,1);
+}
+@property --gb-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fabd2f;
+}
+@property --gb-accent-strong {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d79921;
+}
+@property --gb-accent-container {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #50401d;
+}
+
+/* All existing controls keep their geometry; only feedback states are animated. */
+button, a, input, textarea, select,
+.primary, .secondary, .tab, .task-item, .theme-swatch,
+.desktop-icon, .provider-card, .chat-row, .people-contact,
+.people-result, .wallpaper-card, .icon-tile, .site-version-indicator,
+.badge, .chip, .pill, .window, .window-controls button,
+.start-menu button, .message-action, .ai-chat-row,
+.notification-card, .settings-card, .settings-note {
+  transition-timing-function: var(--motion-ease);
+  transition-duration: var(--motion-base);
+}
+
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), a, [role="button"] { transform-origin: center; }
+button:disabled, .disabled { cursor: not-allowed; }
+
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover,
+  a:hover,
+  [role="button"]:not([aria-disabled="true"]):hover {
+    filter: brightness(1.035);
+  }
+  .primary:not(:disabled):hover,
+  button.primary:not(:disabled):hover,
+  .send:not(:disabled):hover,
+  .start-button:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 3px 0 var(--gb-accent-strong, #d79921), 0 7px 18px rgba(0,0,0,.18) !important;
+  }
+  .secondary:not(:disabled):hover,
+  .tab:not(:disabled):hover,
+  .theme-swatch:hover,
+  .task-item:hover,
+  .window-controls button:hover,
+  .start-menu button:hover {
+    transform: translateY(-1px);
+  }
+  .provider-card:hover, .chat-row:hover, .people-contact:hover,
+  .people-result:hover, .notification-card:hover, .settings-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong, #665c54);
+  }
+  .desktop-icon:hover .icon-tile {
+    transform: translateY(-2px) scale(1.035);
+  }
+  .icon-tile { transition: transform 220ms var(--motion-emphasis), background-color 180ms ease, color 180ms ease; }
+}
+
+button:not(:disabled):active,
+a:active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: translateY(1px) scale(.985);
+  filter: brightness(.98);
+  transition-duration: 80ms;
+}
+.primary:not(:disabled):active,
+button.primary:not(:disabled):active,
+.send:not(:disabled):active,
+.start-button:not(:disabled):active {
+  box-shadow: 0 1px 0 var(--gb-accent-strong, #d79921) !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gb-accent, #fabd2f) !important;
+  outline-offset: 3px;
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 1px solid var(--gb-accent-strong, #d79921) !important;
+  outline-offset: 1px;
+}
+input, textarea, select {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease !important;
+}
+input:focus, textarea:focus, select:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gb-accent, #fabd2f) 17%, transparent) !important;
+}
+.composer:focus-within, .people-composer:focus-within {
+  border-color: var(--gb-accent-strong, #d79921) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gb-accent, #fabd2f) 12%, transparent) !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+/* Consistent entrances for floating UI and new content. */
+.window { animation-timing-function: var(--motion-emphasis) !important; }
+.start-menu:not(.hidden) { animation: gb-menu-enter 220ms var(--motion-emphasis) both; transform-origin: bottom left; }
+.toast:not(.hidden) { animation: gb-toast-enter 260ms var(--motion-emphasis) both; }
+.dialog-layer:not(.hidden) { animation: gb-overlay-enter 180ms ease both; }
+.dialog-card { animation: gb-dialog-enter 280ms var(--motion-emphasis) both; }
+.message { animation: gb-message-enter 230ms var(--motion-emphasis) both; }
+.people-message { animation: gb-message-enter 220ms var(--motion-emphasis) both; }
+.notification-card { animation: gb-card-enter 260ms var(--motion-emphasis) both; }
+.pages-update-banner:not(.hidden) { animation: gb-toast-enter 260ms var(--motion-emphasis) both; }
+
+/* Small state transitions make selection and status changes feel deliberate. */
+.tab, .task-item, .theme-swatch, .segmented button,
+.chat-row, .ai-chat-row, .chatitem, .people-contact,
+.provider-actions button, .chat-row-actions button {
+  transition: color 170ms ease, background-color 190ms ease,
+    border-color 190ms ease, box-shadow 190ms ease, transform 170ms var(--motion-ease) !important;
+}
+.tab.active, .task-item.active, .theme-swatch.selected,
+.chat-row.active, .ai-chat-row.active, .chatitem.active {
+  transition: color 180ms ease, background-color 220ms ease,
+    border-color 180ms ease, box-shadow 220ms ease !important;
+}
+.badge, .chip, .pill, .site-version-indicator {
+  transition: color 180ms ease, background-color 180ms ease,
+    border-color 180ms ease, transform 180ms var(--motion-ease);
+}
+.badge:hover, .chip:hover, .pill:hover { transform: translateY(-1px); }
+
+/* Animate new status text without shifting the surrounding layout. */
+.error, .success, .form-error, .status-text, .quota,
+.people-chat-status, .toast {
+  animation: gb-status-enter 220ms ease both;
+}
+
+@keyframes gb-menu-enter {
+  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes gb-toast-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes gb-overlay-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gb-dialog-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes gb-message-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes gb-card-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes gb-status-enter {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+
+/* Avoid hover-lift on touch screens; keep clear pressed feedback instead. */
+@media (hover: none), (pointer: coarse) {
+  button, a, [role="button"] { transition-duration: 150ms; }
+  .provider-card:hover, .chat-row:hover, .people-contact:hover,
+  .people-result:hover, .notification-card:hover, .settings-card:hover { transform: none; }
+  button:not(:disabled):active, a:active, [role="button"]:not([aria-disabled="true"]):active {
+    transform: scale(.985);
+  }
+}
+@media (max-width: 650px) {
+  .dialog-card { animation-duration: 220ms; }
+  .toast:not(.hidden) { right: 12px; bottom: max(76px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
