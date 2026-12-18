@@ -2,8 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.24-beta-liquid-glass-shared-wallpaper-20261218-01';
-const SITE_VERSION_LABEL = 'v1.40.24 beta';
+const FRONTEND_BUILD_ID = '1.40.25-beta-liquid-glass-responsive-wallpaper-motion-20261218-01';
+const SITE_VERSION_LABEL = 'v1.40.25 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -858,7 +858,7 @@ function openWindow(type, data = {}) {
 
   $('[data-close]', win).addEventListener('click', () => {
     win._cleanup?.(); win.classList.add('is-closing');
-    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 190);
+    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 245);
   });
   $('[data-min]', win).addEventListener('click', () => minimizeWindow(win));
   win.addEventListener('pointerdown', () => focusWindow(win));
@@ -890,7 +890,7 @@ function minimizeWindow(win) {
     win.classList.remove('is-minimizing');
     win.classList.add('minimized');
     layoutWindows(); renderTaskItems();
-  }, 170);
+  }, 225);
 }
 
 function layoutWindows() {
@@ -1802,20 +1802,56 @@ function normalizedWallpaperViewport(value, fallback) {
     zoom: clamp(v.zoom, 100, 150, fallback.zoom)
   };
 }
+function getWallpaperDeviceProfile() {
+  // Prefer the real CSS viewport, not screen.width. Android WebView can report
+  // a desktop-like screen size while the actual page viewport is phone-sized.
+  const width = document.documentElement.clientWidth || window.innerWidth || 0;
+  const isTouch = window.matchMedia?.('(pointer: coarse)').matches || Number(navigator.maxTouchPoints || 0) > 0;
+  const shortScreenSide = Math.min(Number(window.screen?.width || width), Number(window.screen?.height || window.innerHeight || width));
+  // Also keep the phone crop in landscape orientation on narrow handsets.
+  return width <= 760 || (isTouch && shortScreenSide <= 600 && width <= 1100) ? 'mobile' : 'desktop';
+}
+function applyActiveWallpaperViewport(root = document.documentElement) {
+  const cfg = globalWallpaperSettings || DEFAULT_GLOBAL_WALLPAPER;
+  const device = getWallpaperDeviceProfile();
+  const fallback = DEFAULT_GLOBAL_WALLPAPER[device];
+  const viewport = normalizedWallpaperViewport(cfg[device], fallback);
+  const fit = viewport.fit === 'auto' ? 'cover' : viewport.fit;
+  root.dataset.wallpaperDevice = device;
+  root.style.setProperty('--wallpaper-active-fit', fit);
+  root.style.setProperty('--wallpaper-active-position', `${viewport.x}% ${viewport.y}%`);
+  root.style.setProperty('--wallpaper-active-zoom', String(viewport.zoom / 100));
+}
 function applyGlobalWallpaper(value = globalWallpaperSettings) {
   const root = document.documentElement;
   const cfg = value || DEFAULT_GLOBAL_WALLPAPER;
+  globalWallpaperSettings = cfg;
   const desktop = normalizedWallpaperViewport(cfg.desktop, DEFAULT_GLOBAL_WALLPAPER.desktop);
   const mobile = normalizedWallpaperViewport(cfg.mobile, DEFAULT_GLOBAL_WALLPAPER.mobile);
   root.style.setProperty('--site-wallpaper-image', `url("${DEFAULT_GLOBAL_WALLPAPER.image}")`);
-  root.style.setProperty('--wallpaper-desktop-fit', desktop.fit === 'auto' ? 'cover' : desktop.fit === 'fill' ? 'fill' : desktop.fit);
+  root.style.setProperty('--wallpaper-desktop-fit', desktop.fit === 'auto' ? 'cover' : desktop.fit);
   root.style.setProperty('--wallpaper-desktop-position', `${desktop.x}% ${desktop.y}%`);
   root.style.setProperty('--wallpaper-desktop-zoom', String(desktop.zoom / 100));
-  root.style.setProperty('--wallpaper-mobile-fit', mobile.fit === 'auto' ? 'cover' : mobile.fit === 'fill' ? 'fill' : mobile.fit);
+  root.style.setProperty('--wallpaper-mobile-fit', mobile.fit === 'auto' ? 'cover' : mobile.fit);
   root.style.setProperty('--wallpaper-mobile-position', `${mobile.x}% ${mobile.y}%`);
   root.style.setProperty('--wallpaper-mobile-zoom', String(mobile.zoom / 100));
   root.style.setProperty('--wallpaper-overlay', String(Math.max(0, Math.min(55, Number(cfg.overlay ?? 18))) / 100));
+  applyActiveWallpaperViewport(root);
   root.dataset.wallpaperReady = '1';
+}
+if (!window.__wallpaperViewportListenerInstalled) {
+  window.__wallpaperViewportListenerInstalled = true;
+  let wallpaperViewportRaf = 0;
+  const refreshWallpaperViewport = () => {
+    if (wallpaperViewportRaf) cancelAnimationFrame(wallpaperViewportRaf);
+    wallpaperViewportRaf = requestAnimationFrame(() => {
+      wallpaperViewportRaf = 0;
+      if (document.documentElement.dataset.wallpaperReady === '1') applyActiveWallpaperViewport();
+    });
+  };
+  window.addEventListener('resize', refreshWallpaperViewport, { passive: true });
+  window.addEventListener('orientationchange', refreshWallpaperViewport, { passive: true });
+  window.visualViewport?.addEventListener('resize', refreshWallpaperViewport, { passive: true });
 }
 async function loadGlobalWallpaper() {
   const data = await api('/api/site-appearance');
@@ -6170,7 +6206,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.24 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.25 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
@@ -6201,7 +6237,7 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function closeStartMenu(){const menu=$('#startMenu');if(!menu||menu.classList.contains('hidden')||menu.classList.contains('is-closing'))return;menu.classList.add('is-closing');setTimeout(()=>{menu.classList.add('hidden');menu.classList.remove('is-closing');},170);}
+function closeStartMenu(){const menu=$('#startMenu');if(!menu||menu.classList.contains('hidden')||menu.classList.contains('is-closing'))return;menu.classList.add('is-closing');setTimeout(()=>{menu.classList.add('hidden');menu.classList.remove('is-closing');},245);}
 $$('[data-open]').forEach(button => button.addEventListener('click', () => {
   openWindow(button.dataset.open);
   closeStartMenu();

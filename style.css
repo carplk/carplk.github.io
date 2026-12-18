@@ -2555,3 +2555,135 @@ a:hover, .link-button:hover { color: #d3ebff !important; }
 @media (prefers-reduced-motion: reduce) {
   .auth-screen.auth-screen-leaving,.auth-screen.auth-screen-returning,.desktop.workspace-fade-in { animation:none!important; }
 }
+
+
+/* v1.40.25 — reliable per-device wallpaper routing and stronger mobile Liquid Glass. */
+#siteWallpaperImage {
+  object-fit: var(--wallpaper-active-fit, var(--wallpaper-desktop-fit, cover)) !important;
+  object-position: var(--wallpaper-active-position, var(--wallpaper-desktop-position, 50% 45%)) !important;
+  transform: scale(var(--wallpaper-active-zoom, var(--wallpaper-desktop-zoom, 1))) !important;
+  transform-origin: 50% 50% !important;
+  background: #101827;
+}
+/* Do not let the media query silently override the selected profile: the JS
+   viewport selector also handles Android WebView, rotation and visualViewport. */
+@media (max-width: 760px) {
+  #siteWallpaperImage {
+    object-fit: var(--wallpaper-active-fit, var(--wallpaper-mobile-fit, cover)) !important;
+    object-position: var(--wallpaper-active-position, var(--wallpaper-mobile-position, 50% 50%)) !important;
+    transform: scale(var(--wallpaper-active-zoom, var(--wallpaper-mobile-zoom, 1))) !important;
+  }
+}
+
+/* Glass surfaces stay translucent enough for the actual wallpaper to refract through. */
+.glass-card,.glass-panel,.window,.window-header,.desktop-topline,.start-menu,.dialog-card,.toast,
+.context-menu,.modal,.provider-card,.chat-row,.settings-note,.settings-card,.settings-section,
+.appearance-section,.wallpaper-card,.wallpaper-device-card,.people-sidebar,.people-chat,.people-chat-head,
+.people-composer,.ai-sidebar,.ai-chat-row,.notification-card,.history-toolbar,.provider-heading,.chat-top,
+.mobile-chat-drawer,.sidebar,.top,.card,.composer {
+  -webkit-backdrop-filter: blur(38px) saturate(1.82) brightness(1.10) !important;
+  backdrop-filter: blur(38px) saturate(1.82) brightness(1.10) !important;
+}
+.glass-card,.glass-panel,.window,.desktop-topline,.start-menu,.dialog-card,.toast,.context-menu,.modal,
+.provider-card,.chat-row,.settings-card,.people-sidebar,.people-chat,.ai-sidebar,.ai-chat-row,
+.mobile-chat-drawer,.sidebar,.card,.composer {
+  background: linear-gradient(145deg,rgba(238,247,255,.20),rgba(35,55,82,.29) 52%,rgba(7,18,35,.31)) !important;
+  border-color: rgba(235,246,255,.25) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(7,17,31,.22),
+              0 18px 55px rgba(1,8,20,.23) !important;
+}
+
+/* Task dock enters after the workspace appears. */
+.desktop:not(.hidden) .desktop-topline {
+  animation: liquid-dock-reveal 680ms cubic-bezier(.16,.82,.22,1) both;
+  transform-origin: 50% 100%;
+}
+@keyframes liquid-dock-reveal {
+  0% { opacity:0; transform:translateY(24px) scale(.965); filter:blur(14px); }
+  65% { opacity:1; transform:translateY(-2px) scale(1.008); filter:blur(1px); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+}
+.desktop-topline .task-item { animation: liquid-task-item-in 420ms cubic-bezier(.16,.82,.22,1) both; }
+.desktop-topline .task-item:nth-child(2) { animation-delay:35ms; }
+.desktop-topline .task-item:nth-child(3) { animation-delay:70ms; }
+.desktop-topline .task-item:nth-child(4) { animation-delay:105ms; }
+@keyframes liquid-task-item-in { from { opacity:0; transform:translateY(8px) scale(.94); } to { opacity:1; transform:translateY(0) scale(1); } }
+
+/* App windows open with a soft expansion rather than a plain fade. */
+#windows .window.is-entering {
+  transform-origin: 50% 50%;
+  animation: liquid-window-expand 560ms cubic-bezier(.16,.86,.22,1.12) both !important;
+}
+@keyframes liquid-window-expand {
+  0% { opacity:0; transform:translateY(17px) scale(.925); filter:blur(12px); }
+  58% { opacity:1; transform:translateY(-2px) scale(1.008); filter:blur(1px); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+}
+#windows .window.is-closing { animation: liquid-window-close 230ms cubic-bezier(.4,0,1,1) both !important; pointer-events:none; }
+#windows .window.is-minimizing { animation: liquid-window-minimize 215ms cubic-bezier(.35,0,.7,.4) both !important; pointer-events:none; }
+@keyframes liquid-window-close { to { opacity:0; transform:translateY(12px) scale(.975); filter:blur(7px); } }
+@keyframes liquid-window-minimize { to { opacity:0; transform:translateY(28px) scale(.90); filter:blur(9px); } }
+
+/* App menu has a distinct glass open/close motion. */
+.start-menu:not(.hidden):not(.is-closing) {
+  transform-origin: 18% 100%;
+  animation: liquid-menu-open 360ms cubic-bezier(.16,.86,.22,1.12) both !important;
+}
+.start-menu.is-closing {
+  animation: liquid-menu-close 235ms cubic-bezier(.4,0,.8,.3) both !important;
+  pointer-events:none;
+}
+@keyframes liquid-menu-open {
+  0% { opacity:0; transform:translateY(15px) scale(.92); filter:blur(12px); }
+  70% { opacity:1; transform:translateY(-2px) scale(1.012); filter:blur(1px); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+}
+@keyframes liquid-menu-close {
+  to { opacity:0; transform:translateY(12px) scale(.94); filter:blur(9px); }
+}
+
+/* A little more breathing room and larger touch targets on phones. */
+@media (max-width: 760px) {
+  .glass-card,.glass-panel,.window,.window-header,.desktop-topline,.start-menu,.dialog-card,.toast,
+  .context-menu,.modal,.provider-card,.chat-row,.settings-note,.settings-card,.settings-section,
+  .appearance-section,.wallpaper-card,.wallpaper-device-card,.people-sidebar,.people-chat,.people-chat-head,
+  .people-composer,.ai-sidebar,.ai-chat-row,.notification-card,.history-toolbar,.provider-heading,.chat-top,
+  .mobile-chat-drawer,.sidebar,.top,.card,.composer {
+    -webkit-backdrop-filter: blur(44px) saturate(1.9) brightness(1.12) !important;
+    backdrop-filter: blur(44px) saturate(1.9) brightness(1.12) !important;
+  }
+  .glass-card,.glass-panel,.window,.desktop-topline,.start-menu,.dialog-card,.toast,.context-menu,.modal,
+  .provider-card,.chat-row,.settings-card,.people-sidebar,.people-chat,.ai-sidebar,.ai-chat-row,
+  .mobile-chat-drawer,.sidebar,.card,.composer {
+    background: linear-gradient(145deg,rgba(239,248,255,.23),rgba(34,54,81,.31) 52%,rgba(7,17,33,.33)) !important;
+    border-color: rgba(239,248,255,.27) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.36), inset 0 -1px 0 rgba(7,17,31,.22),
+                0 16px 48px rgba(1,8,20,.24) !important;
+  }
+  .desktop-topline { gap:9px !important; padding-inline:11px !important; }
+  .desktop-topline .task-items { gap:8px !important; }
+  .desktop-topline .task-item { min-width:48px !important; height:46px !important; padding-inline:12px !important; border-radius:17px !important; }
+  .desktop-topline .start-button { min-width:48px !important; width:48px !important; height:48px !important; border-radius:17px !important; }
+  .desktop-topline .user-avatar { width:42px !important; height:42px !important; }
+  .start-menu { padding:15px !important; border-radius:27px !important; }
+  .start-menu button { min-height:51px !important; margin:3px 0 !important; padding:13px 16px !important; gap:14px !important; border-radius:17px !important; font-size:13px !important; }
+  .start-menu button > span { width:24px !important; font-size:18px !important; }
+  #windows .window-header { flex-basis:62px !important; min-height:62px !important; padding-inline:16px !important; gap:14px !important; }
+  #windows .window-body { padding:15px !important; }
+  .window-controls { gap:9px !important; }
+  .window-controls button { width:40px !important; height:40px !important; border-radius:14px !important; font-size:18px !important; }
+  .primary,.secondary,.composer button,.people-composer button,.dialog-actions button { min-height:45px; }
+  .composer,.people-composer,.room-composer { gap:10px !important; }
+  .appearance-section,.settings-card,.provider-card,.notifications-card { margin-bottom:12px; }
+  .dialog-actions { gap:11px !important; }
+}
+@media (max-width: 420px) {
+  #windows .window-header { padding-inline:13px !important; }
+  .window-controls { gap:7px !important; }
+  .window-controls button { width:38px !important; height:38px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop:not(.hidden) .desktop-topline,.desktop-topline .task-item,
+  #windows .window.is-entering,#windows .window.is-closing,#windows .window.is-minimizing,
+  .start-menu:not(.hidden):not(.is-closing),.start-menu.is-closing { animation:none !important; }
+}
