@@ -33,6 +33,20 @@ button.primary:hover,.primary:hover { background:#fe8019 !important; color:#1d20
 .register { color:#83a598 !important; }
 ::selection { background:#fabd2f; color:#282828; }
 
+
+/* Gruvbox finish: remove residual neon/glass styling from Gemchat surfaces. */
+:root { color-scheme: dark; --gb-bg:#282828; --gb-panel:#32302f; --gb-panel-2:#3c3836; --gb-line:#504945; --gb-text:#ebdbb2; --gb-muted:#bdae93; --gb-yellow:#fabd2f; }
+html, body, .main, .messages { background:#282828 !important; color:#ebdbb2 !important; }
+.auth-card, .sidebar, .top, .composer, .sidehead { background:#32302f !important; border-color:#504945 !important; box-shadow:none !important; backdrop-filter:none !important; }
+.top { border-bottom:1px solid #504945 !important; }
+.auth-card { border-radius:8px !important; }
+.logo span, .welcome h1 { color:#fabd2f !important; }
+.bubble.assistant { background:#3c3836 !important; color:#ebdbb2 !important; border:1px solid #504945 !important; }
+.bubble.user { background:#50401d !important; color:#ebdbb2 !important; border:1px solid #d79921 !important; }
+.chatitem.active, .chatitem:hover { background:#50401d !important; color:#fabd2f !important; border-color:#d79921 !important; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid #d79921 !important; outline-offset:2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration:0.01ms !important; animation-duration:0.01ms !important; } }
+
 </style></head><body>
 <section id="auth" class="auth"><div class="auth-card"><div class="logo">gemchat <span>ai</span></div><p class="sub">Войди в аккаунт carplk, чтобы открыть свои ИИ-чаты.</p><form id="login"><label>Логин</label><input name="username" autocomplete="username" required minlength="3" maxlength="24"><label>Пароль</label><input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="72"><button class="primary" id="loginBtn">Войти</button></form><div id="authError" class="error"></div><a class="register" href="https://carplk.github.io/register">Нет аккаунта? Зарегистрироваться</a></div></section>
 <div id="app" class="app hidden"><aside id="sidebar" class="sidebar"><div class="sidehead"><div class="logo">gemchat <span>ai</span></div><button id="newChat" class="new">＋ Новый чат</button></div><div id="history" class="history"></div><button id="logout" class="logout">Выйти из аккаунта</button></aside><div id="overlay" class="overlay"></div><main class="main"><header class="top"><button id="menu" class="mobilemenu">☰</button><div class="logo">gemchat <span>ai</span></div><select id="model" class="model"><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="gemini-flash-lite-latest">Gemini Flash Lite</option></select><div id="quota" class="quota">Загрузка лимитов…</div></header><section id="messages" class="messages"><div class="welcome"><h1>Чем займёмся?</h1><div>Выбери модель и напиши сообщение.</div></div></section><div class="composer-wrap"><form id="composer" class="composer"><textarea id="prompt" rows="1" placeholder="Напиши сообщение…" maxlength="8000"></textarea><button id="send" class="send" aria-label="Отправить">↑</button></form><div class="foot">Gemchat AI · отдельная история чатов</div></div></main></div>

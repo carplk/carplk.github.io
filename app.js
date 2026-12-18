@@ -2,8 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.16-beta-ai-chat-drawer-20261215-01';
-const SITE_VERSION_LABEL = 'v1.40.16 beta';
+const FRONTEND_BUILD_ID = '1.40.19-beta-gruvbox-themes-20261218-02';
+const SITE_VERSION_LABEL = 'v1.40.19 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -172,7 +172,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { store: ['▦','Магазин приложений'], clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✺','Темы и обои'], about: ['ⓘ','О программе'] };
+const appMeta = { store: ['▦','Магазин приложений'], clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✳','Цветовая тема'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -793,7 +793,7 @@ function openWindow(type, data = {}) {
 
   const titles = {
     store: 'Магазин приложений', siteApp: data.name || 'Приложение сайта', chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
-    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Темы и обои', about: 'О программе'
+    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Цветовая тема', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -1733,121 +1733,80 @@ async function renderHistory(win) {
 }
 
 const appearancePresets = {
-  lavender:{label:'Lavender',accent:'#b7a6ff',accent2:'#8b9dff',bg:'#171626',glow:'rgba(153,125,255,.34)'},
-  ocean:{label:'Ocean',accent:'#83cfff',accent2:'#66b8c8',bg:'#101d29',glow:'rgba(67,170,220,.34)'},
-  mint:{label:'Mint',accent:'#8be2c1',accent2:'#65c8a8',bg:'#10221f',glow:'rgba(76,194,154,.30)'},
-  rose:{label:'Rose',accent:'#ffabc5',accent2:'#d994c8',bg:'#251722',glow:'rgba(225,112,163,.30)'},
-  amber:{label:'Amber',accent:'#ffd18a',accent2:'#e7a96a',bg:'#241d16',glow:'rgba(225,164,87,.30)'},
-  graphite:{label:'Graphite',accent:'#b8c2d2',accent2:'#8494ad',bg:'#171b22',glow:'rgba(135,155,180,.25)'},
-  crimson:{label:'Crimson',accent:'#ff8f9b',accent2:'#d96b83',bg:'#261519',glow:'rgba(220,80,100,.30)'},
-  forest:{label:'Forest',accent:'#a7d68b',accent2:'#65ad83',bg:'#142018',glow:'rgba(90,170,110,.28)'},
-  sky:{label:'Sky',accent:'#a4d8ff',accent2:'#7ab6ed',bg:'#142033',glow:'rgba(90,160,230,.30)'},
-  sunset:{label:'Sunset',accent:'#ffbd91',accent2:'#e77da4',bg:'#281a20',glow:'rgba(230,125,130,.30)'},
-  violet:{label:'Violet',accent:'#d2a5ff',accent2:'#9a83ed',bg:'#1e172b',glow:'rgba(160,100,230,.32)'},
-  sand:{label:'Sand',accent:'#e5c99b',accent2:'#c49d72',bg:'#28231c',glow:'rgba(190,150,95,.25)'}
+  yellow: { label: 'Жёлтый', accent: '#fabd2f', strong: '#d79921', hover: '#fe8019', container: '#50401d', on: '#282828' },
+  orange: { label: 'Оранжевый', accent: '#fe8019', strong: '#d65d0e', hover: '#fabd2f', container: '#4b2f1b', on: '#282828' },
+  red:    { label: 'Красный', accent: '#fb4934', strong: '#cc241d', hover: '#fe8019', container: '#4c2523', on: '#282828' },
+  green:  { label: 'Зелёный', accent: '#b8bb26', strong: '#98971a', hover: '#8ec07c', container: '#3d4020', on: '#282828' },
+  aqua:   { label: 'Мятный', accent: '#8ec07c', strong: '#689d6a', hover: '#b8bb26', container: '#30402e', on: '#282828' },
+  blue:   { label: 'Сине-серый', accent: '#83a598', strong: '#458588', hover: '#8ec07c', container: '#2f4140', on: '#282828' },
+  purple: { label: 'Лиловый', accent: '#d3869b', strong: '#b16286', hover: '#ebdbb2', container: '#432d3b', on: '#282828' }
 };
 function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
 }
-function hexToHsl(hex) {
-  const raw = String(hex || '').replace('#','');
-  if (!/^[0-9a-f]{6}$/i.test(raw)) return [265, 55, 70];
-  const r=parseInt(raw.slice(0,2),16)/255,g=parseInt(raw.slice(2,4),16)/255,b=parseInt(raw.slice(4,6),16)/255;
-  const max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
-  let h=0,s=0,l=(max+min)/2;
-  if(delta){s=delta/(1-Math.abs(2*l-1));if(max===r)h=60*(((g-b)/delta)%6);else if(max===g)h=60*((b-r)/delta+2);else h=60*((r-g)/delta+4);}
-  return [(h+360)%360,s*100,l*100];
-}
-function hslToHex(h,s,l) {
-  h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;
-  const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
-  let rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
-  return '#'+rgb.map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('');
-}
-function buildMaterialYouScheme(seed, mode) {
-  const [h, rawS] = hexToHsl(seed), sat=Math.max(42,Math.min(78,rawS));
-  const dark=mode!=='light';
-  const tone=(hue,s,l)=>hslToHex(hue,s,l);
-  return dark ? {
-    '--md-primary':tone(h,sat,78),'--md-on-primary':tone(h,35,20),'--md-primary-container':tone(h,Math.min(46,sat),28),'--md-on-primary-container':tone(h,72,93),
-    '--md-secondary':tone(h+24,24,80),'--md-on-secondary':tone(h+24,25,20),'--md-secondary-container':tone(h+24,24,29),'--md-on-secondary-container':tone(h+24,40,91),
-    '--md-tertiary':tone(h+118,38,78),'--md-on-tertiary':tone(h+118,38,20),'--md-tertiary-container':tone(h+118,28,29),'--md-on-tertiary-container':tone(h+118,45,92),
-    '--md-bg':tone(h,15,8),'--md-surface':tone(h,14,10),'--md-surface-1':tone(h,13,12),'--md-surface-2':tone(h,12,14),'--md-surface-3':tone(h,11,17),'--md-surface-4':tone(h,10,20),
-    '--md-outline':tone(h,8,58),'--md-outline-variant':tone(h,10,31),'--md-on-surface':tone(h,8,92),'--md-on-surface-variant':tone(h,9,74),'--md-error':'#ffb4ab','--md-on-error':'#690005','--md-error-container':'#93000a','--md-on-error-container':'#ffdad6'
-  } : {
-    '--md-primary':tone(h,sat,40),'--md-on-primary':'#ffffff','--md-primary-container':tone(h,Math.min(70,sat+4),91),'--md-on-primary-container':tone(h,42,18),
-    '--md-secondary':tone(h+24,28,36),'--md-on-secondary':'#ffffff','--md-secondary-container':tone(h+24,34,91),'--md-on-secondary-container':tone(h+24,34,18),
-    '--md-tertiary':tone(h+118,38,34),'--md-on-tertiary':'#ffffff','--md-tertiary-container':tone(h+118,38,90),'--md-on-tertiary-container':tone(h+118,38,17),
-    '--md-bg':tone(h,20,98),'--md-surface':tone(h,18,99),'--md-surface-1':tone(h,22,97),'--md-surface-2':tone(h,20,95),'--md-surface-3':tone(h,18,92),'--md-surface-4':tone(h,16,89),
-    '--md-outline':tone(h,7,39),'--md-outline-variant':tone(h,12,80),'--md-on-surface':tone(h,10,11),'--md-on-surface-variant':tone(h,8,30),'--md-error':'#ba1a1a','--md-on-error':'#ffffff','--md-error-container':'#ffdad6','--md-on-error-container':'#410002'
-  };
-}
 function applyAppearance(settings = getAppearance()) {
-  const root=document.documentElement;
-  root.style.setProperty('--ui-scale', String((Number(settings.uiScale)||100)/100));
-  root.style.setProperty('--message-scale', String((Number(settings.messageScale)||100)/100));
-  root.dataset.uiScale=String(Number(settings.uiScale)||100); root.dataset.messageScale=String(Number(settings.messageScale)||100);
-  const preset = appearancePresets[settings.preset] || appearancePresets.lavender;
-  const mode=settings.mode||'dark';
-  const seed=/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:preset.accent;
-  root.dataset.theme = mode;
-  root.dataset.design = 'material-you';
-  root.style.setProperty('--accent', preset.accent);
-  root.style.setProperty('--accent-2', preset.accent2);
-  root.style.setProperty('--wallpaper-glow', preset.glow);
-  root.style.setProperty('--desktop-base', preset.bg);
-  for(const [name,value] of Object.entries(buildMaterialYouScheme(seed,mode)))root.style.setProperty(name,value);
-  root.style.setProperty('--accent',buildMaterialYouScheme(seed,mode)['--md-primary']);
-  const [wallHue, wallSat] = hexToHsl(seed);
-  const wallpaperTone = (offset, saturation, lightness) => hslToHex(wallHue + offset, Math.max(18, Math.min(76, wallSat * saturation)), lightness);
-  root.style.setProperty('--wallpaper-a', wallpaperTone(0, .92, mode === 'light' ? 68 : 66));
-  root.style.setProperty('--wallpaper-b', wallpaperTone(42, .78, mode === 'light' ? 78 : 43));
-  root.style.setProperty('--wallpaper-c', wallpaperTone(168, .72, mode === 'light' ? 72 : 42));
-  root.style.setProperty('--wallpaper-d', wallpaperTone(286, .86, mode === 'light' ? 82 : 34));
-  root.style.setProperty('--wallpaper-base', mode === 'light' ? wallpaperTone(18, .22, 96) : wallpaperTone(18, .25, 10));
-  const desktop = $('#desktop');
-  if (desktop) {
-    if (settings.customWallpaper) desktop.style.setProperty('--custom-wallpaper', `url("${settings.customWallpaper}")`);
-    else desktop.style.removeProperty('--custom-wallpaper');
-    desktop.dataset.wallpaper = settings.wallpaper || 'aurora';
-  }
+  const root = document.documentElement;
+  const preset = appearancePresets[settings.preset] || appearancePresets.yellow;
+  const uiScale = Math.min(120, Math.max(85, Number(settings.uiScale) || 100));
+  const messageScale = Math.min(130, Math.max(85, Number(settings.messageScale) || 100));
+  root.style.setProperty('--ui-scale', String(uiScale / 100));
+  root.style.setProperty('--message-scale', String(messageScale / 100));
+  root.dataset.uiScale = String(uiScale);
+  root.dataset.messageScale = String(messageScale);
+  root.dataset.theme = 'dark';
+  root.dataset.design = 'gruvbox';
+  root.dataset.accent = Object.keys(appearancePresets).find(key => appearancePresets[key] === preset) || 'yellow';
+  root.style.setProperty('--gb-accent', preset.accent);
+  root.style.setProperty('--gb-accent-strong', preset.strong);
+  root.style.setProperty('--gb-accent-hover', preset.hover);
+  root.style.setProperty('--gb-accent-container', preset.container);
+  root.style.setProperty('--gb-on-accent', preset.on);
 }
 applyAppearance();
 
 function renderAppearance(win) {
   const body = $('.window-body', win);
   const settings = getAppearance();
-  const preset = settings.preset || 'lavender';
+  const selected = appearancePresets[settings.preset] ? settings.preset : 'yellow';
+  const uiScale = Math.min(120, Math.max(85, Number(settings.uiScale) || 100));
+  const messageScale = Math.min(130, Math.max(85, Number(settings.messageScale) || 100));
   body.innerHTML = `
-    <div class="appearance-page">
-      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой цвета интерфейса и фон рабочего стола.</p></div><span class="appearance-preview-mark">✺</span></div>
-      <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p])=>`<button type="button" class="theme-swatch ${id===preset?'selected':''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.bg}"><span></span><b>${p.label}</b></button>`).join('')}</div></section>
-      <section class="appearance-section material-you-source"><h3>Цвет Material You</h3><label class="material-you-color-row">Основной цвет <input class="theme-seed-control" type="color" value="${/^#[0-9a-f]{6}$/i.test(settings.seed||'')?settings.seed:((appearancePresets[preset]||appearancePresets.lavender).accent)}"></label><p class="appearance-hint">Цветовые роли интерфейса строятся из одного исходного оттенка отдельно для светлой и тёмной темы.</p></section><section class="appearance-section"><h3>Режим</h3><div class="segmented"><button type="button" data-mode="dark" class="${(settings.mode||'dark')==='dark'?'selected':''}">Тёмный</button><button type="button" data-mode="light" class="${settings.mode==='light'?'selected':''}">Светлый</button></div></section>
-      <section class="appearance-section wallpaper-section"><div class="wallpaper-section-heading"><div><h3>Обои рабочего стола</h3><p class="appearance-hint">Все обои автоматически подстраиваются под выбранный цвет Material You.</p></div><span class="wallpaper-live-dot" aria-hidden="true"></span></div><div class="wallpaper-options">
-        <button type="button" data-wallpaper="aurora" class="wallpaper-card wallpaper-aurora ${(settings.wallpaper||'aurora')==='aurora'?'selected':''}"><span>Сияние</span><small>Мягкие переливы</small></button>
-        <button type="button" data-wallpaper="bloom" class="wallpaper-card wallpaper-bloom ${settings.wallpaper==='bloom'?'selected':''}"><span>Цветение</span><small>Размытые цветовые формы</small></button>
-        <button type="button" data-wallpaper="prism" class="wallpaper-card wallpaper-prism ${settings.wallpaper==='prism'?'selected':''}"><span>Призма</span><small>Световые грани</small></button>
-        <button type="button" data-wallpaper="fluid" class="wallpaper-card wallpaper-fluid ${settings.wallpaper==='fluid'?'selected':''}"><span>Жидкость</span><small>Плавные волны</small></button>
-        <button type="button" data-wallpaper="horizon" class="wallpaper-card wallpaper-horizon ${settings.wallpaper==='horizon'?'selected':''}"><span>Горизонт</span><small>Спокойный градиент</small></button>
-        <button type="button" data-wallpaper="contour" class="wallpaper-card wallpaper-contour ${settings.wallpaper==='contour'?'selected':''}"><span>Контуры</span><small>Тонкие линии</small></button>
-        <button type="button" data-wallpaper="orbit" class="wallpaper-card wallpaper-orbit ${settings.wallpaper==='orbit'?'selected':''}"><span>Орбита</span><small>Абстрактные сферы</small></button>
-        <button type="button" data-wallpaper="paper" class="wallpaper-card wallpaper-paper ${settings.wallpaper==='paper'?'selected':''}"><span>Тональная бумага</span><small>Минималистичная текстура</small></button>
-      </div>
-      <label class="wallpaper-upload">Загрузить свои обои <input class="custom-wallpaper-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <button class="secondary reset-wallpaper" type="button">Сбросить свои обои</button><p class="appearance-hint">Свои обои сохраняются только в этом браузере (до 2 МБ).</p></section>
-      <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${Number(settings.uiScale)||100}"><output class="ui-scale-value">${Number(settings.uiScale)||100}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${Number(settings.messageScale)||100}"><output class="message-scale-value">${Number(settings.messageScale)||100}%</output></label><p class="appearance-hint">Масштаб сохраняется в этом браузере и применяется ко всем окнам.</p></section>
+    <div class="appearance-page gruvbox-appearance">
+      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Выбери акцентный цвет Gruvbox. Основные фоны и контраст остаются в классической палитре.</p></div><span class="appearance-preview-mark">✳</span></div>
+      <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет применяется к кнопкам, выделению, активным пунктам меню и сообщениям. Фон остаётся однотонным.</p></section>
+      <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${uiScale}"><output class="ui-scale-value">${uiScale}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${messageScale}"><output class="message-scale-value">${messageScale}%</output></label><p class="appearance-hint">Масштаб сохраняется в аккаунте и применяется ко всем окнам.</p></section>
     </div>`;
-  const save = patch => { const next={...getAppearance(),...patch}; localStorage.setItem('ai2000.appearance',JSON.stringify(next)); applyAppearance(next); api('/api/profile',{method:'PUT',body:JSON.stringify({appearance:next})}).catch(e=>showToast('Не удалось сохранить тему в аккаунте: '+e.message,'warning')); };
-  $$('[data-preset]',body).forEach(btn=>btn.addEventListener('click',()=>{ const seed=appearancePresets[btn.dataset.preset].accent; const colorControl=$('.theme-seed-control',body); if(colorControl)colorControl.value=seed; save({preset:btn.dataset.preset,seed}); $$('[data-preset]',body).forEach(x=>x.classList.toggle('selected',x===btn)); }));
-  $$('[data-mode]',body).forEach(btn=>btn.addEventListener('click',()=>{save({mode:btn.dataset.mode});$$('[data-mode]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
-  $('.theme-seed-control',body)?.addEventListener('input',event=>{const next={...getAppearance(),seed:event.target.value};localStorage.setItem('ai2000.appearance',JSON.stringify(next));applyAppearance(next);});
-  $('.theme-seed-control',body)?.addEventListener('change',event=>save({seed:event.target.value}));
-  $$('[data-wallpaper]',body).forEach(btn=>btn.addEventListener('click',()=>{save({wallpaper:btn.dataset.wallpaper,customWallpaper:null});$$('[data-wallpaper]',body).forEach(x=>x.classList.toggle('selected',x===btn));}));
-  const applyScales=()=>{const ui=Number($('.ui-scale-control',body)?.value||100),msg=Number($('.message-scale-control',body)?.value||100);document.documentElement.style.setProperty('--ui-scale',String(ui/100));document.documentElement.style.setProperty('--message-scale',String(msg/100));document.documentElement.dataset.uiScale=String(ui);document.documentElement.dataset.messageScale=String(msg);$('.ui-scale-value',body).textContent=ui+'%';$('.message-scale-value',body).textContent=msg+'%';};
-  const persistScales=()=>save({uiScale:Number($('.ui-scale-control',body).value),messageScale:Number($('.message-scale-control',body).value)});
-  $('.ui-scale-control',body)?.addEventListener('input',applyScales);$('.message-scale-control',body)?.addEventListener('input',applyScales);$('.ui-scale-control',body)?.addEventListener('change',persistScales);$('.message-scale-control',body)?.addEventListener('change',persistScales);
-  $('.custom-wallpaper-input',body).addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){showToast('Файл обоев должен быть меньше 2 МБ.','warning');return;}const reader=new FileReader();reader.onload=()=>{save({customWallpaper:reader.result});showToast('Свои обои применены.','success');};reader.readAsDataURL(file);});
-  $('.reset-wallpaper',body).addEventListener('click',()=>{save({customWallpaper:null,wallpaper:'aurora'});showToast('Обои сброшены.');});
+  const save = patch => {
+    const next = { ...getAppearance(), ...patch };
+    delete next.seed; delete next.mode; delete next.wallpaper; delete next.customWallpaper;
+    localStorage.setItem('ai2000.appearance', JSON.stringify(next));
+    applyAppearance(next);
+    api('/api/profile', { method: 'PUT', body: JSON.stringify({ appearance: next }) })
+      .catch(e => showToast('Не удалось сохранить тему в аккаунте: ' + e.message, 'warning'));
+  };
+  $$('[data-preset]', body).forEach(btn => btn.addEventListener('click', () => {
+    save({ preset: btn.dataset.preset });
+    $$('[data-preset]', body).forEach(item => {
+      const active = item === btn;
+      item.classList.toggle('selected', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+  }));
+  const applyScales = () => {
+    const ui = Number($('.ui-scale-control', body)?.value || 100);
+    const msg = Number($('.message-scale-control', body)?.value || 100);
+    document.documentElement.style.setProperty('--ui-scale', String(ui / 100));
+    document.documentElement.style.setProperty('--message-scale', String(msg / 100));
+    document.documentElement.dataset.uiScale = String(ui);
+    document.documentElement.dataset.messageScale = String(msg);
+    $('.ui-scale-value', body).textContent = ui + '%';
+    $('.message-scale-value', body).textContent = msg + '%';
+  };
+  const persistScales = () => save({ uiScale: Number($('.ui-scale-control', body).value), messageScale: Number($('.message-scale-control', body).value) });
+  $('.ui-scale-control', body)?.addEventListener('input', applyScales);
+  $('.message-scale-control', body)?.addEventListener('input', applyScales);
+  $('.ui-scale-control', body)?.addEventListener('change', persistScales);
+  $('.message-scale-control', body)?.addEventListener('change', persistScales);
 }
 
 function renderClicker(win) {
@@ -6062,7 +6021,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.16 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.19 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

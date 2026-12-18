@@ -2126,8 +2126,8 @@ html[data-theme] {
   --text: #ebdbb2 !important;
   --muted: #bdae93 !important;
   --muted-2: #a89984 !important;
-  --accent: #fabd2f !important;
-  --accent-2: #fe8019 !important;
+  --accent: var(--gb-accent, #fabd2f) !important;
+  --accent-2: var(--gb-accent-strong, #d79921) !important;
   --cyan: #83a598 !important;
   --green: #b8bb26 !important;
   --amber: #fabd2f !important;
@@ -2137,10 +2137,10 @@ html[data-theme] {
   --radius-lg: 9px !important;
   --radius-md: 7px !important;
   --radius-sm: 5px !important;
-  --md-primary: #fabd2f !important;
+  --md-primary: var(--gb-accent, #fabd2f) !important;
   --md-on-primary: #282828 !important;
-  --md-primary-container: #50401d !important;
-  --md-on-primary-container: #fabd2f !important;
+  --md-primary-container: var(--gb-accent-container, #50401d) !important;
+  --md-on-primary-container: var(--gb-accent, #fabd2f) !important;
   --md-secondary: #83a598 !important;
   --md-tertiary: #d3869b !important;
   --md-bg: #282828 !important;
@@ -2259,3 +2259,60 @@ html[data-theme="light"] .chat-row, html[data-theme="light"] .provider-card {
 }
 html[data-theme="light"] .message.user, html[data-theme="light"] .people-message.mine .people-bubble { color: #ebdbb2 !important; background: #50401d !important; }
 html[data-theme="light"] .message.assistant, html[data-theme="light"] .people-bubble { color: #ebdbb2 !important; background: #3c3836 !important; }
+
+
+/* Gruvbox accent variants — settings change the accent without leaving the Gruvbox base palette. */
+:root {
+  --gb-accent: #fabd2f;
+  --gb-accent-strong: #d79921;
+  --gb-accent-hover: #fe8019;
+  --gb-accent-container: #50401d;
+  --gb-on-accent: #282828;
+  --accent: var(--gb-accent, #fabd2f) !important;
+  --accent-2: var(--gb-accent-strong, #d79921) !important;
+  --md-primary: var(--gb-accent, #fabd2f) !important;
+  --md-primary-container: var(--gb-accent-container, #50401d) !important;
+  --md-on-primary-container: var(--gb-accent, #fabd2f) !important;
+}
+.primary, button.primary, .send, .start-button, .wide.primary {
+  color: var(--gb-on-accent, #282828) !important;
+  background: var(--gb-accent, #fabd2f) !important;
+  border-color: var(--gb-accent-strong, #d79921) !important;
+}
+.primary:hover, button.primary:hover, .send:hover, .start-button:hover {
+  color: #282828 !important;
+  background: var(--gb-accent-hover, #fe8019) !important;
+  border-color: var(--gb-accent-hover, #fe8019) !important;
+}
+.tab.active, .segmented button.selected, .theme-swatch.selected,
+.task-item.active, .chat-row.active, .ai-chat-row.active, .chatitem.active {
+  color: var(--gb-accent, #fabd2f) !important;
+  background: var(--gb-accent-container, #50401d) !important;
+  border-color: var(--gb-accent-strong, #d79921) !important;
+  box-shadow: inset 2px 0 var(--gb-accent, #fabd2f) !important;
+}
+.desktop-brand b, .logo span, .brand-mark, .message .who, .inline-label,
+.welcome h1, .people-poll-head, .people-streak-label, .room-card-handle {
+  color: var(--gb-accent, #fabd2f) !important;
+}
+.brand-mark, .app-symbol {
+  background: var(--gb-accent, #fabd2f) !important;
+  border-color: var(--gb-accent-strong, #d79921) !important;
+  color: var(--gb-on-accent, #282828) !important;
+}
+.message.user, .people-message.mine .people-bubble {
+  color: #ebdbb2 !important;
+  background: var(--gb-accent-container, #50401d) !important;
+  border-color: var(--gb-accent-strong, #d79921) !important;
+}
+.scale-setting input { accent-color: var(--gb-accent, #fabd2f) !important; }
+.gruvbox-appearance .theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.gruvbox-appearance .theme-swatch { width: 100%; justify-content: flex-start; border-radius: 6px !important; background: #3c3836 !important; border-color: #504945 !important; }
+.gruvbox-appearance .theme-swatch span { background: var(--swatch) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--swatch) 20%, transparent) !important; }
+.gruvbox-appearance .theme-swatch.selected { color: var(--gb-accent) !important; background: var(--gb-accent-container) !important; border-color: var(--gb-accent-strong) !important; box-shadow: inset 3px 0 var(--gb-accent) !important; }
+.gruvbox-appearance .appearance-section { background: #32302f !important; border: 1px solid #504945 !important; border-radius: 8px !important; }
+.gruvbox-appearance .appearance-hint { color: #a89984 !important; }
+@media (max-width: 520px) { .gruvbox-appearance .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+input:focus, textarea:focus, select:focus { border-color: var(--gb-accent-strong, #d79921) !important; outline-color: var(--gb-accent-strong, #d79921) !important; }
+::selection { color: var(--gb-on-accent, #282828) !important; background: var(--gb-accent, #fabd2f) !important; }
