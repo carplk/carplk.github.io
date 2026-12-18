@@ -2,8 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.21-beta-liquid-glass-20261218-01';
-const SITE_VERSION_LABEL = 'v1.40.21 beta';
+const FRONTEND_BUILD_ID = '1.40.24-beta-liquid-glass-shared-wallpaper-20261218-01';
+const SITE_VERSION_LABEL = 'v1.40.24 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -172,7 +172,7 @@ let zTop = 20;
 let toastTimer;
 let windowOffset = 0;
 const MAX_DESKTOP_WINDOWS = 5;
-const appMeta = { store: ['▦','Магазин приложений'], clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✳','Цветовая тема'], about: ['ⓘ','О программе'] };
+const appMeta = { store: ['▦','Магазин приложений'], clicker: ['◉','Кликер монеток'], chat: ['✧','ИИ'], settings: ['⌘','API-подключения'], people: ['♡','Мессенджер'], music: ['♫','Музыка'], photo: ['▧','Фото'], games: ['◇','Игры'], code: ['⌘','Выполнение кода'], notifications: ['♢','Уведомления'], appearance: ['✧','Персонализация'], about: ['ⓘ','О программе'] };
 function addLog() {}
 
 // Check once on page load; no polling.
@@ -733,14 +733,57 @@ function showAppMenuHint(){
   const r=button.getBoundingClientRect();hint.style.left=`${Math.max(8,Math.min(window.innerWidth-260,r.left))}px`;hint.style.top=`${Math.max(8,r.top-100)}px`;
 }
 
+function waitForElementAnimation(element, animationName, fallbackMs = 760) {
+  return new Promise(resolve => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(fallback);
+      element.removeEventListener('animationend', onAnimationEnd);
+      resolve();
+    };
+    const onAnimationEnd = event => {
+      if (event.target === element && event.animationName === animationName) finish();
+    };
+    const fallback = setTimeout(finish, fallbackMs);
+    element.addEventListener('animationend', onAnimationEnd);
+  });
+}
+
+async function revealLoginScreen() {
+  const auth = $('#authScreen');
+  const desktop = $('#desktop');
+  desktop.classList.add('hidden');
+  auth.classList.remove('hidden', 'auth-screen-leaving', 'auth-screen-returning');
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  void auth.offsetWidth;
+  auth.classList.add('auth-screen-returning');
+  await waitForElementAnimation(auth, 'auth-screen-fade-in', 700);
+  auth.classList.remove('auth-screen-returning');
+}
+
 async function showDesktop() {
-  $('#authScreen').classList.add('hidden');
-  $('#desktop').classList.remove('hidden');
+  const auth = $('#authScreen');
+  const desktop = $('#desktop');
+  const shouldTransition = !auth.classList.contains('hidden') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  desktop.classList.remove('hidden', 'workspace-fade-in');
+  if (shouldTransition) {
+    void desktop.offsetWidth;
+    desktop.classList.add('workspace-fade-in');
+    auth.classList.remove('auth-screen-returning');
+    auth.classList.add('auth-screen-leaving');
+    await waitForElementAnimation(auth, 'auth-screen-fade-out', 760);
+  }
+  auth.classList.add('hidden');
+  auth.classList.remove('auth-screen-leaving', 'auth-screen-returning');
+  desktop.classList.remove('workspace-fade-in');
   try {
     const profileData=await api('/api/profile');
     currentUser={...currentUser,displayName:profileData.profile.displayName,publicUsername:profileData.profile.publicUsername,avatar:profileData.profile.avatar};
     localStorage.setItem('ai2000.appearance',JSON.stringify(profileData.appearance || getAppearance()));
     applyAppearance(profileData.appearance || getAppearance());
+    try { await loadGlobalWallpaper(); } catch { applyGlobalWallpaper(DEFAULT_GLOBAL_WALLPAPER); }
     updateCurrentUserDisplay();
     await Promise.all([refreshKeys(), refreshChats()]);
     showAppMenuHint();
@@ -759,8 +802,7 @@ async function showDesktop() {
     }
   } catch (error) {
     addLog('error', `Не удалось загрузить рабочий стол: ${error.message}`);
-    $('#desktop').classList.add('hidden');
-    $('#authScreen').classList.remove('hidden');
+    await revealLoginScreen();
     $('#authError').textContent = error.message;
   }
 }
@@ -793,7 +835,7 @@ function openWindow(type, data = {}) {
 
   const titles = {
     store: 'Магазин приложений', siteApp: data.name || 'Приложение сайта', chat: 'ИИ', settings: 'Настройки API', history: 'Мои чаты', people: 'Мессенджер', clicker: 'Кликер монеток',
-    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Цветовая тема', about: 'О программе'
+    music: 'Музыка', photo: 'Редактор фото', games: 'Игры', code: 'Выполнение кода', notifications: 'Уведомления', appearance: 'Персонализация', about: 'О программе'
   };
   const win = document.createElement('section');
   win.className = 'window is-entering';
@@ -1733,20 +1775,57 @@ async function renderHistory(win) {
 }
 
 const appearancePresets = {
-  yellow: { label: 'Жёлтый', accent: '#fabd2f', strong: '#d79921', hover: '#fe8019', container: '#50401d', on: '#282828' },
-  orange: { label: 'Оранжевый', accent: '#fe8019', strong: '#d65d0e', hover: '#fabd2f', container: '#4b2f1b', on: '#282828' },
-  red:    { label: 'Красный', accent: '#fb4934', strong: '#cc241d', hover: '#fe8019', container: '#4c2523', on: '#282828' },
-  green:  { label: 'Зелёный', accent: '#b8bb26', strong: '#98971a', hover: '#8ec07c', container: '#3d4020', on: '#282828' },
-  aqua:   { label: 'Мятный', accent: '#8ec07c', strong: '#689d6a', hover: '#b8bb26', container: '#30402e', on: '#282828' },
-  blue:   { label: 'Сине-серый', accent: '#83a598', strong: '#458588', hover: '#8ec07c', container: '#2f4140', on: '#282828' },
-  purple: { label: 'Лиловый', accent: '#d3869b', strong: '#b16286', hover: '#ebdbb2', container: '#432d3b', on: '#282828' }
+  ice:    { label: 'Лёд', accent: '#b9dcff', strong: '#78b7f1', hover: '#d5eaff', container: 'rgba(74,132,190,.25)', on: '#102033' },
+  blue:   { label: 'Голубой', accent: '#7bc7ff', strong: '#419be0', hover: '#b5e3ff', container: 'rgba(55,130,190,.25)', on: '#091a2a' },
+  violet: { label: 'Фиолетовый', accent: '#c0adff', strong: '#9277e9', hover: '#e0d6ff', container: 'rgba(127,99,200,.25)', on: '#1c1230' },
+  aqua:   { label: 'Аква', accent: '#81e0d4', strong: '#43bcae', hover: '#c4fff5', container: 'rgba(52,158,151,.24)', on: '#092a29' },
+  rose:   { label: 'Розовый', accent: '#ffb6ce', strong: '#e77fa5', hover: '#ffe0eb', container: 'rgba(194,95,139,.24)', on: '#321322' },
+  silver: { label: 'Серебро', accent: '#dce8f5', strong: '#aabbd0', hover: '#ffffff', container: 'rgba(145,167,193,.22)', on: '#17212e' },
+  amber:  { label: 'Золотой', accent: '#f4d39a', strong: '#d6a95e', hover: '#fff0cc', container: 'rgba(190,146,73,.22)', on: '#30210d' }
 };
 function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
 }
+const DEFAULT_GLOBAL_WALLPAPER = {
+  image: '/wallpapers/mountain-chapel.jpg',
+  desktop: { fit: 'auto', x: 50, y: 45, zoom: 100 },
+  mobile: { fit: 'auto', x: 50, y: 50, zoom: 100 },
+  overlay: 18
+};
+let globalWallpaperSettings = JSON.parse(JSON.stringify(DEFAULT_GLOBAL_WALLPAPER));
+function normalizedWallpaperViewport(value, fallback) {
+  const v = value && typeof value === 'object' ? value : {};
+  const clamp = (n, min, max, def) => Number.isFinite(Number(n)) ? Math.max(min, Math.min(max, Math.round(Number(n)))) : def;
+  return {
+    fit: ['auto','cover','contain','fill'].includes(v.fit) ? v.fit : fallback.fit,
+    x: clamp(v.x, 0, 100, fallback.x), y: clamp(v.y, 0, 100, fallback.y),
+    zoom: clamp(v.zoom, 100, 150, fallback.zoom)
+  };
+}
+function applyGlobalWallpaper(value = globalWallpaperSettings) {
+  const root = document.documentElement;
+  const cfg = value || DEFAULT_GLOBAL_WALLPAPER;
+  const desktop = normalizedWallpaperViewport(cfg.desktop, DEFAULT_GLOBAL_WALLPAPER.desktop);
+  const mobile = normalizedWallpaperViewport(cfg.mobile, DEFAULT_GLOBAL_WALLPAPER.mobile);
+  root.style.setProperty('--site-wallpaper-image', `url("${DEFAULT_GLOBAL_WALLPAPER.image}")`);
+  root.style.setProperty('--wallpaper-desktop-fit', desktop.fit === 'auto' ? 'cover' : desktop.fit === 'fill' ? 'fill' : desktop.fit);
+  root.style.setProperty('--wallpaper-desktop-position', `${desktop.x}% ${desktop.y}%`);
+  root.style.setProperty('--wallpaper-desktop-zoom', String(desktop.zoom / 100));
+  root.style.setProperty('--wallpaper-mobile-fit', mobile.fit === 'auto' ? 'cover' : mobile.fit === 'fill' ? 'fill' : mobile.fit);
+  root.style.setProperty('--wallpaper-mobile-position', `${mobile.x}% ${mobile.y}%`);
+  root.style.setProperty('--wallpaper-mobile-zoom', String(mobile.zoom / 100));
+  root.style.setProperty('--wallpaper-overlay', String(Math.max(0, Math.min(55, Number(cfg.overlay ?? 18))) / 100));
+  root.dataset.wallpaperReady = '1';
+}
+async function loadGlobalWallpaper() {
+  const data = await api('/api/site-appearance');
+  if (data?.wallpaper) globalWallpaperSettings = data.wallpaper;
+  applyGlobalWallpaper(globalWallpaperSettings);
+  return globalWallpaperSettings;
+}
 function applyAppearance(settings = getAppearance()) {
   const root = document.documentElement;
-  const preset = appearancePresets[settings.preset] || appearancePresets.yellow;
+  const preset = appearancePresets[settings.preset] || appearancePresets.ice;
   const uiScale = Math.min(120, Math.max(85, Number(settings.uiScale) || 100));
   const messageScale = Math.min(130, Math.max(85, Number(settings.messageScale) || 100));
   root.style.setProperty('--ui-scale', String(uiScale / 100));
@@ -1754,8 +1833,12 @@ function applyAppearance(settings = getAppearance()) {
   root.dataset.uiScale = String(uiScale);
   root.dataset.messageScale = String(messageScale);
   root.dataset.theme = 'dark';
-  root.dataset.design = 'gruvbox';
-  root.dataset.accent = Object.keys(appearancePresets).find(key => appearancePresets[key] === preset) || 'yellow';
+  root.dataset.design = 'liquid-glass';
+  root.dataset.accent = Object.keys(appearancePresets).find(key => appearancePresets[key] === preset) || 'ice';
+  root.style.setProperty('--lg-accent', preset.accent);
+  root.style.setProperty('--lg-accent-strong', preset.strong);
+  root.style.setProperty('--lg-accent-hover', preset.hover);
+  root.style.setProperty('--lg-accent-container', preset.container);
   root.style.setProperty('--gb-accent', preset.accent);
   root.style.setProperty('--gb-accent-strong', preset.strong);
   root.style.setProperty('--gb-accent-hover', preset.hover);
@@ -1763,18 +1846,31 @@ function applyAppearance(settings = getAppearance()) {
   root.style.setProperty('--gb-on-accent', preset.on);
 }
 applyAppearance();
+void loadGlobalWallpaper().catch(() => applyGlobalWallpaper(DEFAULT_GLOBAL_WALLPAPER));
 
 function renderAppearance(win) {
   const body = $('.window-body', win);
   const settings = getAppearance();
-  const selected = appearancePresets[settings.preset] ? settings.preset : 'yellow';
+  const selected = appearancePresets[settings.preset] ? settings.preset : 'ice';
   const uiScale = Math.min(120, Math.max(85, Number(settings.uiScale) || 100));
   const messageScale = Math.min(130, Math.max(85, Number(settings.messageScale) || 100));
+  const isSiteAdmin = currentUser?.isAdmin === true;
+  const vp = (name) => normalizedWallpaperViewport(globalWallpaperSettings[name], DEFAULT_GLOBAL_WALLPAPER[name]);
+  const desktop = vp('desktop'), mobile = vp('mobile');
+  const viewportControls = (label, key, v) => `
+    <div class="wallpaper-device-card" data-wallpaper-device="${key}">
+      <div class="wallpaper-device-title"><strong>${label}</strong><span>${key === 'desktop' ? 'Широкий экран' : 'Телефон'}</span></div>
+      <label>Подгонка<select data-wallpaper-field="${key}.fit"><option value="auto" ${v.fit==='auto'?'selected':''}>Автоматически</option><option value="cover" ${v.fit==='cover'?'selected':''}>Заполнить с обрезкой</option><option value="contain" ${v.fit==='contain'?'selected':''}>Вписать целиком</option><option value="fill" ${v.fit==='fill'?'selected':''}>Растянуть</option></select></label>
+      <label>Положение по горизонтали <output data-wallpaper-output="${key}.x">${v.x}%</output><input type="range" min="0" max="100" step="1" value="${v.x}" data-wallpaper-field="${key}.x"></label>
+      <label>Положение по вертикали <output data-wallpaper-output="${key}.y">${v.y}%</output><input type="range" min="0" max="100" step="1" value="${v.y}" data-wallpaper-field="${key}.y"></label>
+      <label>Масштаб <output data-wallpaper-output="${key}.zoom">${v.zoom}%</output><input type="range" min="100" max="150" step="1" value="${v.zoom}" data-wallpaper-field="${key}.zoom"></label>
+    </div>`;
   body.innerHTML = `
-    <div class="appearance-page gruvbox-appearance">
-      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Выбери акцентный цвет Gruvbox. Основные фоны и контраст остаются в классической палитре.</p></div><span class="appearance-preview-mark">✳</span></div>
-      <section class="appearance-section"><h3>Цветовая тема</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет применяется к кнопкам, выделению, активным пунктам меню и сообщениям. Фон остаётся однотонным.</p></section>
-      <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${uiScale}"><output class="ui-scale-value">${uiScale}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${messageScale}"><output class="message-scale-value">${messageScale}%</output></label><p class="appearance-hint">Масштаб сохраняется в аккаунте и применяется ко всем окнам.</p></section>
+    <div class="appearance-page liquid-appearance">
+      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой прозрачный Liquid Glass-интерфейс и акцентные цвета.</p></div><span class="appearance-preview-mark">✧</span></div>
+      <section class="appearance-section"><h3>Акцентный цвет</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет влияет на подсветку, кнопки, активные элементы и сообщения.</p></section>
+      <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${uiScale}"><output class="ui-scale-value">${uiScale}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${messageScale}"><output class="message-scale-value">${messageScale}%</output></label><p class="appearance-hint">Масштаб сохраняется в аккаунте.</p></section>
+      ${isSiteAdmin ? `<section class="appearance-section global-wallpaper-settings"><div class="wallpaper-section-heading"><div><h3>Общие обои сайта</h3><p>Эти настройки сохраняются на сервере и применяются у всех пользователей.</p></div><span class="wallpaper-admin-tag">АДМИН</span></div><div class="wallpaper-preview-grid"><div class="wallpaper-preview desktop-preview" data-wallpaper-preview="desktop" aria-label="Предпросмотр на компьютере"><div class="wallpaper-preview-glass"><span>Компьютер</span><small>Liquid Glass</small></div></div><div class="wallpaper-preview mobile-preview" data-wallpaper-preview="mobile" aria-label="Предпросмотр на телефоне"><div class="wallpaper-preview-glass"><span>Телефон</span><small>Liquid Glass</small></div></div></div><div class="wallpaper-device-grid">${viewportControls('Компьютер','desktop',desktop)}${viewportControls('Телефон','mobile',mobile)}</div><label class="wallpaper-overlay-control">Затемнение фона <output data-wallpaper-output="overlay">${Number(globalWallpaperSettings.overlay ?? 18)}%</output><input type="range" min="0" max="55" step="1" value="${Number(globalWallpaperSettings.overlay ?? 18)}" data-wallpaper-field="overlay"></label><div class="wallpaper-actions"><button type="button" class="secondary" data-wallpaper-auto>Автоподстройка</button><button type="button" class="primary" data-wallpaper-save>Сохранить для всех</button></div><p class="appearance-hint">Автоматический режим отдельно подбирает кадрирование для широкого экрана и телефона. Ползунками можно вручную настроить положение и масштаб.</p></section>` : `<section class="appearance-section"><h3>Обои</h3><p class="appearance-hint">Для всех пользователей установлены общие обои. Настройками кадрирования управляет администратор.</p></section>`}
     </div>`;
   const save = patch => {
     const next = { ...getAppearance(), ...patch };
@@ -1782,7 +1878,7 @@ function renderAppearance(win) {
     localStorage.setItem('ai2000.appearance', JSON.stringify(next));
     applyAppearance(next);
     api('/api/profile', { method: 'PUT', body: JSON.stringify({ appearance: next }) })
-      .catch(e => showToast('Не удалось сохранить тему в аккаунте: ' + e.message, 'warning'));
+      .catch(e => showToast('Не удалось сохранить оформление в аккаунте: ' + e.message, 'warning'));
   };
   $$('[data-preset]', body).forEach(btn => btn.addEventListener('click', () => {
     save({ preset: btn.dataset.preset });
@@ -1807,6 +1903,59 @@ function renderAppearance(win) {
   $('.message-scale-control', body)?.addEventListener('input', applyScales);
   $('.ui-scale-control', body)?.addEventListener('change', persistScales);
   $('.message-scale-control', body)?.addEventListener('change', persistScales);
+
+  if (isSiteAdmin) {
+    const readDraft = () => {
+      const next = JSON.parse(JSON.stringify(globalWallpaperSettings || DEFAULT_GLOBAL_WALLPAPER));
+      for (const field of $$('[data-wallpaper-field]', body)) {
+        const [device, prop] = field.dataset.wallpaperField.split('.');
+        const value = field.type === 'range' ? Number(field.value) : field.value;
+        if (device === 'overlay') next.overlay = value;
+        else next[device][prop] = value;
+      }
+      return next;
+    };
+    const updateWallpaperPreview = () => {
+      const draft = readDraft();
+      for (const device of ['desktop','mobile']) {
+        const preview = $(`[data-wallpaper-preview="${device}"]`, body);
+        if (!preview) continue;
+        const v = normalizedWallpaperViewport(draft[device], DEFAULT_GLOBAL_WALLPAPER[device]);
+        preview.style.setProperty('--preview-fit', v.fit === 'auto' ? 'cover' : v.fit === 'fill' ? '100% 100%' : v.fit);
+        preview.style.setProperty('--preview-position', `${v.x}% ${v.y}%`);
+        preview.style.setProperty('--preview-zoom', String(v.zoom / 100));
+        preview.style.setProperty('--preview-overlay', String(draft.overlay / 100));
+      }
+      $$('[data-wallpaper-field]', body).forEach(el => {
+        const key = el.dataset.wallpaperField;
+        const out = $(`[data-wallpaper-output="${key}"]`, body);
+        if (out && el.type === 'range') out.textContent = `${el.value}%`;
+      });
+    };
+    $$('[data-wallpaper-field]', body).forEach(el => el.addEventListener('input', updateWallpaperPreview));
+    $('[data-wallpaper-auto]', body)?.addEventListener('click', () => {
+      const auto = { desktop: { fit:'auto',x:50,y:45,zoom:100 }, mobile: { fit:'auto',x:50,y:50,zoom:100 }, overlay:18 };
+      for (const [device, values] of Object.entries({desktop:auto.desktop,mobile:auto.mobile})) {
+        for (const [prop,value] of Object.entries(values)) {
+          const el = $(`[data-wallpaper-field="${device}.${prop}"]`, body);
+          if (el) el.value = value;
+        }
+      }
+      const overlay = $('[data-wallpaper-field="overlay"]', body); if (overlay) overlay.value = auto.overlay;
+      updateWallpaperPreview();
+    });
+    $('[data-wallpaper-save]', body)?.addEventListener('click', async event => {
+      const button = event.currentTarget; button.disabled = true; button.textContent = 'Сохраняю…';
+      try {
+        const result = await api('/api/site-appearance', { method:'PUT', body:JSON.stringify({ wallpaper:readDraft() }) });
+        globalWallpaperSettings = result.wallpaper || readDraft(); applyGlobalWallpaper(globalWallpaperSettings);
+        button.textContent = 'Сохранено для всех';
+        showToast('Общие обои обновлены для всех пользователей.', 'success');
+        setTimeout(() => { if (button.isConnected) { button.textContent='Сохранить для всех'; button.disabled=false; } }, 1800);
+      } catch (error) { button.disabled=false; button.textContent='Сохранить для всех'; showToast(error.message, 'error'); }
+    });
+    updateWallpaperPreview();
+  }
 }
 
 function renderClicker(win) {
@@ -6021,7 +6170,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.21 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.24 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>

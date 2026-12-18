@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#282828"><title>Регистрация — carplk</title><style>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#152238"><title>Регистрация — carplk</title><style>
 :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#10111b;color:#f4f2ff}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 15% 10%,#353064 0,transparent 45%),radial-gradient(ellipse at 90% 90%,#173d4a 0,transparent 40%),#10111b}.card{width:min(100%,430px);padding:28px;border:1px solid #ffffff20;border-radius:28px;background:#1c1c2bdc;box-shadow:0 24px 80px #0008;backdrop-filter:blur(20px)}.brand{font-size:13px;color:#b9b2e9;letter-spacing:.16em;text-transform:uppercase}.mark{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#54d5d1);color:#171526;font-size:24px;margin-bottom:20px}h1{font-size:28px;margin:0 0 8px}p{color:#aaa9bd;line-height:1.5;margin:0 0 22px}label{display:block;font-size:13px;color:#d3d0e3;margin:15px 0 7px}input{width:100%;border:1px solid #ffffff20;border-radius:14px;background:#11121d;color:white;padding:15px;font:inherit;outline:none}input:focus{border-color:#a78bfa;box-shadow:0 0 0 3px #a78bfa25}button,.link{display:block;width:100%;border:0;border-radius:14px;padding:15px;margin-top:20px;background:linear-gradient(110deg,#a78bfa,#69d6d0);color:#171526;font-weight:750;font-size:15px;text-align:center;text-decoration:none;cursor:pointer}button:disabled{opacity:.6}.msg{font-size:14px;margin-top:15px;color:#ff9f9f;min-height:20px}.success{color:#9be8c0}.hint{font-size:12px;color:#89889d;margin-top:16px}
 
 /* Gruvbox register screen */
@@ -68,10 +68,46 @@ button.primary.apple-button { background:linear-gradient(145deg,#ffcf57,#d79921)
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) { .card { background:rgba(50,48,47,.97) !important; } }
 @media (prefers-reduced-transparency:reduce) { .card { backdrop-filter:none !important;-webkit-backdrop-filter:none !important;background:#32302f !important; } }
 
-</style></head><body data-glass-source="#liquidGlassBackdrop">
-<canvas id="liquidGlassBackdrop" aria-hidden="true" tabindex="-1"></canvas><main class="card" data-glass="panel"><div class="mark">✳</div><div class="brand">carplk account</div><h1>Создать аккаунт</h1><p>Зарегистрируйся, чтобы пользоваться Gemchat AI и другими сервисами carplk.</p><form id="form"><label for="username">Логин</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" placeholder="Например, player_01" required><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required><button id="submit" class="primary apple-button">Зарегистрироваться</button></form><div id="message" class="msg" role="status"></div><div class="hint">Логин: латинские буквы, цифры, _ и -.</div></main><script src="/config.js"></script>
+
+/* v1.40.22 — cool Liquid Glass, transparent glass layers, shared landscape wallpaper. */
+#liquidGlassBackdrop{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;background:transparent!important;opacity:.72;mix-blend-mode:screen;}
+
+:root{color-scheme:dark;--lg-accent:#b9dcff;--lg-edge:rgba(235,246,255,.24);--lg-glass:rgba(20,34,54,.30);}
+html,body{background:transparent!important;color:#eef5ff!important;}
+body{position:relative;isolation:isolate;background:transparent!important;}
+#siteWallpaperImage{position:fixed;inset:0;z-index:-2;width:100%;height:100%;object-fit:var(--global-wallpaper-fit,cover);object-position:var(--global-wallpaper-position,50% 45%);transform:scale(var(--global-wallpaper-zoom,1));transform-origin:center;pointer-events:none;}#siteWallpaperShade{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(7,14,27,.20),rgba(7,14,27,.32));}
+.auth-card,.sidebar,.top,.composer,.card{background:linear-gradient(145deg,rgba(235,245,255,.19),rgba(20,34,54,.34))!important;border:1px solid rgba(235,246,255,.24)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 22px 60px rgba(1,8,20,.24)!important;-webkit-backdrop-filter:blur(32px) saturate(1.65)!important;backdrop-filter:blur(32px) saturate(1.65)!important;}
+.auth-card{border-radius:24px!important;}
+.sidebar{background:linear-gradient(145deg,rgba(226,240,255,.18),rgba(15,27,45,.40))!important;}
+.top{background:rgba(222,238,255,.14)!important;border-bottom-color:rgba(235,246,255,.18)!important;}
+.bubble.assistant,.assistant{background:rgba(216,234,255,.15)!important;border:1px solid rgba(232,243,255,.15)!important;color:#eef5ff!important;-webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;}
+.bubble.user,.user{background:rgba(104,167,224,.30)!important;border:1px solid rgba(185,220,255,.28)!important;color:white!important;-webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;}
+input,textarea,select{background:rgba(8,18,32,.35)!important;color:#f1f7ff!important;border-color:rgba(231,243,255,.22)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;}
+button.primary,.primary,.send{background:linear-gradient(145deg,#d1eaff,#7db9ec)!important;color:#102033!important;border:1px solid rgba(255,255,255,.44)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 8px 24px rgba(91,161,220,.20)!important;}
+button:not(.primary):not(.send),.new,.logout,.mobilemenu{background:rgba(220,238,255,.12)!important;color:#eef5ff!important;border-color:rgba(230,243,255,.20)!important;}
+.logo span,.register,.mark{color:#b9dcff!important;}
+.sub,.foot,.hint,.quota{color:rgba(232,242,255,.68)!important;}
+@media(max-width:700px){#siteWallpaperImage{object-position:var(--global-wallpaper-mobile-position,50% 50%);object-fit:var(--global-wallpaper-mobile-fit,cover);transform:scale(var(--global-wallpaper-mobile-zoom,1));}.sidebar{background:linear-gradient(145deg,rgba(224,240,255,.28),rgba(12,24,42,.72))!important;}}
+@media(prefers-reduced-transparency:reduce){.auth-card,.sidebar,.top,.composer,.card,.bubble{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(18,30,48,.92)!important;}}
+
+
+/* Final cool Liquid Glass finish: remove inherited Gruvbox accent remnants. */
+.card { --glass-tint:rgba(20,34,54,.30); --glass-accent:#b9dcff; background:linear-gradient(145deg,rgba(235,245,255,.21),rgba(20,34,54,.36)) !important; }
+.mark { background:linear-gradient(145deg,#e0f1ff,#84bff0) !important; color:#102033 !important; border:1px solid rgba(255,255,255,.42) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 8px 25px rgba(91,161,220,.20) !important; }
+button.apple-button { --tint:#b9dcff !important; background:linear-gradient(145deg,#d1eaff,#7db9ec) !important; color:#102033 !important; border-color:rgba(255,255,255,.44) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 8px 24px rgba(91,161,220,.20) !important; }
+input:focus { border-color:#9bcfff !important; box-shadow:0 0 0 3px rgba(155,207,255,.20) !important; }
+button:focus-visible,input:focus-visible { outline:2px solid #b9dcff !important; outline-offset:3px; }
+
+.brand { color:rgba(222,239,255,.76) !important; letter-spacing:.13em !important; }
+h1 { color:#f1f7ff !important; letter-spacing:-.025em !important; }
+p,label { color:rgba(235,244,255,.82) !important; }
+.hint { color:rgba(225,238,255,.60) !important; }
+.msg { color:#ff9ba8 !important; }
+.msg.success { color:#9de0c4 !important; }
+</style></head><body data-glass-source="#siteWallpaperImage">
+<img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg" alt="" aria-hidden="true" crossorigin="anonymous"><div id="siteWallpaperShade" aria-hidden="true"></div><main class="card" data-glass="panel"><div class="mark">✳</div><div class="brand">carplk account</div><h1>Создать аккаунт</h1><p>Зарегистрируйся, чтобы пользоваться Gemchat AI и другими сервисами carplk.</p><form id="form"><label for="username">Логин</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" placeholder="Например, player_01" required><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required><button id="submit" class="primary apple-button">Зарегистрироваться</button></form><div id="message" class="msg" role="status"></div><div class="hint">Логин: латинские буквы, цифры, _ и -.</div></main><script src="/config.js"></script>
 <script>
-/* Liquid UI bridge: local assets, dynamic components, and a Gruvbox canvas source. */
+/* Liquid UI bridge: local assets, dynamic components, and a transparent wallpaper-aware glass source. */
 (() => {
   'use strict';
   const glassSelector = [
@@ -101,6 +137,8 @@ button.primary.apple-button { background:linear-gradient(145deg,#ffcf57,#d79921)
 
   function backdrop() {
     if (!document.body) return;
+    const wallpaperImage = document.getElementById('siteWallpaperImage');
+    if (wallpaperImage) { document.body.dataset.glassSource = '#siteWallpaperImage'; return; }
     document.body.dataset.glassSource = '#liquidGlassBackdrop';
     let canvas = document.getElementById('liquidGlassBackdrop');
     if (!canvas) {
@@ -115,23 +153,20 @@ button.primary.apple-button { background:linear-gradient(145deg,#ffcf57,#d79921)
       const w = Math.max(1, Math.round(window.innerWidth * dpr));
       const h = Math.max(1, Math.round(window.innerHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const ctx = canvas.getContext('2d', { alpha: false });
+      const ctx = canvas.getContext('2d', { alpha: true });
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const width = window.innerWidth, height = window.innerHeight;
-      ctx.fillStyle = '#1d2021'; ctx.fillRect(0, 0, width, height);
+      ctx.clearRect(0, 0, width, height);
       const glow = (x, y, radius, color) => {
         const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-        g.addColorStop(0, color); g.addColorStop(1, 'rgba(29,32,33,0)');
+        g.addColorStop(0, color); g.addColorStop(1, 'rgba(10,18,32,0)');
         ctx.fillStyle = g; ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
       };
-      glow(width*.18, height*.12, Math.max(width,height)*.54, 'rgba(215,153,33,.20)');
-      glow(width*.82, height*.72, Math.max(width,height)*.48, 'rgba(69,133,136,.19)');
-      glow(width*.48, height*.98, Math.max(width,height)*.36, 'rgba(177,98,134,.12)');
-      ctx.strokeStyle = 'rgba(235,219,178,.025)'; ctx.lineWidth = 1;
-      const step = 44;
-      for (let x = 0; x < width; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,height); ctx.stroke(); }
-      for (let y = 0; y < height; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(width,y); ctx.stroke(); }
+      glow(width*.18, height*.12, Math.max(width,height)*.54, 'rgba(84,166,235,.20)');
+      glow(width*.82, height*.72, Math.max(width,height)*.48, 'rgba(136,114,235,.18)');
+      glow(width*.48, height*.98, Math.max(width,height)*.36, 'rgba(108,218,218,.13)');
+
     };
     draw();
     if (!canvas.dataset.resizeBound) {
@@ -567,4 +602,22 @@ void main(){
 </script>
 <script>
 const base=(window.AI_DESKTOP_CONFIG?.apiBase||'').replace(/\/$/,'');const form=document.querySelector('#form'),msg=document.querySelector('#message'),btn=document.querySelector('#submit');form.addEventListener('submit',async e=>{e.preventDefault();msg.className='msg';msg.textContent='Создаём аккаунт…';btn.disabled=true;try{const r=await fetch(base+'/api/register',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username:form.username.value.trim(),password:form.password.value,rememberMe:true})});const d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось зарегистрироваться');msg.className='msg success';msg.textContent='Регистрация успешна, можете вернуться в приложение.';form.hidden=true;}catch(err){msg.textContent=err.message||'Ошибка подключения к серверу.';btn.disabled=false;}});
-</script></body></html>
+</script><script>
+(() => {
+  const base = String(window.AI_DESKTOP_CONFIG?.apiBase || 'https://upgraded-meme-5ggq6rvrpq4x3pvr-3000.app.github.dev').replace(/\/$/, '');
+  const imageBase = base || location.origin;
+  const root = document.documentElement;
+  fetch(`${base}/api/site-appearance`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+    const w = data?.wallpaper; if (!w) return;
+    const image = `${imageBase}${w.image || '/wallpapers/mountain-chapel.jpg'}`;
+    const imageElement = document.getElementById('siteWallpaperImage'); if (imageElement) imageElement.src = image;
+    const set = (key, v) => root.style.setProperty(key, v);
+    const desktop = w.desktop || {}, mobile = w.mobile || {};
+    const fit = v => v.fit === 'fill' ? 'fill' : (['cover','contain'].includes(v.fit) ? v.fit : 'cover');
+    set('--global-wallpaper-image', `url("${image}")`);
+    set('--global-wallpaper-fit', fit(desktop)); set('--global-wallpaper-position', `${desktop.x ?? 50}% ${desktop.y ?? 45}%`); set('--global-wallpaper-zoom', String(Math.max(1, Number(desktop.zoom || 100) / 100)));
+    set('--global-wallpaper-mobile-fit', fit(mobile)); set('--global-wallpaper-mobile-position', `${mobile.x ?? 50}% ${mobile.y ?? 50}%`); set('--global-wallpaper-mobile-zoom', String(Math.max(1, Number(mobile.zoom || 100) / 100)));
+  }).catch(() => {});
+})();
+</script>
+</body></html>

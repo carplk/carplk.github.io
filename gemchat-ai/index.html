@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#282828"><title>Gemchat AI</title><style>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#152238"><title>Gemchat AI</title><style>
 :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#10111b;color:#f5f3ff}*{box-sizing:border-box}body{margin:0;height:100svh;overflow:hidden;background:radial-gradient(ellipse at 20% 0,#29234a 0,transparent 42%),#10111b}.hidden{display:none!important}button,input,textarea,select{font:inherit}button{cursor:pointer}.auth{height:100%;display:grid;place-items:center;padding:20px}.auth-card{width:min(100%,420px);padding:28px;border-radius:28px;background:#1c1c2be8;border:1px solid #ffffff20;box-shadow:0 25px 90px #0008}.logo{font-weight:850;font-size:28px;letter-spacing:-1px;margin-bottom:8px}.logo span{color:#a995ff}.sub{color:#aaa9bd;font-size:14px;line-height:1.5;margin:0 0 22px}label{display:block;color:#cbc8dd;font-size:13px;margin:14px 0 7px}input,select,textarea{width:100%;background:#11121d;color:#f5f3ff;border:1px solid #ffffff20;border-radius:13px;padding:13px;outline:none}input:focus,textarea:focus,select:focus{border-color:#a995ff}button.primary{border:0;background:linear-gradient(110deg,#aa91ff,#69d8d0);color:#171526;font-weight:800;border-radius:13px;padding:14px;width:100%;margin-top:18px}.error{color:#ff9d9d;font-size:13px;min-height:20px;margin-top:12px}.register{display:block;text-align:center;color:#bdb0ff;margin-top:18px;font-size:14px;text-decoration:none}.app{height:100%;display:grid;grid-template-columns:280px 1fr;min-width:0}.sidebar{background:#171724;border-right:1px solid #ffffff12;padding:16px;display:flex;flex-direction:column;min-height:0}.sidehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.sidehead .logo{font-size:21px;margin:0}.new{border:1px solid #ffffff20;background:#242438;color:#eee;border-radius:12px;padding:10px 12px}.history{overflow:auto;flex:1}.chatitem{width:100%;text-align:left;padding:12px;border:0;border-radius:12px;background:transparent;color:#d8d5e7;margin:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatitem.active,.chatitem:hover{background:#ffffff12}.logout{border:1px solid #ffffff20;background:transparent;color:#aaa9bd;border-radius:12px;padding:11px;margin-top:14px}.main{min-width:0;display:flex;flex-direction:column;height:100%;position:relative}.top{height:66px;flex-shrink:0;border-bottom:1px solid #ffffff12;display:flex;align-items:center;gap:12px;padding:0 22px}.top .logo{display:none}.model{max-width:250px;width:100%;padding:10px}.quota{margin-left:auto;color:#aaa9bd;font-size:12px;text-align:right}.mobilemenu{display:none;border:1px solid #ffffff20;background:#222235;color:#fff;border-radius:10px;padding:9px}.messages{flex:1;overflow:auto;padding:28px max(18px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:18px}.welcome{margin:auto;text-align:center;max-width:460px;color:#aaa9bd}.welcome h1{color:#f5f3ff;font-size:30px;letter-spacing:-1px}.bubble{max-width:min(88%,760px);padding:15px 17px;border-radius:18px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:#393253;color:#fff;border-bottom-right-radius:5px}.assistant{align-self:flex-start;background:#20202f;color:#efedf9;border:1px solid #ffffff10;border-bottom-left-radius:5px}.composer-wrap{padding:14px 18px max(18px,env(safe-area-inset-bottom));width:100%;max-width:900px;margin:0 auto}.composer{display:flex;gap:10px;align-items:flex-end;background:#1d1d2b;border:1px solid #ffffff1c;border-radius:20px;padding:9px}.composer textarea{resize:none;border:0;background:transparent;max-height:150px;min-height:42px;padding:10px}.send{border:0;border-radius:13px;background:#a995ff;color:#181527;font-weight:850;width:43px;height:43px;flex-shrink:0}.foot{text-align:center;color:#77768a;font-size:11px;margin-top:8px}.overlay{display:none}
 @media(max-width:700px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;width:min(84vw,310px);transform:translateX(-105%);transition:transform .22s ease;box-shadow:20px 0 60px #0008}.sidebar.open{transform:translateX(0)}.overlay.show{display:block;position:fixed;inset:0;background:#0008;z-index:4}.top{height:60px;padding:0 12px}.top .logo{display:block;font-size:19px;margin:0}.mobilemenu{display:block}.model{max-width:165px;font-size:12px;padding:9px}.quota{font-size:10px;max-width:95px}.messages{padding:18px 14px}.bubble{max-width:92%;font-size:14px}.composer-wrap{padding:10px 10px max(12px,env(safe-area-inset-bottom))}.welcome h1{font-size:25px}}
 
@@ -130,13 +130,49 @@ button.secondary.apple-button,button.new.apple-button,button.logout.apple-button
 @media (max-width:700px) { .sidebar { background:linear-gradient(150deg,rgba(60,56,54,.97),rgba(29,32,33,.96)) !important; } }
 @media (prefers-reduced-transparency:reduce) { .auth-card,.sidebar,.top,.composer { backdrop-filter:none !important;-webkit-backdrop-filter:none !important;background:#32302f !important; } }
 
-</style></head><body data-glass-source="#liquidGlassBackdrop">
-<canvas id="liquidGlassBackdrop" aria-hidden="true" tabindex="-1"></canvas>
+
+/* v1.40.22 — cool Liquid Glass, transparent glass layers, shared landscape wallpaper. */
+#liquidGlassBackdrop{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;background:transparent!important;opacity:.72;mix-blend-mode:screen;}
+
+:root{color-scheme:dark;--lg-accent:#b9dcff;--lg-edge:rgba(235,246,255,.24);--lg-glass:rgba(20,34,54,.30);}
+html,body{background:transparent!important;color:#eef5ff!important;}
+body{position:relative;isolation:isolate;background:transparent!important;}
+#siteWallpaperImage{position:fixed;inset:0;z-index:-2;width:100%;height:100%;object-fit:var(--global-wallpaper-fit,cover);object-position:var(--global-wallpaper-position,50% 45%);transform:scale(var(--global-wallpaper-zoom,1));transform-origin:center;pointer-events:none;}#siteWallpaperShade{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(7,14,27,.20),rgba(7,14,27,.32));}
+.auth-card,.sidebar,.top,.composer,.card{background:linear-gradient(145deg,rgba(235,245,255,.19),rgba(20,34,54,.34))!important;border:1px solid rgba(235,246,255,.24)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 22px 60px rgba(1,8,20,.24)!important;-webkit-backdrop-filter:blur(32px) saturate(1.65)!important;backdrop-filter:blur(32px) saturate(1.65)!important;}
+.auth-card{border-radius:24px!important;}
+.sidebar{background:linear-gradient(145deg,rgba(226,240,255,.18),rgba(15,27,45,.40))!important;}
+.top{background:rgba(222,238,255,.14)!important;border-bottom-color:rgba(235,246,255,.18)!important;}
+.bubble.assistant,.assistant{background:rgba(216,234,255,.15)!important;border:1px solid rgba(232,243,255,.15)!important;color:#eef5ff!important;-webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;}
+.bubble.user,.user{background:rgba(104,167,224,.30)!important;border:1px solid rgba(185,220,255,.28)!important;color:white!important;-webkit-backdrop-filter:blur(20px) saturate(1.5)!important;backdrop-filter:blur(20px) saturate(1.5)!important;}
+input,textarea,select{background:rgba(8,18,32,.35)!important;color:#f1f7ff!important;border-color:rgba(231,243,255,.22)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;}
+button.primary,.primary,.send{background:linear-gradient(145deg,#d1eaff,#7db9ec)!important;color:#102033!important;border:1px solid rgba(255,255,255,.44)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 8px 24px rgba(91,161,220,.20)!important;}
+button:not(.primary):not(.send),.new,.logout,.mobilemenu{background:rgba(220,238,255,.12)!important;color:#eef5ff!important;border-color:rgba(230,243,255,.20)!important;}
+.logo span,.register,.mark{color:#b9dcff!important;}
+.sub,.foot,.hint,.quota{color:rgba(232,242,255,.68)!important;}
+@media(max-width:700px){#siteWallpaperImage{object-position:var(--global-wallpaper-mobile-position,50% 50%);object-fit:var(--global-wallpaper-mobile-fit,cover);transform:scale(var(--global-wallpaper-mobile-zoom,1));}.sidebar{background:linear-gradient(145deg,rgba(224,240,255,.28),rgba(12,24,42,.72))!important;}}
+@media(prefers-reduced-transparency:reduce){.auth-card,.sidebar,.top,.composer,.card,.bubble{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(18,30,48,.92)!important;}}
+
+
+/* Final cool Liquid Glass finish: remove inherited Gruvbox accent remnants. */
+.auth-card,.sidebar,.top,.composer,.bubble,.chatitem { --glass-accent:#b9dcff; --glass-tint:rgba(20,34,54,.30); }
+button.apple-button { --tint:#b9dcff !important; }
+.chatitem { color:#eaf4ff !important; }
+.chatitem.active,.chatitem.active.apple-button { background:rgba(128,184,236,.22) !important; border-color:rgba(185,220,255,.38) !important; color:#f2f8ff !important; box-shadow:inset 3px 0 #b9dcff, inset 0 1px 0 rgba(255,255,255,.18) !important; }
+
+.brand,.sidehead .logo,.top .logo,.logo,.welcome h1 { color:#eef6ff !important; }
+.sub,.foot,.hint,.quota,.history:empty { color:rgba(231,241,255,.68) !important; }
+label { color:rgba(237,246,255,.84) !important; }
+.error,.msg { color:#ff9ba8 !important; }
+.bubble.error,.bubble.assistant { color:#eef5ff !important; }
+.bubble.user { color:#ffffff !important; }
+.chatitem:hover { background:rgba(220,238,255,.12) !important; color:#f5f9ff !important; }
+</style></head><body data-glass-source="#siteWallpaperImage">
+<img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg" alt="" aria-hidden="true" crossorigin="anonymous"><div id="siteWallpaperShade" aria-hidden="true"></div>
 <section id="auth" class="auth"><div class="auth-card" data-glass="panel"><div class="logo">gemchat <span>ai</span></div><p class="sub">Войди в аккаунт carplk, чтобы открыть свои ИИ-чаты.</p><form id="login"><label>Логин</label><input name="username" autocomplete="username" required minlength="3" maxlength="24"><label>Пароль</label><input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="72"><button class="primary apple-button" id="loginBtn">Войти</button></form><div id="authError" class="error"></div><a class="register" href="https://carplk.github.io/register">Нет аккаунта? Зарегистрироваться</a></div></section>
 <div id="app" class="app hidden"><aside id="sidebar" class="sidebar" data-glass="panel"><div class="sidehead"><div class="logo">gemchat <span>ai</span></div><button id="newChat" class="new apple-button">＋ Новый чат</button></div><div id="history" class="history"></div><button id="logout" class="logout apple-button">Выйти из аккаунта</button></aside><div id="overlay" class="overlay"></div><main class="main"><header class="top" data-glass="panel"><button id="menu" class="mobilemenu">☰</button><div class="logo">gemchat <span>ai</span></div><select id="model" class="model"><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="gemini-flash-lite-latest">Gemini Flash Lite</option></select><div id="quota" class="quota">Загрузка лимитов…</div></header><section id="messages" class="messages"><div class="welcome"><h1>Чем займёмся?</h1><div>Выбери модель и напиши сообщение.</div></div></section><div class="composer-wrap"><form id="composer" class="composer" data-glass="panel"><textarea id="prompt" rows="1" placeholder="Напиши сообщение…" maxlength="8000"></textarea><button id="send" class="send apple-button small" aria-label="Отправить">↑</button></form><div class="foot">Gemchat AI · отдельная история чатов</div></div></main></div>
 <script src="/config.js"></script>
 <script>
-/* Liquid UI bridge: local assets, dynamic components, and a Gruvbox canvas source. */
+/* Liquid UI bridge: local assets, dynamic components, and a transparent wallpaper-aware glass source. */
 (() => {
   'use strict';
   const glassSelector = [
@@ -166,6 +202,8 @@ button.secondary.apple-button,button.new.apple-button,button.logout.apple-button
 
   function backdrop() {
     if (!document.body) return;
+    const wallpaperImage = document.getElementById('siteWallpaperImage');
+    if (wallpaperImage) { document.body.dataset.glassSource = '#siteWallpaperImage'; return; }
     document.body.dataset.glassSource = '#liquidGlassBackdrop';
     let canvas = document.getElementById('liquidGlassBackdrop');
     if (!canvas) {
@@ -180,23 +218,20 @@ button.secondary.apple-button,button.new.apple-button,button.logout.apple-button
       const w = Math.max(1, Math.round(window.innerWidth * dpr));
       const h = Math.max(1, Math.round(window.innerHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const ctx = canvas.getContext('2d', { alpha: false });
+      const ctx = canvas.getContext('2d', { alpha: true });
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const width = window.innerWidth, height = window.innerHeight;
-      ctx.fillStyle = '#1d2021'; ctx.fillRect(0, 0, width, height);
+      ctx.clearRect(0, 0, width, height);
       const glow = (x, y, radius, color) => {
         const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-        g.addColorStop(0, color); g.addColorStop(1, 'rgba(29,32,33,0)');
+        g.addColorStop(0, color); g.addColorStop(1, 'rgba(10,18,32,0)');
         ctx.fillStyle = g; ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
       };
-      glow(width*.18, height*.12, Math.max(width,height)*.54, 'rgba(215,153,33,.20)');
-      glow(width*.82, height*.72, Math.max(width,height)*.48, 'rgba(69,133,136,.19)');
-      glow(width*.48, height*.98, Math.max(width,height)*.36, 'rgba(177,98,134,.12)');
-      ctx.strokeStyle = 'rgba(235,219,178,.025)'; ctx.lineWidth = 1;
-      const step = 44;
-      for (let x = 0; x < width; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,height); ctx.stroke(); }
-      for (let y = 0; y < height; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(width,y); ctx.stroke(); }
+      glow(width*.18, height*.12, Math.max(width,height)*.54, 'rgba(84,166,235,.20)');
+      glow(width*.82, height*.72, Math.max(width,height)*.48, 'rgba(136,114,235,.18)');
+      glow(width*.48, height*.98, Math.max(width,height)*.36, 'rgba(108,218,218,.13)');
+
     };
     draw();
     if (!canvas.dataset.resizeBound) {
@@ -632,4 +667,22 @@ void main(){
 </script>
 <script>
 const API=(window.AI_DESKTOP_CONFIG?.apiBase||'').replace(/\/$/,'');let token=localStorage.getItem('gemchat_token')||'',current=null,conversations=[],usage={};const $=s=>document.querySelector(s);async function api(path,opts={}){const headers={'Content-Type':'application/json',...(opts.headers||{})};if(token)headers.Authorization='Bearer '+token;const r=await fetch(API+path,{...opts,headers,credentials:'include'});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'Ошибка сервера ('+r.status+')');return d}function showError(e){$('#authError').textContent=e.message||'Ошибка подключения.'}$('#login').addEventListener('submit',async e=>{e.preventDefault();$('#loginBtn').disabled=true;showError({message:'Входим…'});try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:e.target.username.value.trim(),password:e.target.password.value,rememberMe:true})});token=d.token||'';if(!token)throw Error('Сервер не выдал токен. Проверь ALLOWED_ORIGINS.');localStorage.setItem('gemchat_token',token);await boot();}catch(err){showError(err)}finally{$('#loginBtn').disabled=false}});async function boot(){const me=await api('/api/me');$('#auth').classList.add('hidden');$('#app').classList.remove('hidden');await refreshUsage();await loadConversations();if(!current&&conversations.length)await selectChat(conversations[0].id);if(!current)await createChat()}async function refreshUsage(){const d=await api('/api/gemchat/usage');usage=d.usage;renderQuota()}function renderQuota(){const q=usage[$('#model').value];$('#quota').textContent=q?`Осталось ${q.remaining}/${q.limit} сегодня`:''}async function loadConversations(){const d=await api('/api/gemchat/conversations');conversations=d.conversations;renderHistory()}function renderHistory(){const box=$('#history');box.innerHTML='';for(const c of conversations){const b=document.createElement('button');b.className='chatitem'+(Number(current)===c.id?' active':'');b.textContent=c.title||'Новый чат';b.onclick=()=>selectChat(c.id);box.append(b)}}function closeSide(){$('#sidebar').classList.remove('open');$('#overlay').classList.remove('show')}async function selectChat(id){current=Number(id);renderHistory();closeSide();const d=await api('/api/gemchat/conversations/'+current+'/messages');renderMessages(d.messages)}async function createChat(){const d=await api('/api/gemchat/conversations',{method:'POST',body:'{}'});current=d.conversation.id;await loadConversations();renderMessages([]);closeSide()}function renderMessages(list){const box=$('#messages');box.innerHTML='';if(!list.length){box.innerHTML='<div class="welcome"><h1>Чем займёмся?</h1><div>Выбери модель и напиши сообщение.</div></div>';return}for(const m of list)addBubble(m.role,m.content);box.scrollTop=box.scrollHeight}function addBubble(role,text){const box=$('#messages');const b=document.createElement('div');b.className='bubble '+(role==='user'?'user':'assistant');b.textContent=text;box.append(b);box.scrollTop=box.scrollHeight;return b}$('#newChat').onclick=createChat;$('#model').onchange=renderQuota;$('#menu').onclick=()=>{$('#sidebar').classList.add('open');$('#overlay').classList.add('show')};$('#overlay').onclick=closeSide;$('#logout').onclick=async()=>{localStorage.removeItem('gemchat_token');token='';current=null;conversations=[];$('#app').classList.add('hidden');$('#auth').classList.remove('hidden')};$('#prompt').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,150)+'px'});$('#composer').addEventListener('submit',async e=>{e.preventDefault();const text=$('#prompt').value.trim();if(!text||!current)return;const model=$('#model').value;$('#prompt').value='';$('#prompt').style.height='auto';addBubble('user',text);const wait=addBubble('assistant','Думаю…');$('#send').disabled=true;try{const d=await api('/api/gemchat/conversations/'+current+'/message',{method:'POST',body:JSON.stringify({content:text,model})});wait.textContent=d.answer;usage[model]={...usage[model],...d.usage};renderQuota();await loadConversations()}catch(err){wait.textContent='Ошибка: '+err.message;try{await refreshUsage()}catch{}}finally{$('#send').disabled=false;}});$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#composer').requestSubmit()}});(async()=>{if(token){try{await boot();return}catch{localStorage.removeItem('gemchat_token');token=''}}})();
-</script></body></html>
+</script><script>
+(() => {
+  const base = String(window.AI_DESKTOP_CONFIG?.apiBase || 'https://upgraded-meme-5ggq6rvrpq4x3pvr-3000.app.github.dev').replace(/\/$/, '');
+  const imageBase = base || location.origin;
+  const root = document.documentElement;
+  fetch(`${base}/api/site-appearance`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+    const w = data?.wallpaper; if (!w) return;
+    const image = `${imageBase}${w.image || '/wallpapers/mountain-chapel.jpg'}`;
+    const imageElement = document.getElementById('siteWallpaperImage'); if (imageElement) imageElement.src = image;
+    const set = (key, v) => root.style.setProperty(key, v);
+    const desktop = w.desktop || {}, mobile = w.mobile || {};
+    const fit = v => v.fit === 'fill' ? 'fill' : (['cover','contain'].includes(v.fit) ? v.fit : 'cover');
+    set('--global-wallpaper-image', `url("${image}")`);
+    set('--global-wallpaper-fit', fit(desktop)); set('--global-wallpaper-position', `${desktop.x ?? 50}% ${desktop.y ?? 45}%`); set('--global-wallpaper-zoom', String(Math.max(1, Number(desktop.zoom || 100) / 100)));
+    set('--global-wallpaper-mobile-fit', fit(mobile)); set('--global-wallpaper-mobile-position', `${mobile.x ?? 50}% ${mobile.y ?? 50}%`); set('--global-wallpaper-mobile-zoom', String(Math.max(1, Number(mobile.zoom || 100) / 100)));
+  }).catch(() => {});
+})();
+</script>
+</body></html>

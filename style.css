@@ -2114,212 +2114,9 @@ button:active,.game-card:active,.people-contact:active,.gift-choice:active{trans
 /* v1.40.17 beta — Python heartbeat client support (server-side). */
 
 
-/* Gruvbox redesign — warm, flat surfaces; layout and component placement unchanged. */
-:root,
-html[data-theme] {
-  color-scheme: dark !important;
-  --bg: #282828 !important;
-  --bg-soft: #1d2021 !important;
-  --panel: #32302f !important;
-  --panel-strong: #3c3836 !important;
-  --panel-soft: #3c3836 !important;
-  --line: #504945 !important;
-  --line-strong: #665c54 !important;
-  --text: #ebdbb2 !important;
-  --muted: #bdae93 !important;
-  --muted-2: #a89984 !important;
-  --accent: var(--gb-accent, #fabd2f) !important;
-  --accent-2: var(--gb-accent-strong, #d79921) !important;
-  --cyan: #83a598 !important;
-  --green: #b8bb26 !important;
-  --amber: #fabd2f !important;
-  --red: #fb4934 !important;
-  --shadow: 0 8px 24px rgba(0,0,0,.24) !important;
-  --radius-xl: 10px !important;
-  --radius-lg: 9px !important;
-  --radius-md: 7px !important;
-  --radius-sm: 5px !important;
-  --md-primary: var(--gb-accent, #fabd2f) !important;
-  --md-on-primary: #282828 !important;
-  --md-primary-container: var(--gb-accent-container, #50401d) !important;
-  --md-on-primary-container: var(--gb-accent, #fabd2f) !important;
-  --md-secondary: #83a598 !important;
-  --md-tertiary: #d3869b !important;
-  --md-bg: #282828 !important;
-  --md-surface: #32302f !important;
-  --md-surface-1: #3c3836 !important;
-  --md-surface-2: #3c3836 !important;
-  --md-surface-3: #504945 !important;
-  --md-surface-4: #665c54 !important;
-  --md-outline: #7c6f64 !important;
-  --md-outline-variant: #504945 !important;
-  --md-on-surface: #ebdbb2 !important;
-  --md-on-surface-variant: #bdae93 !important;
-  --md-error: #fb4934 !important;
-  --md-radius-xs: 3px !important;
-  --md-radius-sm: 5px !important;
-  --md-radius-md: 7px !important;
-  --md-radius-lg: 9px !important;
-  --md-radius-xl: 10px !important;
-}
+/* Gruvbox skin removed: the interface now uses the Liquid Glass material system. */
 
-html, body { background: #282828 !important; color: #ebdbb2 !important; }
-body { font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif !important; letter-spacing: 0 !important; }
-.desktop, html[data-theme="light"] .desktop { background: #282828 !important; background-image: none !important; }
-.desktop::before { display: none !important; }
-.ambient { display: none !important; }
-.auth-screen { background: #282828 !important; }
-.auth-window, .glass-card, .glass-panel, .window, .taskbar, .desktop-topline,
-.start-menu, .context-menu, .dialog-layer, .modal, .settings-note,
-.settings-card, .settings-section, .provider-card, .wallpaper-card,
-.chat-row, .people-sidebar, .people-chat, .people-chat-head, .people-composer,
-.ai-sidebar, .ai-chat-row.active, .notification-card {
-  color: #ebdbb2 !important;
-  background: #32302f !important;
-  border-color: #504945 !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,.24) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-.window { border-radius: 8px !important; }
-.taskbar, .desktop-topline, .start-menu { border-radius: 8px !important; }
-.window-header, .people-chat-head, .history-toolbar, .provider-heading,
-.settings-section > header, .chat-top {
-  background: #3c3836 !important;
-  border-color: #504945 !important;
-}
-.desktop-brand, .user-chip, .window-title, .window-heading, .settings-intro h2,
-.provider-heading h3, .about h2, .chat-row-info strong { color: #ebdbb2 !important; text-shadow: none !important; }
-.desktop-brand b, .logo span, .brand-mark, .message .who, .inline-label { color: #fabd2f !important; }
-.brand-mark, .app-symbol { background: #fabd2f !important; color: #282828 !important; box-shadow: none !important; border: 1px solid #d79921 !important; }
-.icon-tile { background: #504945 !important; color: #ebdbb2 !important; border: 1px solid #665c54 !important; box-shadow: none !important; }
-.desktop-icon { color: #d5c4a1 !important; text-shadow: none !important; }
-.desktop-icon:hover, .desktop-icon:focus-visible { background: #3c3836 !important; border-color: #665c54 !important; }
-button, input, textarea, select { font-family: inherit !important; }
-input, textarea, select {
-  color: #ebdbb2 !important; background: #1d2021 !important;
-  border: 1px solid #504945 !important; border-radius: 6px !important;
-  box-shadow: none !important;
-}
-input::placeholder, textarea::placeholder { color: #928374 !important; }
-input:focus, textarea:focus, select:focus { border-color: #d79921 !important; outline: 1px solid #d79921 !important; box-shadow: none !important; }
-.primary, button.primary, .send, .start-button, .wide.primary {
-  color: #282828 !important; background: #fabd2f !important;
-  border: 1px solid #d79921 !important; border-radius: 6px !important;
-  box-shadow: none !important; text-shadow: none !important;
-}
-.primary:hover, button.primary:hover, .send:hover, .start-button:hover {
-  color: #1d2021 !important; background: #fe8019 !important;
-  border-color: #fe8019 !important; box-shadow: none !important; filter: none !important;
-}
-.secondary, .tab, .theme-swatch, .wallpaper-upload, .provider-actions button,
-.chat-row-actions button, .message-action, .task-item {
-  color: #d5c4a1 !important; background: #504945 !important;
-  border: 1px solid #665c54 !important; border-radius: 6px !important; box-shadow: none !important;
-}
-.tab.active, .segmented button.selected, .theme-swatch.selected,
-.wallpaper-card.selected, .task-item.active, .chat-row.active,
-.ai-chat-row.active, .chatitem.active {
-  color: #fabd2f !important; background: #50401d !important;
-  border-color: #d79921 !important; box-shadow: inset 2px 0 #fabd2f !important;
-}
-.start-menu button, .desktop-icon, .chat-row, .people-contact, .ai-chat-open,
-.ai-chat-delete, .task-item { color: #d5c4a1 !important; }
-.chat-row:hover, .people-contact:hover, .provider-card:hover, .wallpaper-card:hover,
-.ai-chat-row:hover, .start-menu button:hover {
-  background: #504945 !important; border-color: #7c6f64 !important;
-}
-.message, .people-bubble { border-radius: 8px !important; border-color: #504945 !important; }
-.message.user, .people-message.mine .people-bubble {
-  color: #ebdbb2 !important; background: #50401d !important; border-color: #d79921 !important;
-}
-.message.assistant, .people-bubble {
-  color: #ebdbb2 !important; background: #3c3836 !important; border-color: #504945 !important;
-}
-.message.error-message { color: #fb4934 !important; background: #3c2020 !important; border-color: #fb4934 !important; }
-.composer, .people-composer { background: #32302f !important; border-color: #665c54 !important; border-radius: 8px !important; box-shadow: none !important; }
-.composer textarea, .people-composer textarea { background: transparent !important; border: 0 !important; outline: 0 !important; }
-.error, .error-message, .form-error { color: #fb4934 !important; }
-.success, .success-message, .online-dot, .tray-status i { color: #b8bb26 !important; }
-a, .link-button { color: #83a598 !important; }
-a:hover, .link-button:hover { color: #8ec07c !important; }
-.badge, .chip, .pill { box-shadow: none !important; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #282828; }
-::-webkit-scrollbar-thumb { background: #665c54; border: 2px solid #282828; border-radius: 5px; }
-::-webkit-scrollbar-thumb:hover { background: #7c6f64; }
-::selection { color: #282828; background: #fabd2f; }
-
-/* Gruvbox also applies when the old light-theme preference is stored. */
-html[data-theme="light"] body, html[data-theme="light"] .desktop { background: #282828 !important; color: #ebdbb2 !important; }
-html[data-theme="light"] .desktop-topline, html[data-theme="light"] .taskbar,
-html[data-theme="light"] .start-menu, html[data-theme="light"] .window,
-html[data-theme="light"] .window-header, html[data-theme="light"] input,
-html[data-theme="light"] textarea, html[data-theme="light"] select,
-html[data-theme="light"] .chat-row, html[data-theme="light"] .provider-card {
-  color: #ebdbb2 !important; background: #32302f !important; border-color: #504945 !important;
-}
-html[data-theme="light"] .message.user, html[data-theme="light"] .people-message.mine .people-bubble { color: #ebdbb2 !important; background: #50401d !important; }
-html[data-theme="light"] .message.assistant, html[data-theme="light"] .people-bubble { color: #ebdbb2 !important; background: #3c3836 !important; }
-
-
-/* Gruvbox accent variants — settings change the accent without leaving the Gruvbox base palette. */
-:root {
-  --gb-accent: #fabd2f;
-  --gb-accent-strong: #d79921;
-  --gb-accent-hover: #fe8019;
-  --gb-accent-container: #50401d;
-  --gb-on-accent: #282828;
-  --accent: var(--gb-accent, #fabd2f) !important;
-  --accent-2: var(--gb-accent-strong, #d79921) !important;
-  --md-primary: var(--gb-accent, #fabd2f) !important;
-  --md-primary-container: var(--gb-accent-container, #50401d) !important;
-  --md-on-primary-container: var(--gb-accent, #fabd2f) !important;
-}
-.primary, button.primary, .send, .start-button, .wide.primary {
-  color: var(--gb-on-accent, #282828) !important;
-  background: var(--gb-accent, #fabd2f) !important;
-  border-color: var(--gb-accent-strong, #d79921) !important;
-}
-.primary:hover, button.primary:hover, .send:hover, .start-button:hover {
-  color: #282828 !important;
-  background: var(--gb-accent-hover, #fe8019) !important;
-  border-color: var(--gb-accent-hover, #fe8019) !important;
-}
-.tab.active, .segmented button.selected, .theme-swatch.selected,
-.task-item.active, .chat-row.active, .ai-chat-row.active, .chatitem.active {
-  color: var(--gb-accent, #fabd2f) !important;
-  background: var(--gb-accent-container, #50401d) !important;
-  border-color: var(--gb-accent-strong, #d79921) !important;
-  box-shadow: inset 2px 0 var(--gb-accent, #fabd2f) !important;
-}
-.desktop-brand b, .logo span, .brand-mark, .message .who, .inline-label,
-.welcome h1, .people-poll-head, .people-streak-label, .room-card-handle {
-  color: var(--gb-accent, #fabd2f) !important;
-}
-.brand-mark, .app-symbol {
-  background: var(--gb-accent, #fabd2f) !important;
-  border-color: var(--gb-accent-strong, #d79921) !important;
-  color: var(--gb-on-accent, #282828) !important;
-}
-.message.user, .people-message.mine .people-bubble {
-  color: #ebdbb2 !important;
-  background: var(--gb-accent-container, #50401d) !important;
-  border-color: var(--gb-accent-strong, #d79921) !important;
-}
-.scale-setting input { accent-color: var(--gb-accent, #fabd2f) !important; }
-.gruvbox-appearance .theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.gruvbox-appearance .theme-swatch { width: 100%; justify-content: flex-start; border-radius: 6px !important; background: #3c3836 !important; border-color: #504945 !important; }
-.gruvbox-appearance .theme-swatch span { background: var(--swatch) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--swatch) 20%, transparent) !important; }
-.gruvbox-appearance .theme-swatch.selected { color: var(--gb-accent) !important; background: var(--gb-accent-container) !important; border-color: var(--gb-accent-strong) !important; box-shadow: inset 3px 0 var(--gb-accent) !important; }
-.gruvbox-appearance .appearance-section { background: #32302f !important; border: 1px solid #504945 !important; border-radius: 8px !important; }
-.gruvbox-appearance .appearance-hint { color: #a89984 !important; }
-@media (max-width: 520px) { .gruvbox-appearance .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-input:focus, textarea:focus, select:focus { border-color: var(--gb-accent-strong, #d79921) !important; outline-color: var(--gb-accent-strong, #d79921) !important; }
-::selection { color: var(--gb-on-accent, #282828) !important; background: var(--gb-accent, #fabd2f) !important; }
-
-/* v1.40.20 beta — Gruvbox motion system.
+/* v1.40.20 beta — restrained motion system, compatible with Liquid Glass.
    Intent: tactile, restrained feedback; preserve every existing layout and control position. */
 :root {
   --motion-fast: 140ms;
@@ -2332,17 +2129,17 @@ input:focus, textarea:focus, select:focus { border-color: var(--gb-accent-strong
 @property --gb-accent {
   syntax: '<color>';
   inherits: true;
-  initial-value: #fabd2f;
+  initial-value: #b9dcff;
 }
 @property --gb-accent-strong {
   syntax: '<color>';
   inherits: true;
-  initial-value: #d79921;
+  initial-value: #78b7f1;
 }
 @property --gb-accent-container {
   syntax: '<color>';
   inherits: true;
-  initial-value: #50401d;
+  initial-value: #294c70;
 }
 
 /* All existing controls keep their geometry; only feedback states are animated. */
@@ -2513,117 +2310,248 @@ input:focus, textarea:focus, select:focus {
 
 
 
-/* ================================================================
-   LIQUID GLASS — Gruvbox-tinted materials, unchanged page geometry.
-   Real refraction is provided by the locally bundled Liquid Glass engine;
-   these rules are the readable CSS fallback and the material tint.
-   ================================================================ */
+/* Previous Gruvbox material layer removed; current Liquid Glass layer is defined below. */
+
+/* v1.40.24 — Liquid Glass materials and global responsive wallpaper. */
 :root {
-  --lg-bg: #1d2021;
-  --lg-surface: rgba(50,48,47,.48);
-  --lg-surface-strong: rgba(60,56,54,.70);
-  --lg-edge: rgba(235,219,178,.22);
-  --lg-edge-soft: rgba(235,219,178,.12);
-  --lg-highlight: rgba(255,248,225,.26);
-  --lg-shadow: 0 22px 60px rgba(0,0,0,.38), 0 4px 16px rgba(0,0,0,.18);
-  --lg-accent: var(--gb-accent, #fabd2f);
-  --lg-accent-strong: var(--gb-accent-strong, #d79921);
-  --lg-ease: cubic-bezier(.2,.75,.2,1);
+  --lg-bg:#101827; --lg-surface:rgba(23,34,52,.28); --lg-surface-strong:rgba(25,38,59,.46);
+  --lg-edge:rgba(225,240,255,.25); --lg-edge-soft:rgba(225,240,255,.14);
+  --lg-highlight:rgba(255,255,255,.32); --lg-shadow:0 24px 70px rgba(1,8,20,.28),0 5px 18px rgba(1,8,20,.16);
+  --lg-accent:#b9dcff; --lg-accent-strong:#78b7f1; --lg-accent-hover:#d5eaff;
+  --lg-accent-container:rgba(74,132,190,.25); --lg-ease:cubic-bezier(.2,.75,.2,1);
+  --glass-bezel:24; --glass-depth:27; --glass-gap:5; --glass-ior:1.48;
+  --glass-blur:3.4; --glass-saturate:1.65; --glass-shine:.38; --glass-rim:1.35;
+  --glass-accent:var(--lg-accent); --glass-tint:rgba(30,50,78,.30);
+  --gb-bg:#101827; --gb-panel:#1c2a3e; --gb-line:rgba(225,240,255,.2); --gb-text:#edf5ff;
+  --gb-accent:var(--lg-accent); --gb-accent-strong:var(--lg-accent-strong); --gb-accent-hover:var(--lg-accent-hover);
+  --gb-accent-container:var(--lg-accent-container); --gb-on-accent:#102033;
+  color-scheme:dark;
 }
-.glass-card, .glass-panel, .window, .desktop-topline, .taskbar, .start-menu,
-.dialog-card, .toast, .provider-card, .chat-row, .settings-note, .settings-card,
-.people-chat-head, .people-composer, .composer {
-  --glass-bezel: 18;
-  --glass-depth: 22;
-  --glass-gap: 5;
-  --glass-ior: 1.45;
-  --glass-blur: 2.5;
-  --glass-saturate: 1.35;
-  --glass-shine: .30;
-  --glass-rim: 1.2;
-  --glass-accent: var(--gb-accent, #fabd2f);
-  --glass-tint: rgba(80,73,69,.36);
+html,body { background:transparent!important; color:#eef5ff!important; }
+body { isolation:isolate; position:relative; background:transparent!important; }
+#siteWallpaperImage { position:fixed; inset:0; z-index:-2; display:block; width:100%; height:100%; object-fit:var(--wallpaper-desktop-fit,cover); object-position:var(--wallpaper-desktop-position,50% 45%); transform:scale(var(--wallpaper-desktop-zoom,1)); transform-origin:center; will-change:transform; pointer-events:none; }
+#siteWallpaperShade { position:fixed; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(180deg,rgba(7,14,27,.10),rgba(7,14,27,var(--wallpaper-overlay,.18)) 70%,rgba(7,14,27,.30)); }
+#liquidGlassBackdrop { z-index:-1!important; background:transparent!important; opacity:.2; mix-blend-mode:screen; }
+.auth-screen,.desktop,.window-body,.window-content { background:transparent!important; }
+.ambient-one { background:radial-gradient(circle,rgba(105,183,255,.17),transparent 68%)!important; }
+.ambient-two { background:radial-gradient(circle,rgba(172,139,255,.15),transparent 68%)!important; }
+.glass-card,.glass-panel,.window,.desktop-topline,.taskbar,.start-menu,.dialog-card,.toast,.context-menu,.modal,
+.provider-card,.chat-row,.settings-note,.settings-card,.people-chat-head,.people-composer,.composer,.sidebar,
+.auth-window,.window-header,.appearance-section,.wallpaper-device-card {
+  --glass-bezel:22; --glass-depth:28; --glass-gap:5; --glass-ior:1.48; --glass-blur:3.5; --glass-saturate:1.65; --glass-shine:.38; --glass-rim:1.35;
+  background:linear-gradient(145deg,rgba(228,241,255,.18),rgba(31,47,72,.28) 52%,rgba(11,20,36,.30))!important;
+  border:1px solid rgba(235,246,255,.22)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.31),inset 0 -1px 0 rgba(8,17,30,.24),0 22px 64px rgba(1,8,20,.24)!important;
+  -webkit-backdrop-filter:blur(34px) saturate(1.7) brightness(1.08)!important;
+  backdrop-filter:blur(34px) saturate(1.7) brightness(1.08)!important;
 }
-html, body { background: #1d2021 !important; color: #ebdbb2; }
+.window { background:linear-gradient(145deg,rgba(229,242,255,.17),rgba(25,40,64,.30))!important; }
+.window-header,.desktop-topline,.taskbar { background:linear-gradient(135deg,rgba(237,247,255,.20),rgba(37,55,82,.30))!important; border-color:rgba(235,246,255,.24)!important; }
+.window-header { border-bottom:1px solid rgba(240,248,255,.17)!important; }
+.window-body { background:rgba(14,25,43,.10)!important; }
+.start-menu { background:linear-gradient(145deg,rgba(229,241,255,.25),rgba(20,33,54,.54))!important; }
+.dialog-layer { background:rgba(5,11,22,.30)!important; -webkit-backdrop-filter:blur(18px) saturate(1.35)!important; backdrop-filter:blur(18px) saturate(1.35)!important; }
+.toast { background:linear-gradient(145deg,rgba(228,241,255,.30),rgba(21,35,57,.55))!important; }
+.message,.people-bubble,.bubble { -webkit-backdrop-filter:blur(20px) saturate(1.55)!important; backdrop-filter:blur(20px) saturate(1.55)!important; border:1px solid rgba(231,243,255,.15)!important; box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 9px 24px rgba(1,8,20,.12)!important; }
+.message.user,.people-message.mine .people-bubble { background:linear-gradient(135deg,color-mix(in srgb,var(--lg-accent) 26%,rgba(35,57,84,.40)),rgba(45,75,110,.30))!important; border-color:color-mix(in srgb,var(--lg-accent) 35%,rgba(255,255,255,.15))!important; color:#f2f8ff!important; }
+.message.assistant,.people-bubble { background:linear-gradient(145deg,rgba(220,235,255,.15),rgba(20,34,54,.28))!important; color:#eef5ff!important; }
+input,textarea,select { background:rgba(8,19,35,.34)!important; color:#f0f6ff!important; border:1px solid rgba(227,241,255,.21)!important; box-shadow:inset 0 1px 5px rgba(0,0,0,.12)!important; -webkit-backdrop-filter:blur(18px) saturate(1.4)!important; backdrop-filter:blur(18px) saturate(1.4)!important; }
+input::placeholder,textarea::placeholder { color:rgba(227,239,255,.55)!important; }
+input:focus,textarea:focus,select:focus { border-color:color-mix(in srgb,var(--lg-accent) 78%,white)!important; box-shadow:0 0 0 3px color-mix(in srgb,var(--lg-accent) 20%,transparent),inset 0 1px 4px rgba(0,0,0,.12)!important; }
+button.primary,.primary { color:#102033!important; background:linear-gradient(145deg,color-mix(in srgb,var(--lg-accent) 93%,white 7%),var(--lg-accent-strong))!important; border:1px solid rgba(255,255,255,.38)!important; box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 8px 22px color-mix(in srgb,var(--lg-accent) 20%,transparent)!important; }
+button.secondary,.secondary { color:#edf6ff!important; background:linear-gradient(145deg,rgba(244,249,255,.16),rgba(42,61,88,.32))!important; border:1px solid rgba(232,244,255,.20)!important; box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 16px rgba(0,0,0,.10)!important; }
+button:hover:not(:disabled),.theme-swatch:hover { border-color:color-mix(in srgb,var(--lg-accent) 48%,white 10%)!important; }
+.theme-swatch.selected { background:color-mix(in srgb,var(--lg-accent) 19%,rgba(24,40,62,.42))!important; border-color:var(--lg-accent)!important; box-shadow:0 0 0 2px color-mix(in srgb,var(--lg-accent) 20%,transparent),inset 0 1px 0 rgba(255,255,255,.26)!important; }
+.appearance-page.liquid-appearance .appearance-section { background:linear-gradient(145deg,rgba(221,237,255,.12),rgba(18,31,51,.24))!important; border:1px solid rgba(229,242,255,.16)!important; border-radius:18px!important; -webkit-backdrop-filter:blur(24px) saturate(1.5)!important; backdrop-filter:blur(24px) saturate(1.5)!important; }
+.liquid-appearance .appearance-hint,.liquid-appearance .appearance-heading p { color:rgba(229,240,255,.68)!important; }
+.liquid-appearance .theme-swatch { border-radius:14px!important; background:rgba(219,235,255,.09)!important; border-color:rgba(230,242,255,.14)!important; }
+.liquid-appearance .theme-swatch span { background:var(--swatch)!important; box-shadow:0 0 0 3px color-mix(in srgb,var(--swatch) 24%,transparent)!important; }
+.wallpaper-section-heading,.wallpaper-device-title,.wallpaper-actions { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.wallpaper-admin-tag { font-size:10px;font-weight:800;letter-spacing:.12em;color:#b9dcff;background:rgba(123,184,242,.16);border:1px solid rgba(185,220,255,.28);padding:6px 9px;border-radius:999px; }
+.wallpaper-preview { height:190px;border-radius:18px;overflow:hidden;position:relative;margin:14px 0 18px;border:1px solid rgba(239,248,255,.28);background-image:linear-gradient(rgba(6,13,24,var(--preview-overlay,.18)),rgba(6,13,24,var(--preview-overlay,.18))),var(--site-wallpaper-image,url('/wallpapers/mountain-chapel.jpg'));background-size:cover;box-shadow:0 12px 30px rgba(0,0,0,.18); }
+.wallpaper-preview::before { content:"";position:absolute;inset:0;background-image:var(--site-wallpaper-image,url('/wallpapers/mountain-chapel.jpg'));background-size:var(--preview-fit,cover);background-position:var(--preview-position,50% 45%);background-repeat:no-repeat;transform:scale(var(--preview-zoom,1)); }
+.wallpaper-preview-glass { position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:3px;padding:13px 17px;border-radius:14px;border:1px solid rgba(255,255,255,.28);background:rgba(220,238,255,.18);color:white;-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 25px rgba(0,0,0,.18); }
+.wallpaper-preview-glass small { color:rgba(255,255,255,.75); }
+.wallpaper-device-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.wallpaper-device-card { padding:14px;border-radius:16px!important;background:rgba(225,240,255,.08)!important; }
+.wallpaper-device-title { margin-bottom:10px; }
+.wallpaper-device-title span { font-size:11px;color:rgba(225,240,255,.58); }
+.wallpaper-device-card label,.wallpaper-overlay-control { display:block;margin:10px 0;color:#eaf3ff;font-size:12px; }
+.wallpaper-device-card output,.wallpaper-overlay-control output { float:right;color:#b9dcff;font-variant-numeric:tabular-nums; }
+.wallpaper-device-card select { width:100%;margin-top:6px;padding:9px;border-radius:10px; }
+.wallpaper-device-card input[type=range],.wallpaper-overlay-control input[type=range] { display:block;width:100%;margin-top:7px;accent-color:#9bcfff; }
+.wallpaper-actions { justify-content:flex-end; margin-top:14px; }
+.wallpaper-actions button { width:auto; }
+@media(max-width:760px) {
+  #siteWallpaperImage { object-fit:var(--wallpaper-mobile-fit,cover);object-position:var(--wallpaper-mobile-position,50% 50%);transform:scale(var(--wallpaper-mobile-zoom,1)); }
+  .wallpaper-device-grid { grid-template-columns:1fr; }
+  .wallpaper-preview { height:150px; }
+  .glass-card,.glass-panel,.window,.desktop-topline,.taskbar,.start-menu,.dialog-card,.toast,.composer { -webkit-backdrop-filter:blur(26px) saturate(1.55)!important;backdrop-filter:blur(26px) saturate(1.55)!important; }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .glass-card,.glass-panel,.window,.desktop-topline,.taskbar,.start-menu,.dialog-card,.toast,.composer { background:rgba(18,30,48,.88)!important; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  .glass-card,.glass-panel,.window,.desktop-topline,.taskbar,.start-menu,.dialog-card,.toast,.composer { -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(18,30,48,.90)!important; }
+}
+
+.wallpaper-preview-grid { display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:14px;margin:14px 0 18px; }
+.wallpaper-preview { margin:0!important;min-width:0; }
+.wallpaper-preview.desktop-preview { aspect-ratio:16/9;height:auto; }
+.wallpaper-preview.mobile-preview { width:100%;height:auto;aspect-ratio:9/16;border-radius:20px; }
+.wallpaper-preview::before { background-size:var(--preview-fit,cover);background-position:var(--preview-position,50% 45%);background-repeat:no-repeat;transform:scale(var(--preview-zoom,1)); }
+.wallpaper-preview::after { content:"";position:absolute;inset:0;background:rgba(7,14,27,var(--preview-overlay,.18));pointer-events:none; }
+.wallpaper-preview-glass { z-index:1; }
+@media(max-width:760px){.wallpaper-preview-grid{grid-template-columns:minmax(0,1fr) 90px;gap:10px}.wallpaper-preview.mobile-preview{height:auto}.wallpaper-preview.desktop-preview{height:auto}}
+
+
+/* v1.40.24 — fully translucent Liquid Glass surfaces over the shared wallpaper. */
+:root {
+  --bg: #101827; --bg-soft: rgba(17,29,47,.42);
+  --panel: rgba(24,39,61,.34); --panel-strong: rgba(24,40,63,.56);
+  --panel-soft: rgba(235,245,255,.08);
+  --line: rgba(228,241,255,.18); --line-strong: rgba(228,241,255,.30);
+  --text: #eef5ff; --muted: rgba(225,237,251,.70); --muted-2: rgba(225,237,251,.48);
+  --accent: var(--lg-accent); --accent-2: var(--lg-accent-strong);
+  --cyan: #8dd9eb; --green: #9de0c4; --amber: #f0cf91; --red: #ff9ba8;
+  --md-primary: var(--lg-accent); --md-on-primary: #102033;
+  --md-primary-container: var(--lg-accent-container); --md-on-primary-container: #edf6ff;
+  --md-secondary: #a8d0f1; --md-tertiary: #c2b5ff;
+  --md-bg: #101827; --md-surface: rgba(23,37,58,.34);
+  --md-surface-1: rgba(31,49,74,.42); --md-surface-2: rgba(40,61,89,.48);
+  --md-surface-3: rgba(59,83,114,.54); --md-surface-4: rgba(77,101,132,.60);
+  --md-outline: rgba(225,240,255,.28); --md-outline-variant: rgba(225,240,255,.16);
+  --md-on-surface: #eef5ff; --md-on-surface-variant: rgba(225,237,251,.72);
+  --md-error: #ff9ba8;
+}
+html, body { background: transparent !important; color: #eef5ff !important; }
 body { position: relative; isolation: isolate; background: transparent !important; }
-#liquidGlassBackdrop {
-  position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%;
-  pointer-events: none; opacity: 1;
+.desktop, .auth-screen { background: transparent !important; }
+.desktop::before { display: none !important; }
+#siteWallpaperImage { z-index: -2; }
+#siteWallpaperShade { z-index: -1; }
+.glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+.start-menu, .context-menu, .dialog-card, .dialog-layer, .modal, .toast,
+.provider-card, .chat-row, .settings-note, .settings-card, .settings-section,
+.appearance-section, .wallpaper-card, .wallpaper-device-card, .people-sidebar,
+.people-chat, .people-chat-head, .people-composer, .ai-sidebar, .ai-chat-row,
+.notification-card, .history-toolbar, .provider-heading, .chat-top, .mobile-chat-drawer,
+.sidebar, .top, .card, .composer {
+  background: linear-gradient(145deg, rgba(235,245,255,.19), rgba(38,58,86,.30) 52%, rgba(9,20,37,.33)) !important;
+  border: 1px solid rgba(235,246,255,.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.31), inset 0 -1px 0 rgba(7,17,31,.20),
+    0 18px 52px rgba(1,8,20,.22) !important;
+  -webkit-backdrop-filter: blur(34px) saturate(1.7) brightness(1.08) !important;
+  backdrop-filter: blur(34px) saturate(1.7) brightness(1.08) !important;
 }
-.auth-screen, .desktop { background: transparent !important; }
-.ambient-one { background: radial-gradient(circle, rgba(215,153,33,.17), transparent 68%) !important; }
-.ambient-two { background: radial-gradient(circle, rgba(69,133,136,.17), transparent 68%) !important; }
-.glass-card, .glass-panel, .window, .desktop-topline, .taskbar, .start-menu,
-.dialog-card, .toast, .provider-card, .chat-row, .settings-note, .settings-card,
-.people-chat-head, .people-composer, .composer {
-  background: linear-gradient(145deg, rgba(80,73,69,.54), rgba(40,40,40,.40)) !important;
-  border: 1px solid var(--lg-edge) !important;
-  box-shadow: inset 0 1px 0 var(--lg-highlight), inset 0 -1px 0 rgba(0,0,0,.18), var(--lg-shadow) !important;
-  -webkit-backdrop-filter: blur(25px) saturate(1.42);
-  backdrop-filter: blur(25px) saturate(1.42);
+.window { background: linear-gradient(145deg, rgba(231,243,255,.17), rgba(23,39,62,.32)) !important; }
+.window-header, .desktop-topline, .taskbar {
+  background: linear-gradient(135deg, rgba(241,248,255,.21), rgba(36,55,83,.31)) !important;
+  border-color: rgba(235,246,255,.25) !important;
 }
-.window { overflow: hidden; }
-.window-header { background: linear-gradient(180deg, rgba(235,219,178,.075), rgba(50,48,47,.10)) !important; border-bottom: 1px solid var(--lg-edge-soft) !important; }
-.window-body { background: transparent !important; }
-.desktop-topline, .taskbar { background: linear-gradient(135deg, rgba(80,73,69,.56), rgba(40,40,40,.42)) !important; }
-.start-menu { background: linear-gradient(150deg, rgba(80,73,69,.82), rgba(40,40,40,.76)) !important; }
-.dialog-layer { background: rgba(13,15,15,.48) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.toast { background: linear-gradient(145deg, rgba(60,56,54,.92), rgba(40,40,40,.84)) !important; }
+.window-header { border-bottom-color: rgba(240,248,255,.17) !important; }
+.window-body, .window-content { background: rgba(10,23,41,.09) !important; }
+.start-menu { background: linear-gradient(145deg, rgba(226,240,255,.25), rgba(18,33,54,.54)) !important; }
+.dialog-layer { background: rgba(5,11,22,.28) !important; }
+.toast, .notification-card { background: linear-gradient(145deg, rgba(230,242,255,.28), rgba(19,34,56,.52)) !important; }
 .message, .people-bubble, .bubble {
-  -webkit-backdrop-filter: blur(15px) saturate(1.28);
-  backdrop-filter: blur(15px) saturate(1.28);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 5px 18px rgba(0,0,0,.12);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5) !important;
+  backdrop-filter: blur(20px) saturate(1.5) !important;
+  border: 1px solid rgba(231,243,255,.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 8px 22px rgba(1,8,20,.12) !important;
 }
 .message.user, .people-message.mine .people-bubble {
-  background: color-mix(in srgb, var(--lg-accent) 21%, rgba(60,56,54,.70)) !important;
-  border-color: color-mix(in srgb, var(--lg-accent) 43%, rgba(235,219,178,.12)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lg-accent) 25%, rgba(35,57,84,.35)), rgba(45,75,110,.28)) !important;
+  border-color: color-mix(in srgb, var(--lg-accent) 38%, rgba(255,255,255,.15)) !important;
+  color: #f2f8ff !important;
 }
-.message.assistant, .people-bubble { background: rgba(60,56,54,.56) !important; border-color: var(--lg-edge-soft) !important; }
-.composer, .people-composer { border-radius: 22px !important; }
+.message.assistant, .people-bubble { background: linear-gradient(145deg, rgba(220,235,255,.15), rgba(20,34,54,.27)) !important; color: #eef5ff !important; }
 input, textarea, select {
-  background: rgba(29,32,33,.54) !important;
-  border-color: rgba(235,219,178,.19) !important;
-  box-shadow: inset 0 1px 3px rgba(0,0,0,.20) !important;
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  background: rgba(8,19,35,.32) !important; color: #f0f6ff !important;
+  border: 1px solid rgba(227,241,255,.21) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
 }
+input::placeholder, textarea::placeholder { color: rgba(227,239,255,.55) !important; }
 input:focus, textarea:focus, select:focus {
-  border-color: color-mix(in srgb, var(--lg-accent) 72%, white 8%) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 18%, transparent), inset 0 1px 3px rgba(0,0,0,.16) !important;
+  border-color: color-mix(in srgb, var(--lg-accent) 78%, white) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 20%, transparent), inset 0 1px 4px rgba(0,0,0,.12) !important;
 }
-button.apple-button { --tint: var(--lg-accent); }
-button.primary.apple-button, .primary.apple-button {
-  color: var(--gb-on-accent, #282828) !important;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--lg-accent) 92%, white 8%), var(--lg-accent-strong)) !important;
-  border: 1px solid color-mix(in srgb, var(--lg-accent) 76%, white 24%) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.12), 0 7px 22px color-mix(in srgb, var(--lg-accent) 16%, transparent) !important;
+button.primary, .primary {
+  color: #102033 !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--lg-accent) 93%, white 7%), var(--lg-accent-strong)) !important;
+  border: 1px solid rgba(255,255,255,.38) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.48), 0 8px 22px color-mix(in srgb, var(--lg-accent) 20%, transparent) !important;
 }
-button.secondary.apple-button, .secondary.apple-button {
-  color: #ebdbb2 !important;
-  background: linear-gradient(145deg, rgba(235,219,178,.13), rgba(80,73,69,.24)) !important;
-  border: 1px solid rgba(235,219,178,.20) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 5px 14px rgba(0,0,0,.12) !important;
+button.secondary, .secondary {
+  color: #edf6ff !important;
+  background: linear-gradient(145deg, rgba(244,249,255,.16), rgba(42,61,88,.30)) !important;
+  border: 1px solid rgba(232,244,255,.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 16px rgba(0,0,0,.10) !important;
 }
-.start-button.apple-button { background: linear-gradient(145deg, color-mix(in srgb, var(--lg-accent) 32%, transparent), rgba(80,73,69,.45)) !important; color: #fbf1c7 !important; border-color: color-mix(in srgb, var(--lg-accent) 42%, transparent) !important; }
-button.apple-button:focus-visible { outline: 2px solid var(--lg-accent) !important; outline-offset: 3px; }
-button.apple-button:disabled { opacity: .48; filter: saturate(.55); }
-.theme-swatch.selected, .wallpaper-card.selected, .segmented button.selected {
-  border-color: var(--lg-accent) !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 24%, transparent), inset 0 1px 0 rgba(255,255,255,.18) !important;
+.tab.active, .segmented button.selected, .theme-swatch.selected, .task-item.active,
+.chat-row.active, .ai-chat-row.active, .chatitem.active {
+  color: var(--lg-accent) !important;
+  background: color-mix(in srgb, var(--lg-accent) 17%, rgba(22,39,62,.42)) !important;
+  border-color: color-mix(in srgb, var(--lg-accent) 48%, white 8%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 1px color-mix(in srgb, var(--lg-accent) 13%, transparent) !important;
 }
-.chat-row:hover, .provider-card:hover, .people-contact:hover, .people-result:hover { border-color: color-mix(in srgb, var(--lg-accent) 38%, var(--lg-edge)) !important; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-card, .glass-panel, .window, .desktop-topline, .taskbar, .start-menu,
-  .dialog-card, .toast, .provider-card, .chat-row, .composer {
-    background: rgba(50,48,47,.96) !important;
+a, .link-button { color: #a9d8ff !important; }
+a:hover, .link-button:hover { color: #d3ebff !important; }
+.error, .error-message, .form-error { color: #ff9ba8 !important; }
+.success, .success-message { color: #9de0c4 !important; }
+::selection { color: #102033 !important; background: var(--lg-accent) !important; }
+@media (max-width: 760px) {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .people-sidebar, .ai-sidebar {
+    -webkit-backdrop-filter: blur(25px) saturate(1.48) !important;
+    backdrop-filter: blur(25px) saturate(1.48) !important;
   }
 }
-@media (max-width: 760px) {
-  .window, .taskbar, .desktop-topline, .start-menu, .dialog-card, .composer { --glass-depth: 14; --glass-blur: 1.8; backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .sidebar, .card {
+    background: rgba(18,30,48,.89) !important;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-card, .glass-panel, .window, .desktop-topline, .taskbar, .start-menu,
-  .dialog-card, .toast, .provider-card, .chat-row, .composer {
+  .glass-card, .glass-panel, .window, .window-header, .desktop-topline, .taskbar,
+  .start-menu, .dialog-card, .toast, .composer, .sidebar, .card {
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-    background: #32302f !important;
+    background: rgba(18,30,48,.91) !important;
   }
+}
+
+
+/* v1.40.24 — cinematic login-to-workspace cross-fade. */
+.auth-screen { z-index: 100; will-change: opacity, transform, filter; }
+.desktop { z-index: 1; }
+.auth-screen.auth-screen-leaving {
+  pointer-events: none;
+  animation: auth-screen-fade-out 560ms cubic-bezier(.22,.72,.18,1) both;
+}
+.desktop.workspace-fade-in {
+  transform-origin: 50% 48%;
+  will-change: opacity, transform, filter;
+  animation: workspace-screen-fade-in 560ms cubic-bezier(.18,.78,.22,1) both;
+}
+.auth-screen.auth-screen-returning {
+  animation: auth-screen-fade-in 480ms cubic-bezier(.18,.78,.22,1) both;
+}
+@keyframes auth-screen-fade-out {
+  0% { opacity:1; transform:scale(1); filter:blur(0); }
+  55% { opacity:.58; transform:scale(1.012); filter:blur(3px); }
+  100% { opacity:0; transform:scale(1.026); filter:blur(10px); }
+}
+@keyframes workspace-screen-fade-in {
+  0% { opacity:0; transform:scale(.986); filter:blur(9px); }
+  58% { opacity:1; transform:scale(1.002); filter:blur(1px); }
+  100% { opacity:1; transform:scale(1); filter:blur(0); }
+}
+@keyframes auth-screen-fade-in {
+  0% { opacity:0; transform:scale(1.018); filter:blur(8px); }
+  100% { opacity:1; transform:scale(1); filter:blur(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-screen.auth-screen-leaving,.auth-screen.auth-screen-returning,.desktop.workspace-fade-in { animation:none!important; }
 }
