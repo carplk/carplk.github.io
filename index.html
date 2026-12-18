@@ -8,13 +8,17 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
     <title>Чат</title>
-  <link rel="stylesheet" href="/style.css?v=gruvbox-2026-12-18">
+  <link rel="stylesheet" href="/style.css?v=liquid-glass-2026-12-18-01">
   <script src="/config.js?v=1.29.8-beta-app-updates-html-upload-01"></script>
+  <script src="/vendor/liquid-glass.min.js?v=1.4.1" defer></script>
+  <script src="/vendor/apple-buttons.js?v=1.0.0" defer></script>
+  <script src="/liquid-ui-init.js?v=1.40.21-beta" defer></script>
   <script src="/chess-engine.js?v=1.29.8-beta-app-updates-html-upload-01" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
   <script src="/app.js?v=1.29.8-beta-app-updates-html-upload-01" defer></script>
 </head>
-<body>
+<body data-glass-source="#liquidGlassBackdrop">
+  <canvas id="liquidGlassBackdrop" aria-hidden="true" tabindex="-1"></canvas>
   <div id="pagesUpdateBanner" class="pages-update-banner hidden" role="status" aria-live="polite">
     <span class="pages-update-icon" aria-hidden="true">↻</span>
     <span data-banner-message>Доступна другая версия сайта.</span>
