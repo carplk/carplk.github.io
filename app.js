@@ -2,8 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.26-beta-liquid-glass-backdrop-rounding-20261218-01';
-const SITE_VERSION_LABEL = 'v1.40.26 beta';
+const FRONTEND_BUILD_ID = '1.40.27-beta-messenger-mobile-navigation-20261219-01';
+const SITE_VERSION_LABEL = 'v1.40.27 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -856,10 +856,7 @@ function openWindow(type, data = {}) {
     <div class="window-body"></div>`;
   $('#windows').append(win);
 
-  $('[data-close]', win).addEventListener('click', () => {
-    win._cleanup?.(); win.classList.add('is-closing');
-    setTimeout(() => { win.remove(); layoutWindows(); renderTaskItems(); }, 245);
-  });
+  $('[data-close]', win).addEventListener('click', () => closeWindow(win));
   $('[data-min]', win).addEventListener('click', () => minimizeWindow(win));
   win.addEventListener('pointerdown', () => focusWindow(win));
 
@@ -881,6 +878,17 @@ function openWindow(type, data = {}) {
   return win;
 }
 
+
+function closeWindow(win) {
+  if (!win?.isConnected || win.classList.contains('is-closing')) return;
+  win._cleanup?.();
+  win.classList.add('is-closing');
+  window.setTimeout(() => {
+    if (win.isConnected) win.remove();
+    layoutWindows();
+    renderTaskItems();
+  }, 245);
+}
 
 function minimizeWindow(win) {
   if (!win?.isConnected || win.classList.contains('minimized') || win.classList.contains('is-minimizing')) return;
@@ -2013,6 +2021,7 @@ function renderPeople(win) {
         <button class="people-tab active" type="button" data-people-tab="chats">💬 <span>Чаты</span></button>
         <button class="people-tab" type="button" data-people-tab="requests">✉ <span>Запросы</span></button>
         <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
+        <button class="people-window-close secondary" type="button" title="Закрыть мессенджер" aria-label="Закрыть мессенджер">×</button>
       </nav>
       <div class="people-layout">
         <aside class="people-sidebar">
@@ -2037,6 +2046,11 @@ function renderPeople(win) {
   // Start on the chat list explicitly; mobile CSS uses this state to show the sidebar.
   layout.classList.add('list-open');
   const tabs = $$('.people-tab', body);
+  $('.people-window-close', body)?.addEventListener('click', () => {
+    const closeButton = $('[data-close]', win);
+    if (closeButton) closeButton.click();
+    else closeWindow(win);
+  });
   let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null, activeCallCleanup=null;
 
   const stop = () => {
@@ -2053,8 +2067,14 @@ function renderPeople(win) {
   function setTab(name) {
     layout.classList.remove('section-switching'); void layout.offsetWidth; layout.classList.add('section-switching');
     tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.peopleTab === name));
-    layout.classList.toggle('show-section', name !== 'chats');
-    if (name !== 'chats') { layout.classList.remove('chat-open'); layout.classList.remove('drawer-open'); }
+    const sectionMode = name !== 'chats';
+    layout.classList.toggle('show-section', sectionMode);
+    if (sectionMode) {
+      // A stale list-open state used to win over show-section in the mobile CSS,
+      // hiding Requests/Profile until the user opened a chat first.
+      layout.classList.remove('list-open', 'chat-open', 'drawer-open');
+      closePeopleDrawer();
+    }
     window.setTimeout(()=>layout.classList.remove('section-switching'),260);
   }
 
@@ -2849,6 +2869,9 @@ function renderPeople(win) {
 
   async function openRooms() {
     stop(); peer=null; setTab('chats');
+    layout.classList.remove('list-open', 'drawer-open');
+    layout.classList.add('chat-open');
+    closePeopleDrawer();
     chatPane.innerHTML=`<section class="messenger-gifts room-directory">
       <div class="people-sidebar-head"><div><h2>Группы и каналы</h2><p>Сообщества внутри общей вкладки чатов</p></div><div class="people-sidebar-tools"><button class="secondary room-back" type="button">← Назад к чатам</button><button class="primary room-create" type="button">＋ Создать</button></div></div>
       <div class="room-type-filter" role="group" aria-label="Фильтр комнат"><button type="button" class="selected" data-room-filter="all">Все</button><button type="button" data-room-filter="group">Группы</button><button type="button" data-room-filter="channel">Каналы</button></div>
@@ -6206,7 +6229,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.26 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.27 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
@@ -6242,7 +6265,16 @@ $$('[data-open]').forEach(button => button.addEventListener('click', () => {
   openWindow(button.dataset.open);
   closeStartMenu();
 }));
-$('#startButton').addEventListener('click', () => {const menu=$('#startMenu');if(menu.classList.contains('hidden')){menu.classList.remove('hidden','is-closing');}else closeStartMenu();});
+$('#startButton').addEventListener('click', () => {
+  const menu=$('#startMenu');
+  if(menu.classList.contains('hidden')){
+    menu.classList.remove('hidden','is-closing');
+    // Do not reopen the launcher at a remembered mid-scroll position: that
+    // made both the first item and the logout row appear clipped on phones.
+    menu.scrollTop = 0;
+    requestAnimationFrame(() => { if (!menu.classList.contains('hidden')) menu.scrollTop = 0; });
+  } else closeStartMenu();
+});
 window.addEventListener('resize', layoutWindows);
 $('#logoutButton').addEventListener('click', async () => {
   closeStartMenu();

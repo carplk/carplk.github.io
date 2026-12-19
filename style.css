@@ -2878,3 +2878,120 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { border-radius
     animation: none !important;
   }
 }
+
+/* v1.40.27 beta — mobile messenger navigation and launcher safe-area fixes. */
+.people-window-close {
+  display: none;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  line-height: 1;
+  border-radius: 14px;
+}
+
+@media (max-width: 760px) {
+  .window[data-type="people"] .people-shell {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .window[data-type="people"] .people-tabs {
+    position: relative !important;
+    z-index: 3 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    gap: 5px !important;
+    overflow: visible !important;
+  }
+  .window[data-type="people"] .people-tabs .people-tab {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding-inline: 5px !important;
+    white-space: nowrap !important;
+  }
+  .window[data-type="people"] .people-window-close {
+    display: inline-flex !important;
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    margin-left: 2px !important;
+    border: 1px solid rgba(245, 249, 255, .22) !important;
+    background: rgba(235, 243, 255, .13) !important;
+    color: #fff !important;
+  }
+  .window[data-type="people"] .people-layout {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  /* Section mode must always win over the chat-list and chat-drawer modes. */
+  .window[data-type="people"] .people-layout.show-section {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .window[data-type="people"] .people-layout.show-section .people-sidebar {
+    display: none !important;
+  }
+  .window[data-type="people"] .people-layout.show-section .people-chat {
+    display: flex !important;
+    position: relative !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  .window[data-type="people"] .people-layout.show-section .people-chat > * {
+    max-width: 100%;
+  }
+
+  /* Keep the application launcher fully scrollable above the bottom dock. */
+  #startMenu {
+    box-sizing: border-box !important;
+    max-height: calc(var(--app-height, 100dvh) - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-padding-block: 14px 28px !important;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+  }
+  #startMenu .menu-divider {
+    flex: 0 0 1px;
+    margin-block: 9px;
+  }
+  #startMenu #logoutButton {
+    display: flex !important;
+    position: relative !important;
+    flex: 0 0 auto !important;
+    min-height: 52px !important;
+    margin: 4px 0 8px !important;
+    padding-block: 14px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .people-window-close { transition: none !important; }
+}
