@@ -208,7 +208,35 @@ button:not(.primary):not(.send),.new,.logout,.mobilemenu{background:rgba(220,238
  .auth-card,.sidebar,.top,.composer,.card,.bubble{-webkit-backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important;backdrop-filter:blur(32px) saturate(1.75) brightness(1.08)!important}
  .sidebar{background:linear-gradient(145deg,rgba(241,248,255,.14),rgba(35,56,83,.16) 52%,rgba(7,18,35,.19))!important;border-radius:24px!important}
 }
-</style></head><body data-glass-source="#siteWallpaperImage">
+</style><style>
+html:not([data-liquid-glass="on"]) .auth-card,html:not([data-liquid-glass="on"]) .chat-shell,html:not([data-liquid-glass="on"]) .sidebar,html:not([data-liquid-glass="on"]) .card,html:not([data-liquid-glass="on"]) .modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#18263b!important;background-image:none!important;box-shadow:0 18px 46px #0005!important}
+.standalone-glass-toggle{position:fixed;right:12px;top:12px;z-index:99990;border:1px solid #ffffff30;border-radius:999px;padding:8px 12px;background:#18263be8;color:#eff5ff;font:inherit;font-size:12px}
+.standalone-glass-first-run{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:20px;background:#050a12d9}
+.standalone-glass-first-run section{width:min(100%,380px);padding:24px;border-radius:24px;background:#18263b;color:#eff5ff;border:1px solid #ffffff30;box-shadow:0 20px 70px #0008}
+.standalone-glass-first-run p{color:#b8c5d6;line-height:1.5}.standalone-glass-first-run button{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:14px;border:1px solid #ffffff26;background:#2a405d;color:#eff5ff;font:inherit}
+</style>
+<script>
+(() => {
+  const key = 'ai2000.liquidGlass.enabled';
+  let saved = null; try { saved = localStorage.getItem(key); } catch (_) {}
+  document.documentElement.dataset.liquidGlass = saved === '1' ? 'on' : 'off';
+  window.__liquidGlassStandalonePreference = () => {
+    const enabled = document.documentElement.dataset.liquidGlass === 'on';
+    try { localStorage.setItem(key, enabled ? '0' : '1'); } catch (_) {}
+    document.documentElement.dataset.liquidGlass = enabled ? 'off' : 'on';
+    if (window.LiquidGlass?.glass?.remove) document.querySelectorAll('[data-glass]').forEach(el => { if (enabled) { try { LiquidGlass.glass.remove(el); } catch (_) {} el.removeAttribute('data-glass'); } });
+    else if (!enabled) document.querySelectorAll('[data-glass]').forEach(el => el.removeAttribute('data-glass'));
+    if (!enabled) document.querySelectorAll('.glass-card,.glass-panel,.window,.top,.card,.modal').forEach(el => { if (!el.hasAttribute('data-glass')) el.setAttribute('data-glass','panel'); });
+    const b = document.querySelector('[data-standalone-glass-toggle]'); if (b) b.textContent = document.documentElement.dataset.liquidGlass === 'on' ? 'Отключить стекло' : 'Включить стекло';
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    if (document.documentElement.dataset.liquidGlass !== 'on') document.querySelectorAll('[data-glass]').forEach(el => el.removeAttribute('data-glass'));
+    const b = document.createElement('button'); b.type='button'; b.className='standalone-glass-toggle'; b.dataset.standaloneGlassToggle='1'; b.textContent=document.documentElement.dataset.liquidGlass==='on'?'Отключить стекло':'Включить стекло'; b.addEventListener('click',window.__liquidGlassStandalonePreference); document.body.append(b);
+    if (saved === null) { const choice = document.createElement('div'); choice.className='standalone-glass-first-run'; choice.innerHTML='<section><h2>Включить Liquid Glass?</h2><p>Эту настройку можно изменить позже.</p><button type="button" data-choice="on">Включить</button><button type="button" data-choice="off">Оставить выключенным</button></section>'; document.body.append(choice); choice.querySelector('[data-choice="on"]').addEventListener('click',()=>{try{localStorage.setItem(key,'1')}catch(_){}document.documentElement.dataset.liquidGlass='on';document.querySelectorAll('.glass-card,.glass-panel,.window,.top,.card,.modal').forEach(el=>{if(!el.hasAttribute('data-glass'))el.setAttribute('data-glass','panel')});b.textContent='Отключить стекло';choice.remove();}); choice.querySelector('[data-choice="off"]').addEventListener('click',()=>{try{localStorage.setItem(key,'0')}catch(_){}document.documentElement.dataset.liquidGlass='off';document.querySelectorAll('[data-glass]').forEach(el=>{try{window.LiquidGlass?.glass?.remove?.(el)}catch(_){}el.removeAttribute('data-glass')});b.textContent='Включить стекло';choice.remove();}); }
+  }, {once:true});
+})();
+</script>
+</head><body data-glass-source="#siteWallpaperImage">
 <img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg" alt="" aria-hidden="true" crossorigin="anonymous"><div id="siteWallpaperShade" aria-hidden="true"></div>
 <section id="auth" class="auth"><div class="auth-card" data-glass="panel"><div class="logo">gemchat <span>ai</span></div><p class="sub">Войди в аккаунт carplk, чтобы открыть свои ИИ-чаты.</p><form id="login"><label>Логин</label><input name="username" autocomplete="username" required minlength="3" maxlength="24"><label>Пароль</label><input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="72"><button class="primary apple-button" id="loginBtn">Войти</button></form><div id="authError" class="error"></div><a class="register" href="https://carplk.github.io/register">Нет аккаунта? Зарегистрироваться</a></div></section>
 <div id="app" class="app hidden"><aside id="sidebar" class="sidebar" data-glass="panel"><div class="sidehead"><div class="logo">gemchat <span>ai</span></div><button id="newChat" class="new apple-button">＋ Новый чат</button></div><div id="history" class="history"></div><button id="logout" class="logout apple-button">Выйти из аккаунта</button></aside><div id="overlay" class="overlay"></div><main class="main"><header class="top" data-glass="panel"><button id="menu" class="mobilemenu">☰</button><div class="logo">gemchat <span>ai</span></div><select id="model" class="model"><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="gemini-flash-lite-latest">Gemini Flash Lite</option></select><div id="quota" class="quota">Загрузка лимитов…</div></header><section id="messages" class="messages"><div class="welcome"><h1>Чем займёмся?</h1><div>Выбери модель и напиши сообщение.</div></div></section><div class="composer-wrap"><form id="composer" class="composer" data-glass="panel"><textarea id="prompt" rows="1" placeholder="Напиши сообщение…" maxlength="8000"></textarea><button id="send" class="send apple-button small" aria-label="Отправить">↑</button></form><div class="foot">Gemchat AI · отдельная история чатов</div></div></main></div>
@@ -290,7 +318,7 @@ button:not(.primary):not(.send),.new,.logout,.mobilemenu{background:rgba(220,238
     if (!root) return;
     const visit = (el) => {
       if (!(el instanceof Element)) return;
-      if (el.matches(glassSelector) && !el.hasAttribute('data-glass')) el.setAttribute('data-glass', 'panel');
+      if (el.matches(glassSelector) && document.documentElement.dataset.liquidGlass === 'on' && !el.hasAttribute('data-glass')) el.setAttribute('data-glass', 'panel');
       if (el.matches(buttonSelector) && !el.classList.contains('no-apple-button')) {
         el.classList.add('apple-button');
         if (el.matches(smallSelector)) el.classList.add('small');

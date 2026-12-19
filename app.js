@@ -1,9 +1,51 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
+const LIQUID_GLASS_PREFERENCE_KEY = 'ai2000.liquidGlass.enabled';
+function getLiquidGlassPreference() {
+  try { return localStorage.getItem(LIQUID_GLASS_PREFERENCE_KEY) === '1'; } catch { return false; }
+}
+function updateLiquidGlassControls(root = document) {
+  root.querySelectorAll?.('[data-liquid-glass-toggle]').forEach(button => {
+    const enabled = getLiquidGlassPreference();
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = enabled ? 'Выключить Liquid Glass' : 'Включить Liquid Glass';
+    const state = button.closest('.liquid-glass-setting')?.querySelector('[data-liquid-glass-state]');
+    if (state) state.textContent = enabled ? 'Сейчас включён' : 'Сейчас выключен';
+  });
+}
+function setLiquidGlassPreference(enabled) {
+  const value = Boolean(enabled);
+  try { localStorage.setItem(LIQUID_GLASS_PREFERENCE_KEY, value ? '1' : '0'); } catch {}
+  document.documentElement.dataset.liquidGlass = value ? 'on' : 'off';
+  window.dispatchEvent(new CustomEvent('liquid-glass-change', { detail: { enabled: value } }));
+  updateLiquidGlassControls(document);
+  return value;
+}
+function initLiquidGlassFirstRun() {
+  let saved = null;
+  try { saved = localStorage.getItem(LIQUID_GLASS_PREFERENCE_KEY); } catch {}
+  const initialEnabled = saved === '1';
+  document.documentElement.dataset.liquidGlass = initialEnabled ? 'on' : 'off';
+  if (saved !== null) return;
+  const layer = $('#liquidGlassFirstRun');
+  if (!layer) return;
+  layer.classList.remove('hidden');
+  requestAnimationFrame(() => layer.classList.add('is-visible'));
+  const choose = enabled => {
+    setLiquidGlassPreference(enabled);
+    layer.classList.remove('is-visible');
+    layer.classList.add('is-closing');
+    setTimeout(() => { layer.remove(); }, 220);
+  };
+  $('#liquidGlassChoiceEnable', layer)?.addEventListener('click', () => choose(true), { once: true });
+  $('#liquidGlassChoiceDisable', layer)?.addEventListener('click', () => choose(false), { once: true });
+}
+window.setTimeout(initLiquidGlassFirstRun, 180);
+
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.27-beta-messenger-mobile-navigation-20261219-01';
-const SITE_VERSION_LABEL = 'v1.40.27 beta';
+const FRONTEND_BUILD_ID = '1.40.29-beta-liquid-glass-choice-20261219-01';
+const SITE_VERSION_LABEL = 'v1.40.29 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -1912,10 +1954,19 @@ function renderAppearance(win) {
   body.innerHTML = `
     <div class="appearance-page liquid-appearance">
       <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой прозрачный Liquid Glass-интерфейс и акцентные цвета.</p></div><span class="appearance-preview-mark">✧</span></div>
+      <section class="appearance-section liquid-glass-setting"><div class="liquid-glass-setting-head"><div><h3>Эффект Liquid Glass</h3><p data-liquid-glass-state>Сейчас выключен</p></div><span class="liquid-glass-setting-symbol" aria-hidden="true">✧</span></div><button type="button" class="secondary liquid-glass-toggle" data-liquid-glass-toggle aria-pressed="false">Включить Liquid Glass</button><p class="appearance-hint">Настройка сохраняется на этом устройстве. Её можно изменить в любой момент.</p></section>
       <section class="appearance-section"><h3>Акцентный цвет</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет влияет на подсветку, кнопки, активные элементы и сообщения.</p></section>
       <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${uiScale}"><output class="ui-scale-value">${uiScale}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${messageScale}"><output class="message-scale-value">${messageScale}%</output></label><p class="appearance-hint">Масштаб сохраняется в аккаунте.</p></section>
       ${isSiteAdmin ? `<section class="appearance-section global-wallpaper-settings"><div class="wallpaper-section-heading"><div><h3>Общие обои сайта</h3><p>Эти настройки сохраняются на сервере и применяются у всех пользователей.</p></div><span class="wallpaper-admin-tag">АДМИН</span></div><div class="wallpaper-preview-grid"><div class="wallpaper-preview desktop-preview" data-wallpaper-preview="desktop" aria-label="Предпросмотр на компьютере"><div class="wallpaper-preview-glass"><span>Компьютер</span><small>Liquid Glass</small></div></div><div class="wallpaper-preview mobile-preview" data-wallpaper-preview="mobile" aria-label="Предпросмотр на телефоне"><div class="wallpaper-preview-glass"><span>Телефон</span><small>Liquid Glass</small></div></div></div><div class="wallpaper-device-grid">${viewportControls('Компьютер','desktop',desktop)}${viewportControls('Телефон','mobile',mobile)}</div><label class="wallpaper-overlay-control">Затемнение фона <output data-wallpaper-output="overlay">${Number(globalWallpaperSettings.overlay ?? 18)}%</output><input type="range" min="0" max="55" step="1" value="${Number(globalWallpaperSettings.overlay ?? 18)}" data-wallpaper-field="overlay"></label><div class="wallpaper-actions"><button type="button" class="secondary" data-wallpaper-auto>Автоподстройка</button><button type="button" class="primary" data-wallpaper-save>Сохранить для всех</button></div><p class="appearance-hint">Автоматический режим отдельно подбирает кадрирование для широкого экрана и телефона. Ползунками можно вручную настроить положение и масштаб.</p></section>` : `<section class="appearance-section"><h3>Обои</h3><p class="appearance-hint">Для всех пользователей установлены общие обои. Настройками кадрирования управляет администратор.</p></section>`}
     </div>`;
+  const liquidGlassToggle = $('[data-liquid-glass-toggle]', body);
+  updateLiquidGlassControls(body);
+  liquidGlassToggle?.addEventListener('click', () => {
+    const enabled = !getLiquidGlassPreference();
+    setLiquidGlassPreference(enabled);
+    showToast(enabled ? 'Liquid Glass включён.' : 'Liquid Glass выключен.', 'success');
+  });
+
   const save = patch => {
     const next = { ...getAppearance(), ...patch };
     delete next.seed; delete next.mode; delete next.wallpaper; delete next.customWallpaper;
@@ -2021,7 +2072,6 @@ function renderPeople(win) {
         <button class="people-tab active" type="button" data-people-tab="chats">💬 <span>Чаты</span></button>
         <button class="people-tab" type="button" data-people-tab="requests">✉ <span>Запросы</span></button>
         <button class="people-tab" type="button" data-people-tab="profile">👤 <span>Профиль</span></button>
-        <button class="people-window-close secondary" type="button" title="Закрыть мессенджер" aria-label="Закрыть мессенджер">×</button>
       </nav>
       <div class="people-layout">
         <aside class="people-sidebar">
@@ -2046,11 +2096,6 @@ function renderPeople(win) {
   // Start on the chat list explicitly; mobile CSS uses this state to show the sidebar.
   layout.classList.add('list-open');
   const tabs = $$('.people-tab', body);
-  $('.people-window-close', body)?.addEventListener('click', () => {
-    const closeButton = $('[data-close]', win);
-    if (closeButton) closeButton.click();
-    else closeWindow(win);
-  });
   let peer = null, lastId = 0, poll = null, conversationPoll = null, roomPoll = null, searchTimer = null, pendingSend = null, activeCallCleanup=null;
 
   const stop = () => {
@@ -6229,7 +6274,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.27 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.29 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
@@ -6269,10 +6314,12 @@ $('#startButton').addEventListener('click', () => {
   const menu=$('#startMenu');
   if(menu.classList.contains('hidden')){
     menu.classList.remove('hidden','is-closing');
-    // Do not reopen the launcher at a remembered mid-scroll position: that
-    // made both the first item and the logout row appear clipped on phones.
-    menu.scrollTop = 0;
-    requestAnimationFrame(() => { if (!menu.classList.contains('hidden')) menu.scrollTop = 0; });
+    // Start the item list at the top; the logout action stays pinned in its own footer.
+    const menuScroll = menu.querySelector('.start-menu-scroll') || menu;
+    menuScroll.scrollTop = 0;
+    requestAnimationFrame(() => {
+      if (!menu.classList.contains('hidden')) menuScroll.scrollTop = 0;
+    });
   } else closeStartMenu();
 });
 window.addEventListener('resize', layoutWindows);

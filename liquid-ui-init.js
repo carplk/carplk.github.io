@@ -1,4 +1,4 @@
-/* Liquid UI bridge v1.40.26: share wallpaper source for Liquid Glass on desktop and Android WebView. */
+/* Liquid UI bridge v1.40.29: respects the locally selected Liquid Glass preference. */
 (() => {
   'use strict';
   const glassSelector = [
@@ -25,6 +25,7 @@
     '.window-header button', '.media-viewer-close', '.chat-image-remove',
     '.gift-picker-close'
   ].join(',');
+  const enabled = () => document.documentElement.dataset.liquidGlass === 'on';
   function backdrop() {
     if (!document.body) return;
     const image = document.getElementById('siteWallpaperImage');
@@ -64,18 +65,33 @@
       window.addEventListener('resize', () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; draw(); }); }, { passive: true });
     }
   }
+  function visit(el) {
+    if (!(el instanceof Element)) return;
+    if (el.matches(glassSelector)) {
+      if (enabled()) {
+        if (!el.hasAttribute('data-glass')) el.setAttribute('data-glass', 'panel');
+      } else if (el.hasAttribute('data-glass')) {
+        try { window.LiquidGlass?.glass?.remove?.(el); } catch (_) {}
+        el.removeAttribute('data-glass');
+      }
+    }
+    if (el.matches(buttonSelector) && !el.classList.contains('no-apple-button')) {
+      el.classList.add('apple-button'); if (el.matches(smallSelector)) el.classList.add('small');
+    }
+  }
   function enhance(root) {
     if (!root) return;
-    const visit = el => {
-      if (!(el instanceof Element)) return;
-      if (el.matches(glassSelector) && !el.hasAttribute('data-glass')) el.setAttribute('data-glass', 'panel');
-      if (el.matches(buttonSelector) && !el.classList.contains('no-apple-button')) {
-        el.classList.add('apple-button'); if (el.matches(smallSelector)) el.classList.add('small');
-      }
-    };
     visit(root); root.querySelectorAll?.(glassSelector + ',' + buttonSelector).forEach(visit);
   }
+  function syncMode() {
+    if (enabled()) enhance(document);
+    else document.querySelectorAll('[data-glass]').forEach(el => {
+      try { window.LiquidGlass?.glass?.remove?.(el); } catch (_) {}
+      el.removeAttribute('data-glass');
+    });
+  }
   backdrop(); enhance(document);
+  window.addEventListener('liquid-glass-change', syncMode);
   if (document.body && !window.__liquidUiObserver) {
     window.__liquidUiObserver = new MutationObserver(records => {
       for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) enhance(node);

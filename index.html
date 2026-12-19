@@ -8,17 +8,23 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
     <title>Чат</title>
-  <link rel="stylesheet" href="/style.css?v=liquid-glass-v1.40.27-messenger-mobile-nav">
-  <script src="/config.js?v=1.40.27-beta"></script>
+  <script>
+    (() => {
+      try { document.documentElement.dataset.liquidGlass = localStorage.getItem('ai2000.liquidGlass.enabled') === '1' ? 'on' : 'off'; }
+      catch (_) { document.documentElement.dataset.liquidGlass = 'off'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css?v=liquid-glass-v1.40.29-liquid-glass-preference">
+  <script src="/config.js?v=1.40.29-beta"></script>
   <script src="/vendor/liquid-glass.min.js?v=1.4.1" defer></script>
   <script src="/vendor/apple-buttons.js?v=1.0.0" defer></script>
-  <script src="/liquid-ui-init.js?v=1.40.27-beta" defer></script>
-  <script src="/chess-engine.js?v=1.40.27-beta" defer></script>
+  <script src="/liquid-ui-init.js?v=1.40.29-beta" defer></script>
+  <script src="/chess-engine.js?v=1.40.29-beta" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
-  <script src="/app.js?v=1.40.27-beta" defer></script>
+  <script src="/app.js?v=1.40.29-beta" defer></script>
 </head>
 <body data-glass-source="#siteWallpaperImage">
-  <img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg?v=1.40.27" alt="" aria-hidden="true" crossorigin="anonymous">
+  <img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg?v=1.40.29" alt="" aria-hidden="true" crossorigin="anonymous">
   <div id="siteWallpaperShade" aria-hidden="true"></div>
   <div id="pagesUpdateBanner" class="pages-update-banner hidden" role="status" aria-live="polite">
     <span class="pages-update-icon" aria-hidden="true">↻</span>
@@ -58,7 +64,7 @@
     <header class="desktop-topline glass-panel">
       <button class="start-button" id="startButton" type="button" aria-label="Меню приложений"><span class="start-symbol">✳</span><span>Меню приложений</span></button>
       <div id="taskItems" class="task-items"></div>
-      <div class="topline-center" aria-label="Версия приложения">v1.40.27 beta</div>
+      <div class="topline-center" aria-label="Версия приложения">v1.40.29 beta</div>
       <div class="tray"><span id="clock"></span></div>
       <div class="user-chip"><span class="user-avatar" id="userAvatar">U</span><span id="currentUser">—</span><span class="admin-badge hidden" id="adminBadge" title="Администратор">♛ АДМИН</span></div>
     </header>
@@ -70,6 +76,7 @@
 
 
     <aside id="startMenu" class="start-menu glass-panel hidden">
+      <div class="start-menu-scroll">
           <button data-open="chat" type="button"><span>✧</span> ИИ</button>
       <button data-open="people" type="button"><span>♡</span> Мессенджер</button>
       <button data-open="clicker" type="button"><span>◉</span> Кликер монеток</button>
@@ -83,11 +90,25 @@
       <button data-open="notifications" type="button"><span>♢</span> Уведомления</button>
       <button data-open="appearance" type="button"><span>✺</span> Темы и обои</button>
       <button data-open="about" type="button"><span>ⓘ</span> О программе</button>
-      <div class="menu-divider"></div>
-      <button id="logoutButton" class="logout-menu" type="button"><span>↗</span> Выйти из аккаунта</button>
+      </div>
+      <div class="start-menu-footer">
+        <div class="menu-divider"></div>
+        <button id="logoutButton" class="logout-menu" type="button"><span>↗</span> Выйти из аккаунта</button>
+      </div>
     </aside>
   </main>
 
+  <div id="liquidGlassFirstRun" class="liquid-glass-choice-layer hidden" role="dialog" aria-modal="true" aria-labelledby="liquidGlassChoiceTitle" aria-describedby="liquidGlassChoiceDescription">
+    <section class="liquid-glass-choice-card">
+      <div class="liquid-glass-choice-icon" aria-hidden="true">✧</div>
+      <h2 id="liquidGlassChoiceTitle">Включить Liquid Glass?</h2>
+      <p id="liquidGlassChoiceDescription">Выбери оформление интерфейса. Эту настройку можно будет изменить позже в разделе «Персонализация».</p>
+      <div class="liquid-glass-choice-actions">
+        <button id="liquidGlassChoiceEnable" class="primary" type="button">Включить Liquid Glass</button>
+        <button id="liquidGlassChoiceDisable" class="secondary" type="button">Оставить выключенным</button>
+      </div>
+    </section>
+  </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <div id="dialogLayer" class="dialog-layer hidden" role="presentation">

@@ -2879,21 +2879,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { border-radius
   }
 }
 
-/* v1.40.27 beta — mobile messenger navigation and launcher safe-area fixes. */
-.people-window-close {
-  display: none;
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  font-size: 23px;
-  line-height: 1;
-  border-radius: 14px;
-}
-
+/* v1.40.27 beta — mobile messenger section layout. */
 @media (max-width: 760px) {
   .window[data-type="people"] .people-shell {
     display: flex !important;
@@ -2918,17 +2904,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { border-radius
     min-width: 0 !important;
     padding-inline: 5px !important;
     white-space: nowrap !important;
-  }
-  .window[data-type="people"] .people-window-close {
-    display: inline-flex !important;
-    flex: 0 0 38px !important;
-    width: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
-    margin-left: 2px !important;
-    border: 1px solid rgba(245, 249, 255, .22) !important;
-    background: rgba(235, 243, 255, .13) !important;
-    color: #fff !important;
   }
   .window[data-type="people"] .people-layout {
     display: flex !important;
@@ -2965,33 +2940,166 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { border-radius
     max-width: 100%;
   }
 
-  /* Keep the application launcher fully scrollable above the bottom dock. */
+}
+
+
+
+/* v1.40.28 — compact mobile app launcher with a pinned logout footer. */
+#startMenu {
+  display: flex;
+  flex-direction: column;
+  max-height: min(80vh, 720px);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+#startMenu .start-menu-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(235,245,255,.30) transparent;
+  padding: 1px 2px 5px;
+}
+#startMenu .start-menu-scroll::-webkit-scrollbar { width: 4px; }
+#startMenu .start-menu-scroll::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(235,245,255,.28);
+}
+#startMenu .start-menu-footer {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding-top: 3px;
+  background: inherit;
+}
+#startMenu .start-menu-footer .menu-divider {
+  margin: 5px 5px 7px;
+  background: rgba(235,245,255,.22);
+}
+#startMenu #logoutButton {
+  display: flex;
+  position: static;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 13px;
+  flex: 0 0 auto;
+  opacity: 1;
+  visibility: visible;
+  border: 1px solid rgba(245,249,255,.16);
+  background: rgba(235,243,255,.075);
+  border-radius: 16px;
+}
+#startMenu #logoutButton:hover {
+  background: rgba(235,243,255,.15);
+}
+@media (max-width: 760px) {
   #startMenu {
-    box-sizing: border-box !important;
-    max-height: calc(var(--app-height, 100dvh) - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+    position: absolute !important;
+    top: auto !important;
+    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+    left: 8px !important;
+    right: auto !important;
+    width: min(340px, calc(100vw - 16px)) !important;
+    max-height: min(72vh, 620px) !important;
+    max-height: min(74dvh, 660px) !important;
+    padding: 10px !important;
+    gap: 0 !important;
+    overflow: hidden !important;
     overscroll-behavior: contain !important;
-    -webkit-overflow-scrolling: touch !important;
-    scroll-padding-block: 14px 28px !important;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
   }
-  #startMenu .menu-divider {
-    flex: 0 0 1px;
-    margin-block: 9px;
+  #startMenu .start-menu-scroll {
+    padding: 0 1px 4px !important;
+  }
+  #startMenu .start-menu-scroll > button,
+  #startMenu .start-menu-scroll .site-app-menu-item {
+    min-height: 44px !important;
+    margin: 2px 0 !important;
+    padding: 9px 13px !important;
+    gap: 12px !important;
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+  }
+  #startMenu .start-menu-scroll > button > span {
+    width: 22px !important;
+    flex: 0 0 22px !important;
+    font-size: 16px !important;
+  }
+  #startMenu .start-menu-footer {
+    padding-top: 3px !important;
+  }
+  #startMenu .start-menu-footer .menu-divider {
+    margin: 4px 4px 6px !important;
   }
   #startMenu #logoutButton {
-    display: flex !important;
-    position: relative !important;
-    flex: 0 0 auto !important;
-    min-height: 52px !important;
-    margin: 4px 0 8px !important;
-    padding-block: 14px !important;
-    opacity: 1 !important;
-    visibility: visible !important;
+    min-height: 45px !important;
+    margin: 0 !important;
+    padding: 9px 13px !important;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .people-window-close { transition: none !important; }
+
+/* v1.40.29 — Liquid Glass is opt-in; default surfaces remain clear and readable. */
+html:not([data-liquid-glass="on"]) .glass-card,
+html:not([data-liquid-glass="on"]) .glass-panel,
+html:not([data-liquid-glass="on"]) .window,
+html:not([data-liquid-glass="on"]) .window-header,
+html:not([data-liquid-glass="on"]) .desktop-topline,
+html:not([data-liquid-glass="on"]) .taskbar,
+html:not([data-liquid-glass="on"]) .start-menu,
+html:not([data-liquid-glass="on"]) .dialog-card,
+html:not([data-liquid-glass="on"]) .toast,
+html:not([data-liquid-glass="on"]) .context-menu,
+html:not([data-liquid-glass="on"]) .modal,
+html:not([data-liquid-glass="on"]) .settings-note,
+html:not([data-liquid-glass="on"]) .provider-card,
+html:not([data-liquid-glass="on"]) .chat-row,
+html:not([data-liquid-glass="on"]) .settings-card,
+html:not([data-liquid-glass="on"]) .people-chat-head,
+html:not([data-liquid-glass="on"]) .people-composer,
+html:not([data-liquid-glass="on"]) .composer,
+html:not([data-liquid-glass="on"]) .auth-card,
+html:not([data-liquid-glass="on"]) .sidebar,
+html:not([data-liquid-glass="on"]) .top,
+html:not([data-liquid-glass="on"]) .card,
+html:not([data-liquid-glass="on"]) .wallpaper-device-card {
+  background: #18263b !important;
+  background-image: none !important;
+  border-color: rgba(221,235,255,.16) !important;
+  box-shadow: 0 14px 38px rgba(0,0,0,.25) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
+html:not([data-liquid-glass="on"]) .window-header { background: #1d2d43 !important; }
+html:not([data-liquid-glass="on"]) .window-body,
+html:not([data-liquid-glass="on"]) .start-menu-scroll { -webkit-backdrop-filter:none!important;backdrop-filter:none!important; }
+html:not([data-liquid-glass="on"]) #liquidGlassBackdrop { opacity: 0 !important; }
+
+.liquid-glass-choice-layer {
+  position: fixed; inset: 0; z-index: 2000000; display: grid; place-items: center;
+  padding: 20px; background: rgba(5,10,18,.78); opacity: 0; visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+}
+.liquid-glass-choice-layer.is-visible { opacity: 1; visibility: visible; }
+.liquid-glass-choice-layer.is-closing { opacity: 0; visibility: hidden; pointer-events: none; }
+.liquid-glass-choice-card {
+  width: min(100%, 430px); padding: 26px; border-radius: 26px;
+  color: #eff5ff; background: #18263b; border: 1px solid rgba(225,239,255,.2);
+  box-shadow: 0 24px 80px rgba(0,0,0,.42); transform: translateY(12px) scale(.98);
+  transition: transform .24s cubic-bezier(.2,.8,.2,1);
+}
+.liquid-glass-choice-layer.is-visible .liquid-glass-choice-card { transform: translateY(0) scale(1); }
+.liquid-glass-choice-icon { width: 48px; height: 48px; display:grid; place-items:center; margin-bottom: 16px; border-radius: 16px; color:#112033; background:linear-gradient(135deg,#b9dcff,#81e0d4); font-size:27px; }
+.liquid-glass-choice-card h2 { margin: 0 0 9px; font-size: 22px; }
+.liquid-glass-choice-card p { margin: 0 0 20px; color: rgba(230,240,253,.72); line-height:1.55; }
+.liquid-glass-choice-actions { display:grid; gap:10px; }
+.liquid-glass-choice-actions button { width:100%; min-height:46px; }
+.liquid-glass-setting-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+.liquid-glass-setting-head h3 { margin:0 0 4px; }
+.liquid-glass-setting-head p { margin:0; color:var(--muted,#9baec4); font-size:13px; }
+.liquid-glass-setting-symbol { width:40px;height:40px;display:grid;place-items:center;border-radius:14px;background:rgba(145,190,235,.14);color:var(--lg-accent,#b9dcff);font-size:23px; }
+.liquid-glass-toggle { min-width:210px; }
+@media(max-width:600px) { .liquid-glass-choice-card { padding:22px; } .liquid-glass-choice-card h2 {font-size:20px;} }
+@media(prefers-reduced-motion:reduce) { .liquid-glass-choice-layer,.liquid-glass-choice-card {transition:none!important;} }
