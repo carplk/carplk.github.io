@@ -1,4 +1,4 @@
-/* Liquid UI bridge v1.40.29: respects the locally selected Liquid Glass preference. */
+/* Liquid UI bridge v1.40.31: respects the locally selected Liquid Glass preference. */
 (() => {
   'use strict';
   const glassSelector = [
@@ -76,7 +76,12 @@
       }
     }
     if (el.matches(buttonSelector) && !el.classList.contains('no-apple-button')) {
-      el.classList.add('apple-button'); if (el.matches(smallSelector)) el.classList.add('small');
+      if (enabled()) {
+        el.classList.add('apple-button');
+        if (el.matches(smallSelector)) el.classList.add('small');
+      } else {
+        el.classList.remove('apple-button');
+      }
     }
   }
   function enhance(root) {

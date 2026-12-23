@@ -174,6 +174,43 @@ html:not([data-liquid-glass="on"]) .auth-card,html:not([data-liquid-glass="on"])
   }, {once:true});
 })();
 </script>
+<style>
+
+/* v1.40.31 quality pass: standalone registration Liquid Glass theme. */
+:root { color-scheme:dark; }
+html,body { background:transparent!important;color:#f4f7ff!important;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important; }
+body { isolation:isolate; }
+#siteWallpaperImage { z-index:-2!important; }
+#siteWallpaperShade { z-index:-1!important;background:linear-gradient(180deg,rgba(8,18,34,.10),rgba(8,18,34,.24))!important; }
+.card { background:linear-gradient(145deg,rgba(235,246,255,.18),rgba(125,164,205,.09) 48%,rgba(8,20,38,.18))!important;border:1px solid rgba(235,246,255,.28)!important;border-radius:26px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 18px 54px rgba(0,8,22,.22)!important;-webkit-backdrop-filter:blur(28px) saturate(1.7)!important;backdrop-filter:blur(28px) saturate(1.7)!important; }
+.brand { color:#c4e6ff!important; }
+h1 { color:#f4f7ff!important; }
+p,.hint { color:rgba(235,243,255,.76)!important; }
+label { color:#e1edfa!important; }
+input { background:rgba(9,20,37,.24)!important;color:#f4f7ff!important;border:1px solid rgba(235,246,255,.22)!important;border-radius:13px!important; }
+input:focus { border-color:rgba(166,218,255,.8)!important;box-shadow:0 0 0 3px rgba(130,190,240,.16)!important; }
+button,.link { background:linear-gradient(145deg,rgba(220,242,255,.92),rgba(126,190,235,.90))!important;color:#102033!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:14px!important; }
+.mark { background:rgba(220,242,255,.22)!important;color:#f4f7ff!important;border:1px solid rgba(235,246,255,.30)!important;border-radius:16px!important; }
+.msg { color:#ffb4b4!important; }.success { color:#a9f0cb!important; }
+.standalone-glass-toggle { background:rgba(16,31,51,.42)!important;color:#f5f8ff!important;border:1px solid rgba(235,246,255,.30)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important; }
+.standalone-glass-first-run { background:rgba(5,12,24,.46)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important; }
+.standalone-glass-first-run section { background:rgba(35,55,79,.74)!important;color:#f5f8ff!important;border:1px solid rgba(235,246,255,.30)!important;border-radius:24px!important;backdrop-filter:blur(30px) saturate(1.6)!important;-webkit-backdrop-filter:blur(30px) saturate(1.6)!important; }
+.standalone-glass-first-run button { min-height:46px!important;border-radius:14px!important;background:rgba(220,238,255,.15)!important;color:#f5f8ff!important;border:1px solid rgba(235,246,255,.24)!important; }
+html:not([data-liquid-glass="on"]) .card { -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(17,30,48,.94)!important;box-shadow:0 16px 42px rgba(0,0,0,.28)!important; }
+@media(prefers-reduced-transparency:reduce) { .card { background:rgba(20,35,54,.72)!important;-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important; } }
+
+</style>
+
+<style id="v14031-rounded-glass-motion">
+/* Keep standalone Gemchat/register consistent with the main app preference. */
+html:not([data-liquid-glass="on"]) *,html:not([data-liquid-glass="on"]) *::before,html:not([data-liquid-glass="on"]) *::after { scroll-behavior:auto!important; }
+html:not([data-liquid-glass="on"]) [data-glass],html:not([data-liquid-glass="on"]) .apple-button,html:not([data-liquid-glass="on"]) .standalone-glass-toggle { animation:none!important; transition:none!important; transform:none!important; filter:none!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+html:not([data-liquid-glass="on"]) .apple-button::before,html:not([data-liquid-glass="on"]) .apple-button::after { display:none!important; }
+.auth-card,.chat-shell,.sidebar,.top,.card,.modal,.composer,.bubble,.messages,.history,.standalone-glass-first-run section { border-radius:28px!important; }
+button,input,textarea,select,.primary,.secondary,.send,.new,.logout,.mobilemenu { border-radius:18px!important; }
+img,.avatar { border-radius:22px; }
+</style>
+
 </head><body data-glass-source="#siteWallpaperImage">
 <img id="siteWallpaperImage" src="/wallpapers/mountain-chapel.jpg" alt="" aria-hidden="true" crossorigin="anonymous"><div id="siteWallpaperShade" aria-hidden="true"></div><main class="card" data-glass="panel"><div class="mark">✳</div><div class="brand">carplk account</div><h1>Создать аккаунт</h1><p>Зарегистрируйся, чтобы пользоваться Gemchat AI и другими сервисами carplk.</p><form id="form"><label for="username">Логин</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]{3,24}" placeholder="Например, player_01" required><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="Минимум 10 символов" required><button id="submit" class="primary apple-button">Зарегистрироваться</button></form><div id="message" class="msg" role="status"></div><div class="hint">Логин: латинские буквы, цифры, _ и -.</div></main><script src="/config.js"></script>
 <script>

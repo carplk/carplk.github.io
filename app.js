@@ -44,8 +44,8 @@ function initLiquidGlassFirstRun() {
 window.setTimeout(initLiquidGlassFirstRun, 180);
 
 const API_BASE = String(window.AI_DESKTOP_CONFIG?.apiBase || '').replace(/\/$/, '');
-const FRONTEND_BUILD_ID = '1.40.29-beta-liquid-glass-choice-20261219-01';
-const SITE_VERSION_LABEL = 'v1.40.29 beta';
+const FRONTEND_BUILD_ID = '1.40.31-beta-christmas-rounded-motion-toggle-20261223-01';
+const SITE_VERSION_LABEL = 'v1.40.31 beta';
 const apiUrl = path => `${API_BASE}${path}`;
 
 function installSiteVersionIndicator() {
@@ -1831,7 +1831,8 @@ const appearancePresets = {
   aqua:   { label: 'Аква', accent: '#81e0d4', strong: '#43bcae', hover: '#c4fff5', container: 'rgba(52,158,151,.24)', on: '#092a29' },
   rose:   { label: 'Розовый', accent: '#ffb6ce', strong: '#e77fa5', hover: '#ffe0eb', container: 'rgba(194,95,139,.24)', on: '#321322' },
   silver: { label: 'Серебро', accent: '#dce8f5', strong: '#aabbd0', hover: '#ffffff', container: 'rgba(145,167,193,.22)', on: '#17212e' },
-  amber:  { label: 'Золотой', accent: '#f4d39a', strong: '#d6a95e', hover: '#fff0cc', container: 'rgba(190,146,73,.22)', on: '#30210d' }
+  amber:  { label: 'Золотой', accent: '#f4d39a', strong: '#d6a95e', hover: '#fff0cc', container: 'rgba(190,146,73,.22)', on: '#30210d' },
+  christmas: { label: 'Новогодняя', accent: '#e8c46a', strong: '#b83b45', hover: '#ffe7a1', container: 'rgba(35,112,78,.28)', on: '#14251e' }
 };
 function getAppearance() {
   try { return JSON.parse(localStorage.getItem('ai2000.appearance') || '{}'); } catch { return {}; }
@@ -1921,6 +1922,7 @@ function applyAppearance(settings = getAppearance()) {
   root.dataset.theme = 'dark';
   root.dataset.design = 'liquid-glass';
   root.dataset.accent = Object.keys(appearancePresets).find(key => appearancePresets[key] === preset) || 'ice';
+  root.dataset.seasonalTheme = root.dataset.accent === 'christmas' ? 'christmas' : 'default';
   root.style.setProperty('--lg-accent', preset.accent);
   root.style.setProperty('--lg-accent-strong', preset.strong);
   root.style.setProperty('--lg-accent-hover', preset.hover);
@@ -1953,9 +1955,9 @@ function renderAppearance(win) {
     </div>`;
   body.innerHTML = `
     <div class="appearance-page liquid-appearance">
-      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой прозрачный Liquid Glass-интерфейс и акцентные цвета.</p></div><span class="appearance-preview-mark">✧</span></div>
+      <div class="appearance-heading"><div><h2>Персонализация</h2><p>Настрой оформление, акцентные цвета и сезонную новогоднюю тему.</p></div><span class="appearance-preview-mark">✧</span></div>
       <section class="appearance-section liquid-glass-setting"><div class="liquid-glass-setting-head"><div><h3>Эффект Liquid Glass</h3><p data-liquid-glass-state>Сейчас выключен</p></div><span class="liquid-glass-setting-symbol" aria-hidden="true">✧</span></div><button type="button" class="secondary liquid-glass-toggle" data-liquid-glass-toggle aria-pressed="false">Включить Liquid Glass</button><p class="appearance-hint">Настройка сохраняется на этом устройстве. Её можно изменить в любой момент.</p></section>
-      <section class="appearance-section"><h3>Акцентный цвет</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет влияет на подсветку, кнопки, активные элементы и сообщения.</p></section>
+      <section class="appearance-section"><h3>Акцентный цвет</h3><div class="theme-options">${Object.entries(appearancePresets).map(([id,p]) => `<button type="button" class="theme-swatch ${id === selected ? 'selected' : ''}" data-preset="${id}" style="--swatch:${p.accent};--swatch-bg:${p.container}" aria-pressed="${id === selected}"><span></span><b>${p.label}</b></button>`).join('')}</div><p class="appearance-hint">Цвет влияет на подсветку, кнопки, активные элементы и сообщения. Новогодняя тема добавляет праздничные зелёно-красные акценты и лёгкий снег.</p></section>
       <section class="appearance-section"><h3>Масштаб интерфейса</h3><label class="scale-setting">Размер интерфейса <input class="ui-scale-control" type="range" min="85" max="120" step="5" value="${uiScale}"><output class="ui-scale-value">${uiScale}%</output></label><label class="scale-setting">Размер сообщений <input class="message-scale-control" type="range" min="85" max="130" step="5" value="${messageScale}"><output class="message-scale-value">${messageScale}%</output></label><p class="appearance-hint">Масштаб сохраняется в аккаунте.</p></section>
       ${isSiteAdmin ? `<section class="appearance-section global-wallpaper-settings"><div class="wallpaper-section-heading"><div><h3>Общие обои сайта</h3><p>Эти настройки сохраняются на сервере и применяются у всех пользователей.</p></div><span class="wallpaper-admin-tag">АДМИН</span></div><div class="wallpaper-preview-grid"><div class="wallpaper-preview desktop-preview" data-wallpaper-preview="desktop" aria-label="Предпросмотр на компьютере"><div class="wallpaper-preview-glass"><span>Компьютер</span><small>Liquid Glass</small></div></div><div class="wallpaper-preview mobile-preview" data-wallpaper-preview="mobile" aria-label="Предпросмотр на телефоне"><div class="wallpaper-preview-glass"><span>Телефон</span><small>Liquid Glass</small></div></div></div><div class="wallpaper-device-grid">${viewportControls('Компьютер','desktop',desktop)}${viewportControls('Телефон','mobile',mobile)}</div><label class="wallpaper-overlay-control">Затемнение фона <output data-wallpaper-output="overlay">${Number(globalWallpaperSettings.overlay ?? 18)}%</output><input type="range" min="0" max="55" step="1" value="${Number(globalWallpaperSettings.overlay ?? 18)}" data-wallpaper-field="overlay"></label><div class="wallpaper-actions"><button type="button" class="secondary" data-wallpaper-auto>Автоподстройка</button><button type="button" class="primary" data-wallpaper-save>Сохранить для всех</button></div><p class="appearance-hint">Автоматический режим отдельно подбирает кадрирование для широкого экрана и телефона. Ползунками можно вручную настроить положение и масштаб.</p></section>` : `<section class="appearance-section"><h3>Обои</h3><p class="appearance-hint">Для всех пользователей установлены общие обои. Настройками кадрирования управляет администратор.</p></section>`}
     </div>`;
@@ -6274,7 +6276,7 @@ function renderAbout(win) {
     <div class="about">
       <h2>Чат</h2>
       <div class="about-list">
-        <div><strong>Версия</strong><span>v1.40.29 beta</span></div>
+        <div><strong>Версия</strong><span>v1.40.31 beta</span></div>
         <div><strong>Интерфейс</strong><span>HTML · CSS · JavaScript</span></div>
         <div><strong>Сервер</strong><span>Node.js · Express</span></div>
         <div><strong>Хранилище</strong><span>SQLite · шифрование AES-256-GCM</span></div>
