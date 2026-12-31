@@ -1,2 +1,264 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#071e27"><title>Carpik's Fishing — Скачать игру</title><style>
-*{box-sizing:border-box}body{margin:0;background:#071e27;color:#f1faf6;font:16px system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}header,footer{padding:24px clamp(24px,7vw,100px);display:flex;justify-content:space-between;align-items:center}header{position:relative;z-index:2}header b{letter-spacing:.04em}header a,footer{color:#a5c5c6;text-decoration:none;font-size:13px}main{flex:1;display:grid;place-items:center;position:relative;overflow:hidden;padding:70px 24px 150px;background:radial-gradient(ellipse at 70% 20%,#285d60 0,transparent 65%),linear-gradient(#0b2936,#123f49 60%,#071e27)}.scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.hero{position:relative;text-align:center;max-width:760px}.tag{color:#a6e2bb;letter-spacing:.24em;font-size:12px;font-weight:700}h1{font-size:clamp(54px,10vw,112px);line-height:.95;letter-spacing:-.07em;margin:24px 0;color:#f3f8e9}h1 span{display:block;color:#a6e2bb}p{color:#c2d9d8;font-size:19px;line-height:1.6;margin:24px auto 38px}.downloads{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}.download{display:flex;align-items:center;gap:14px;padding:18px 26px;border-radius:14px;background:#a6e2bb;color:#102e2a;text-decoration:none;text-align:left;min-width:220px;transition:transform .2s,background .2s}.download:hover{transform:translateY(-4px);background:#d0f7d8}.download:focus-visible{outline:3px solid white;outline-offset:5px}.download svg{width:28px;height:28px;fill:currentColor}.download small{display:block;font-size:11px;font-weight:600;opacity:.7}.download strong{font-size:19px}.note{font-size:12px;margin:20px 0;color:#a5c5c6}footer{gap:16px;flex-wrap:wrap}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body><header><b>🎣 CARPIK'S FISHING</b><a href="#download">Скачать игру</a></header><main><svg class="scene" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="1110" cy="150" r="92" fill="#d9e8ba" opacity=".13"/><path d="M0 470L180 280 350 450 530 320 740 480 950 300 1160 430 1320 290 1440 400V800H0Z" fill="#102f38" opacity=".65"/><path d="M0 530Q220 490 440 530T880 530T1440 530V800H0Z" fill="#0c3540"/><g stroke="#80c7bd" fill="none" opacity=".17" stroke-width="2"><path d="M0 590Q360 570 720 590T1440 590M100 640Q400 620 700 640T1350 640M0 710Q360 690 720 710T1440 710M180 760H600M900 750H1300"/></g><path d="M0 800V690Q110 650 240 800M1440 800V670Q1320 660 1190 800" fill="#061a22"/></svg><section class="hero"><div class="tag">ТВОЯ РЫБАЛКА НАЧИНАЕТСЯ ЗДЕСЬ</div><h1>Carpik's<span>Fishing</span></h1><p>Забрасывай удочку и погрузись в атмосферу рыбалки.<br>Выбери свою платформу и начни играть.</p><div class="downloads" id="download"><a class="download" href="https://drive.google.com/file/d/1WE9dSz7bLuXq7m2rm26GJ3A9vIiS_uR4/view?usp=drive_link" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h9v8H2zm11 0h9v8h-9zM2 13h9v8H2zm11 0h9v8h-9z"/></svg><span><small>СКАЧАТЬ ДЛЯ</small><strong>Windows</strong></span></a><a class="download" href="https://drive.google.com/file/d/1ndSHBiSguSuedDcWtFtJ6GF7DwJJW2QP/view?usp=drive_link" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 4-7.5L5 6l1-.6 2 3.5a10 10 0 0 1 8 0l2-3.5 1 .6-2 3.5a9 9 0 0 1 4 7.5z"/><circle cx="8" cy="13" r="1" fill="#a6e2bb"/><circle cx="16" cy="13" r="1" fill="#a6e2bb"/></svg><span><small>СКАЧАТЬ ДЛЯ</small><strong>Android</strong></span></a></div><div class="note">Загрузка через Google Drive</div></section></main><footer><span>© Carpik's Fishing</span><span>Windows · Android</span></footer></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#082c32">
+  <meta name="description" content="Скачать Carpik’s Fishing для Android и Windows. Виртуальная рыбалка на десяти водоёмах мира.">
+  <title>Carpik’s Fishing — скачать игру</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;--cream:#fff7e2;--gold:#ffbf69;--ink:#07292d;--sea:#06292f}
+    body{margin:0;background:var(--sea);color:var(--cream);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    a,button{color:inherit;touch-action:manipulation}
+    button{cursor:pointer;background:none;font:inherit;border:none}
+    :focus-visible{outline:3px solid white;outline-offset:5px}
+    svg{display:block;flex-shrink:0}
+    .page{position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding:0 clamp(28px,7vw,155px)}
+    .landscape{position:absolute;inset:0;z-index:-2;overflow:hidden}
+    .landscape>svg{width:100%;height:100%;position:absolute}
+    .page:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(4,32,37,.96) 0%,rgba(4,32,37,.86) 23%,rgba(4,32,37,.54) 41%,transparent 66%),linear-gradient(0deg,#041e25 0%,transparent 22%)}
+    header,footer,.brand,.whatsnew,.tag,.downloads,.get,.facts{display:flex;align-items:center}
+    header,footer{justify-content:space-between}
+    header{padding:clamp(22px,4.7vh,54px) 0}
+    .brand{gap:12px;font:italic bold 23px Georgia,serif;letter-spacing:-.7px}
+    .whatsnew{gap:12px;font-size:15px;font-weight:600;padding:10px 18px;border:1px solid #fff5d961;border-radius:26px;background:#082a313d}
+    .whatsnew:hover{background:#082a3194}
+    main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:34px 0 52px}
+    .tag{gap:11px;text-transform:uppercase;font-size:13px;font-weight:650;letter-spacing:2.6px;color:#99ddc6}
+    .tag:before{content:"";height:2px;width:34px;background:currentColor}
+    h1{font:italic 700 clamp(88px,min(9.5vw,14vh),184px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.045em;margin:14px 0 26px -.025em}
+    h1 span{display:block;color:var(--gold);margin-left:.18em}
+    .lead{max-width:455px;font-size:clamp(17px,1.35vw,22px);line-height:1.55;margin:0;color:#e0ede6;text-wrap:pretty}
+    .downloads{gap:14px;margin-top:32px}
+    .get{text-decoration:none;gap:14px;min-width:199px;padding:14px 22px 15px;border-radius:14px;color:var(--ink);background:var(--gold);transition:transform .18s,filter .18s;box-shadow:0 6px 24px #001c2329}
+    .get:last-child{background:var(--cream)}
+    .get:hover{transform:translateY(-3px);filter:brightness(1.07)}
+    .get small,.get strong{display:block;line-height:1.2}
+    .get small{font-size:13px;font-weight:500;white-space:nowrap;margin-bottom:3px}
+    .get strong{font-size:21px;letter-spacing:-.5px}
+    footer{border-top:1px solid #c9efeb38;padding:25px 0 31px;color:#c3dcd6;font-size:14px}
+    .facts{gap:22px}
+    .facts span+span:before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:#79b9aa;vertical-align:middle;margin-right:22px}
+    .signature{letter-spacing:.04em;font-size:13px}
+    dialog{max-width:min(490px,92vw);color:var(--cream);border:1px solid #46716a;background:#10383a;padding:32px;border-radius:22px;box-shadow:0 20px 70px #00171f77}
+    dialog::backdrop{background:#031c21b8;backdrop-filter:blur(4px)}
+    h2{margin:14px 0 18px;font:italic bold 36px Georgia,serif}
+    dialog ul{padding-left:22px;margin:0}
+    dialog li{margin-top:13px;color:#e2ece4}
+    dialog li::marker{color:var(--gold)}
+    .close{position:absolute;top:17px;right:17px;width:42px;height:42px;border-radius:50%;font-size:25px;background:#ffffff12}
+    .close:hover{background:#ffffff24}
+    .boat{animation:drift 5s ease-in-out infinite}
+    .flash{animation:shine 3s ease-in-out infinite alternate}
+    @keyframes drift{50%{transform:translateY(-3px)}}
+    @keyframes shine{from{opacity:.35}to{opacity:.93}}
+    @media(min-width:851px) and (max-aspect-ratio:3/2){
+      .landscape>svg{width:138%;left:-27%}
+      .lead{max-width:390px}
+      .page{padding-inline:5%}
+      .get{min-width:174px;padding-inline:16px}
+    }
+    @media(max-width:850px){
+      .page{padding:0 5.3%;min-height:100svh}
+      .page:before{background:linear-gradient(180deg,var(--sea) 0%,transparent 18%,transparent 80%,#041e25 100%)}
+      header{padding:22px 0}
+      .brand{font-size:19px;gap:6px}
+      .brand svg{width:37px}
+      .whatsnew{font-size:13px;padding:8px 13px;gap:7px}
+      main{align-items:center;text-align:center;padding:clamp(12px,3.8vh,48px) 0 0;justify-content:flex-start}
+      main:after{content:"";display:block;width:100%;min-height:clamp(300px,47svh,570px);flex:1}
+      .tag{font-size:11px;letter-spacing:2px;gap:9px}
+      .tag:after{content:"";width:34px;height:2px;background:currentColor}
+      h1{font-size:clamp(60px,15.8vw,95px);margin:10px 0 14px}
+      h1 span{margin-left:0}
+      .lead{font-size:16px;max-width:395px;text-wrap:balance}
+      .downloads{width:100%;max-width:415px;justify-content:center;gap:10px;margin-top:22px}
+      .get{flex:1;min-width:0;padding:13px 6px;justify-content:center;text-align:left;gap:10px}
+      .get svg{width:26px}
+      .get small{font-size:11px}
+      .get strong{font-size:18px}
+      .landscape{top:auto;height:clamp(455px,66svh,755px)}
+      .landscape>svg{width:185%;left:-85%}
+      .landscape:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--sea),transparent 30%)}
+      footer{padding:16px 0 22px;font-size:12px;justify-content:center}
+      .facts{gap:10px}
+      .facts span+span:before{margin-right:10px}
+      .signature{display:none}
+    }
+    @media(max-width:380px){.brand{font-size:16px}.whatsnew svg{display:none}.get{gap:6px}.get strong{font-size:16px}.facts{font-size:11px}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <svg width="50" height="46" viewBox="0 0 54 46" aria-hidden="true">
+        <path fill="#fff5d9" d="M5 33Q4 14 29 10Q38 6 46 11L39 16L45 18Q38 26 27 24Q15 23 10 34Q18 29 24 33L17 37L21 43Q9 42 5 33ZM9 19Q8 11 20 9L25 11Q16 12 9 19Z"/>
+        <circle cx="34" cy="14" r="2" fill="#082e33"/><path d="M27 13Q23 19 30 23" stroke="#092c30" stroke-width="2" fill="none"/>
+        <path d="M1 41Q9 46 26 39T52 41Q42 38 29 43T1 41" fill="#87e0bc"/>
+        <g transform="translate(49 10) rotate(23)"><path d="M0 -9V9" stroke="#fff5d9" stroke-width="2"/><rect x="-3.5" y="-6" width="7" height="12" rx="3.5" fill="#fff5d9"/><path d="M-3.5 0Q-4 -7 0 -7T3.5 0Z" fill="#fa664b"/></g>
+      </svg>Carpik’s Fishing
+    </div>
+    <button class="whatsnew" type="button" onclick="document.getElementById('news').showModal()">Что нового
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 16 16 4M4 4h12v12"/></svg>
+    </button>
+  </header>
+  <main>
+    <div class="tag">beta 0.6</div>
+    <h1>Carpik’s <span>Fishing</span></h1>
+    <p class="lead">От тихой Цны до берегов Амазонки. Выбирайте снасть, ловите трофеев и заполняйте дневник рыболова.</p>
+    <div class="downloads">
+      <!-- ССЫЛКИ НА ИГРУ. При обновлении замените адреса в двух href ниже. -->
+      <a href="https://drive.google.com/file/d/1ndSHBiSguSuedDcWtFtJ6GF7DwJJW2QP/view?usp=drive_link" class="get" target="_blank" rel="noopener noreferrer">
+        <svg width="34" height="34" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M1 23a15 15 0 0 1 30 0Z"/><path d="m6 4 5 8M26 4l-5 8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="#ffbf69"><circle cx="9.5" cy="17" r="1.6"/><circle cx="22.5" cy="17" r="1.6"/></g></svg>
+        <span><small>Скачать для</small><strong>Android</strong></span>
+      </a>
+      <a href="https://drive.google.com/file/d/1WE9dSz7bLuXq7m2rm26GJ3A9vIiS_uR4/view?usp=drive_link" class="get" target="_blank" rel="noopener noreferrer">
+        <svg width="29" height="29" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true"><path d="M1 1h13v13H1zm15 0h13v13H16zM1 16h13v13H1zm15 0h13v13H16z"/></svg>
+        <span><small>Скачать для</small><strong>Windows</strong></span>
+      </a>
+    </div>
+  </main>
+  <footer>
+    <div class="facts"><span>10 водоёмов</span><span>30 видов рыб</span><span>6 коллекций</span></div>
+    <span class="signature">© Carpik’s Fishing</span>
+  </footer>
+  <dialog id="news" aria-labelledby="heading">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <div class="tag">beta 0.6</div>
+    <h2 id="heading">Что нового</h2>
+    <ul>
+      <li>Заполняйте дневник рыболова и получайте серебро за каждую завершённую страницу.</li>
+      <li>С 22:00 до 08:00 по местному времени на водоёмах наступает ночь.</li>
+      <li>Во время новогоднего события нажимайте на плывущие подарки. Внутри — одна из шести праздничных снастей.</li>
+      <li>У пяти монстров появились новые портреты. В карточках рыб можно посмотреть максимальный вес в игре и открыть Википедию.</li>
+    </ul>
+  </dialog>
+  <div class="landscape" aria-hidden="true">
+    <svg viewBox="0 0 1600 960" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="dusk" x2="0" y2="1">
+          <stop stop-color="#0b3944"/><stop offset=".34" stop-color="#48777b"/><stop offset=".62" stop-color="#f99871"/><stop offset="1" stop-color="#ffdc8a"/>
+        </linearGradient>
+        <radialGradient id="haze"><stop stop-color="#ffca78"/><stop offset=".45" stop-color="#ffab61" stop-opacity=".62"/><stop offset="1" stop-color="#ff8d65" stop-opacity="0"/></radialGradient>
+        <linearGradient id="water" x2="0" y2="1">
+          <stop stop-color="#ffbc78"/><stop offset=".16" stop-color="#da8464"/><stop offset=".42" stop-color="#4f7475"/><stop offset=".77" stop-color="#163f47"/><stop offset="1" stop-color="#0c3036"/>
+        </linearGradient>
+        <linearGradient id="isle" x2=".15" y2="1">
+          <stop stop-color="#092d32"/><stop offset="1" stop-color="#275155"/>
+        </linearGradient>
+        <linearGradient id="mirror" x2="0" y2="1">
+          <stop stop-color="#173a43" stop-opacity=".95"/><stop offset="1" stop-color="#33575e" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="sun" x2="0" y2="1">
+          <stop stop-color="#fffad1"/><stop offset="1" stop-color="#ffd178"/>
+        </linearGradient>
+        <path id="pine" d="M-1 0l-.4-15-9 2 4-5-9 2 6-7-10 3 6-6-4 .4 9-8-7 1 4-6-5 1 8-7-4 1 6-8-7 3 7-10-4 .8 5-9-3 1 5-11-3 2 4-11-2 1L0-100l3 18-2-1 5 12-3-1 5 10-4-1 7 11-6-2 8 9-5-1 6 8-5-.8 8 9-7-2 5 7-4-1 9 10-9-3 5 6-9-1 3 4-8-3L2 0Z" fill="currentColor"/>
+        <g id="bird" fill="currentColor"><path d="M-25-3Q-9-6 0 2Q8-10 27-9Q9-6 1 8Q-11-2-25-3"/></g>
+        <g id="shoreline">
+          <path fill="url(#isle)" d="M0 438L414 395 707 484 804 500 832 516 931 528 979 545 1060 551 980 555 0 558Z"/>
+          <path fill="#12363d" d="M1600 344Q1512 381 1437 454L1394 466 1363 499 1306 514 1282 532 1217 542 1197 551 1600 562Z"/>
+          <g id="forest"></g>
+        </g>
+        <g id="dinghy">
+          <path d="M-147-30Q-36-17 55-22L154-38 132-10Q120 0 103 1L-101 1Q-124-1-147-30" fill="#06242d"/>
+          <path d="M-143-26Q-11-9 148-34" fill="none" stroke="#dc8653" stroke-width="2.8"/>
+          <path d="M-98-28l8-18h37l6 23m113-2v-8h32l7 8" fill="#0b2a32"/>
+          <path d="M-19-24l-4-22h40l8 24" fill="#051d25"/>
+          <g fill="#061f28" stroke="#061f28" stroke-linejoin="round">
+            <path d="M-21-46Q-14-67-12-81L-3-101 13-98Q22-89 18-66L12-54 42-58Q50-56 53-46L58-21H45L37-42Q5-28-12-35Z"/>
+            <path d="M-4-96L-5-106Q-10-112-6-123L9-130 19-118 20-112 23-108 19-106 18-100 10-100 10-93Z"/>
+            <path d="M-16-114L-6-120Q-6-134 6-134 16-134 20-121L36-117 32-115Q7-112-16-114"/>
+            <path d="M7-89L27-70 46-79 51-74 29-59 21-60 3-72" stroke-width="5"/>
+            <path d="M51-73L31-96" stroke-width="3"/>
+            <circle cx="53" cy="-72" r="5"/>
+          </g>
+          <path d="M1-134Q13-137 20-122L34-118M13-95L27-72 47-80" stroke="#ffbf70" stroke-width="1.8" fill="none"/>
+          <path d="M26-59Q115-144 224-141" fill="none" stroke="#081e24" stroke-width="3" stroke-linecap="round"/>
+          <path d="M224-141Q259-58 260 27" fill="none" stroke="#132d34" stroke-width="1.25"/>
+          <path d="M260 20v16" stroke="#fc4b30" stroke-width="4"/>
+          <ellipse cx="260" cy="38" rx="20" ry="2.6" stroke="#fff1bc" stroke-width="1.5" fill="none"/>
+        </g>
+      </defs>
+      <rect width="1600" height="580" fill="url(#dusk)"/>
+      <ellipse cx="1150" cy="414" rx="580" ry="460" fill="url(#haze)"/>
+      <g fill="#f3cfb0" opacity=".23">
+        <path d="M676 280l155-8 43-8 92-1 99 6-91 2-17 7Z"/>
+        <path d="M1202 249l110-8 87 1 96-20 105-2v22l-190 6-26 6Z"/>
+        <path d="M1272 296l190-11 60 4-57 5Z"/>
+      </g>
+      <ellipse id="disk" cx="1144" cy="371" rx="118" ry="118" fill="url(#sun)"/>
+      <path d="M879 353L1023 338 1143 349 1234 345 1335 351 1205 355Z" fill="#ffc185" opacity=".56"/>
+      <path d="M0 255L522 238 616 337 679 309 708 312 759 266 795 323 817 317 872 361 909 340 936 374 971 379 1032 437 1110 466 1183 451 1345 378 1380 381 1472 296 1530 334 1600 290V575H0Z" fill="#936f68"/>
+      <path d="M754 275L711 337 771 307 798 349 777 310 823 350 792 308 757 264ZM1472 296L1412 351 1456 330 1450 356 1480 325 1510 348Z" fill="#f6af83" opacity=".85"/>
+      <path d="M0 352L426 257 580 398 700 314 795 396 894 444 972 456 1073 491 1152 496 1242 447 1297 438 1330 400 1390 395 1468 345 1510 348 1600 300V563H0Z" fill="#53646a"/>
+      <path d="M0 280L344 215 514 300 727 437Q800 440 887 484T1115 536Q1192 505 1240 501L1320 447 1426 421 1600 315V553H0Z" fill="#34575e"/>
+      <g color="#132f35"><use href="#bird" transform="translate(978 255) rotate(-12) scale(.71)"/><use href="#bird" transform="translate(932 234) rotate(12) scale(.45)"/><use href="#bird" transform="translate(1031 221) rotate(14) scale(.46)"/><use href="#bird" transform="translate(1063 240) scale(.28)"/></g>
+      <rect y="548" width="1600" height="412" fill="url(#water)"/>
+      <path d="M0 548H1054L825 637 783 749 0 864ZM1230 548H1600V914L1410 762 1343 618Z" fill="url(#mirror)"/>
+      <use href="#shoreline" transform="translate(0 1107) scale(1 -1)" opacity=".34"/>
+      <use href="#shoreline"/>
+      <g id="ripples"></g>
+      <g class="flash" id="light"></g>
+      <g transform="translate(1110 685)">
+        <path d="M-149 2Q-24-4 151 3L89 7 124 14 55 18 2 29-14 40 14 42-29 46-31 34-103 18-85 10Z" fill="#102e35" opacity=".68"/>
+        <path d="M-165 0H142M-106 9H105M-76 17H56M-47 34H24" stroke="#09232c" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+        <g class="boat"><use href="#dinghy"/></g>
+      </g>
+      <g color="#092931">
+        <use href="#pine" transform="translate(1580 575) scale(5.3)"/>
+        <use href="#pine" transform="translate(1500 575) scale(3.1)"/>
+        <use href="#pine" transform="translate(1436 574) scale(1.86)"/>
+      </g>
+      <path d="M1600 557L1451 572 1332 577 1600 595Z" fill="#092931"/>
+      <path d="M0 751Q395 766 614 862T1236 905Q1420 879 1600 737V960H0Z" fill="#051f27"/>
+      <g id="reeds" fill="#051f27"></g>
+    </svg>
+  </div>
+</div>
+<script>
+  // Неподвижные детали пейзажа. Один и тот же рисунок при каждом открытии.
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const scene = document.querySelector('.landscape>svg');
+  function sizeSun(){
+    const ratio = scene.clientWidth * 960 / (scene.clientHeight * 1600);
+    const disk = document.getElementById('disk');
+    disk.setAttribute('rx',118 / Math.sqrt(ratio));
+    disk.setAttribute('ry',118 * Math.sqrt(ratio));
+  }
+  sizeSun();
+  window.addEventListener('resize',sizeSun);
+  let seed = 1206;
+  function rand() { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296 }
+  function draw(id, tag, attrs) {
+    const node = document.createElementNS(svgNS, tag);
+    for(const [name,value] of Object.entries(attrs)) node.setAttribute(name,value);
+    document.getElementById(id).appendChild(node);
+  }
+  for(let i=0;i<165;i++){
+    const right=i>89, t=rand(), x=right?1240+t*360:1005-t*620;
+    const h=(.19+t*1.35)*(.44+rand()*.84);
+    const y=right?550-150*t*t:550-117*t;
+    draw('forest','use',{href:'#pine',transform:'translate('+x+' '+y+') scale('+h+')',color:right?'#13373d':'#234a4d'});
+  }
+  for(let i=0;i<370;i++){
+    const t=rand(),x=rand()*1600,w=(10+rand()*74)*(.4+t);
+    draw('ripples','rect',{x,y:554+302*t,width:w,height:.6+rand()*2.2,rx:2,fill:i%3?'#143f49':'#ffce98',opacity:.1+rand()*.24});
+  }
+  for(let i=0;i<128;i++){
+    const t=rand(),w=rand()*75+4;
+    draw('light','rect',{x:1144-w/2+(rand()-.5)*(127+t*185),y:552+250*t*t,width:w,height:.9+rand()*2.1,rx:2,fill:'#fff0af',opacity:(1-t)*.89});
+  }
+  for(let i=0;i<106;i++){
+    const x=rand()*1630, h=(rand()*.86+.14)*Math.pow(Math.min(1,Math.abs(x-1050)/530),2)*225;
+    if(x<350||x>1280) {
+      const base=946-Math.abs(x-1050)*.19;
+      const lean=rand()*112-56;
+      draw('reeds','path',{d:'M'+x+' '+base+'q0 '+(-h*.6)+' '+lean+' '+(-h)+'q'+(12-lean)+' '+h*.55+' 11 '+h+'Z'});
+    }
+  }
+</script>
+</body>
+</html>
