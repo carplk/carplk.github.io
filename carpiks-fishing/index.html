@@ -50,6 +50,12 @@
     dialog li::marker{color:var(--gold)}
     .close{position:absolute;top:17px;right:17px;width:42px;height:42px;border-radius:50%;font-size:25px;background:#ffffff12}
     .close:hover{background:#ffffff24}
+    .download-options{display:grid;gap:10px}
+    .download-option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:12px 16px;border:1px solid #46716a;border-radius:12px;color:var(--cream);text-decoration:none;font:inherit;text-align:left;background:#ffffff0b}
+    .download-option[href]:hover,.download-option[href]:focus-visible{background:#ffffff20}
+    .download-option.primary{background:var(--gold);color:var(--ink);font-weight:700}
+    .download-option.primary:hover,.download-option.primary:focus-visible{background:var(--cream)}
+    .download-option:disabled{opacity:.64;cursor:default}
     .boat{animation:drift 5s ease-in-out infinite}
     .flash{animation:shine 3s ease-in-out infinite alternate}
     @keyframes drift{50%{transform:translateY(-3px)}}
@@ -111,7 +117,7 @@
     <h1>Carpik’s <span>Fishing</span></h1>
     <p class="lead">От тихой Цны до Большого Барьерного рифа. Ставьте сети, ловите на поплавок или воблер и заполняйте дневник рыболова.</p>
     <div class="downloads">
-      <!-- ССЫЛКИ НА ИГРУ. При обновлении замените адреса в двух href ниже. -->
+      <!-- Ссылки Google Диска для каждой платформы. -->
       <a href="https://drive.usercontent.google.com/download?id=1ndSHBiSguSuedDcWtFtJ6GF7DwJJW2QP&export=download&authuser=0" class="get" target="_blank" rel="noopener noreferrer">
         <svg width="34" height="34" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M1 23a15 15 0 0 1 30 0Z"/><path d="m6 4 5 8M26 4l-5 8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><g fill="#ffbf69"><circle cx="9.5" cy="17" r="1.6"/><circle cx="22.5" cy="17" r="1.6"/></g></svg>
         <span><small>Скачать для</small><strong>Android</strong></span>
@@ -127,6 +133,28 @@
     <div class="facts"><span>20 водоёмов</span><span>50 рыб и 10 монстров</span><span>8 коллекций</span></div>
     <span class="signature">© Carpik’s Fishing</span>
   </footer>
+  <dialog id="download" aria-labelledby="download-title">
+    <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+    <h2 id="download-title">Скачать игру</h2>
+    <div class="download-options">
+      <a id="download-drive" class="download-option primary" target="_blank" rel="noopener noreferrer">Скачать с Google Диска</a>
+      <a class="download-option" href="https://t.me/carpiks_fishing" target="_blank" rel="noopener noreferrer">Скачать с Telegram</a>
+      <button class="download-option" type="button" disabled><span>Скачать с GitHub</span><small>Скоро</small></button>
+    </div>
+  </dialog>
+  <script>
+    const downloadDialog = document.getElementById('download');
+    for (const link of document.querySelectorAll('.downloads .get')) {
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        document.getElementById('download-title').textContent =
+          'Скачать для ' + link.querySelector('strong').textContent;
+        document.getElementById('download-drive').href = link.href;
+        downloadDialog.showModal();
+      });
+    }
+  </script>
   <dialog id="news" aria-labelledby="heading">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
     <div class="tag">beta_0.7.1</div>
