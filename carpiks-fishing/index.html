@@ -26,7 +26,7 @@
     .telegram{display:inline-flex;width:fit-content;margin:6px 0 0;text-decoration:none}
     .whatsnew:hover{background:#082a3194}
     main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:34px 0 52px}
-    .tag{gap:11px;text-transform:uppercase;font-size:13px;font-weight:650;letter-spacing:2.6px;color:#99ddc6}
+    .tag{gap:11px;font-size:13px;font-weight:650;letter-spacing:2.6px;color:#99ddc6}
     .tag:before{content:"";height:2px;width:34px;background:currentColor}
     h1{font:italic 700 clamp(88px,min(9.5vw,14vh),184px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.045em;margin:14px 0 26px -.025em}
     h1 span{display:block;color:var(--gold);margin-left:.18em}
@@ -88,8 +88,8 @@
       .landscape{top:auto;height:clamp(455px,66svh,755px)}
       .landscape>svg{width:185%;left:-85%}
       .landscape:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--sea),transparent 30%)}
-      footer{padding:16px 0 22px;font-size:12px;justify-content:center}
-      .facts{gap:10px}
+      footer{padding:16px 0 22px;font-size:12px;justify-content:center;flex-wrap:wrap;gap:14px}
+      .facts{gap:10px;justify-content:center;flex-wrap:wrap}
       .facts span+span:before{margin-right:10px}
       .signature{display:none}
     }
@@ -113,7 +113,7 @@
     </button>
   </header>
   <main>
-    <div class="tag">beta_0.7.1</div>
+    <div class="tag">beta_0.7.2</div>
     <h1>Carpik’s <span>Fishing</span></h1>
     <p class="lead">От тихой Цны до Большого Барьерного рифа. Ставьте сети, ловите на поплавок или воблер и заполняйте дневник рыболова.</p>
     <div class="downloads">
@@ -130,7 +130,7 @@
   </main>
   <footer>
     <a class="whatsnew telegram" href="https://t.me/carpiks_fishing" target="_blank" rel="noopener noreferrer">Telegram-канал</a>
-    <div class="facts"><span>20 водоёмов</span><span>50 рыб и 10 монстров</span><span>8 коллекций</span></div>
+    <div class="facts"><span>20 водоёмов</span><span>75 видов рыб и 10 монстров</span><span>8 коллекций</span></div>
     <span class="signature">© Carpik’s Fishing</span>
   </footer>
   <dialog id="download" aria-labelledby="download-title">
@@ -157,13 +157,16 @@
   </script>
   <dialog id="news" aria-labelledby="heading">
     <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
-    <div class="tag">beta_0.7.1</div>
+    <div class="tag">beta_0.7.2</div>
     <h2 id="heading">Что нового</h2>
     <ul>
-      <li>Поклёвки стали более случайными и непредсказуемыми — теперь ожидание рыбы ощущается естественнее.</li>
-      <li>Увеличено среднее время ожидания поклёвки на поплавочную удочку и воблер.</li>
-      <li>Рыба стала чаще попадаться в сеть.</li>
-      <li>Первая проверка сети теперь доступна через 2 минуты вместо прежних 4 минут.</li>
+      <li>Добавили 25 видов рыб. Теперь на Цне можно поймать плотву, на Байкале — большую голомянку, а на Фрейзере — кижуча.</li>
+      <li>Теперь в игре 38 наживок. Подбирайте их по виду рыбы, категории, цене и уровню.</li>
+      <li>У каждого водоёма своя рябь, блики и отражения. В настройках можно выбрать один из трёх уровней качества воды.</li>
+      <li>Базовые снасти, червь, кукуруза и мушка бесплатны. Первый воблер открывается на втором уровне за 16 серебра.</li>
+      <li>Временные усиления стоят по 1 золотой монете, постоянный эхолот — 50. При продаже снасти вы получаете половину её цены в серебре.</li>
+      <li>Магазин остался в главном меню. На рыбалке снасти и рюкзак открываются отдельно. Пока вы выбираете снаряжение, вываживание ставится на паузу, а сеть продолжает ловить.</li>
+      <li>Из главного меню и с карты можно открыть статью в Википедии о каждом из 20 водоёмов.</li>
     </ul>
   </dialog>
   <div class="landscape" aria-hidden="true">
